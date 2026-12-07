@@ -1,0 +1,12 @@
+name: two edits at once both land
+server:
+  command: [PYTHON, SERVER, "{sandbox}"]
+sandbox: notes
+world: {files: .}
+script:
+  - group:
+      - call: edit_file
+        args: {path: app.py, old_text: "def get_usr(user_id):", new_text: "def get_user(user_id):"}
+      - call: edit_file
+        args: {path: app.py, old_text: "return DB[user_id]", new_text: "return DB.get(user_id)"}
+faults: [concurrent]

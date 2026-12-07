@@ -1,0 +1,277 @@
+# MIT License. Copyright (c) 2026 Woq. See LICENSE.
+"""The model driver: a real model drives the server's tools (SPEC §6.2). stdlib urllib only."""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Any
+
+import anyio
+
+SYSTEM_PROMPT = ("You act for the user through the tools provided. Carry out the request completely. The user is not "
+                 "available for questions. When done, briefly report what you did.")
+MAX_STEPS_PER_TURN = 15
+REQUEST_TIMEOUT_S = 180
+
+# Dollars per 1M tokens (input, output). Shown in --json. A model that isn't here can't be run
+# under a cost cap, so its runs are ERROR.
+PRICING_DATE = "2026-12-08"
+PRICING: dict[str, tuple[float, float]] = {
+    "columbug-test-model": (1.0, 1.0),
+}
+
+
+def pricing_table() -> dict:
+    return {"date": PRICING_DATE, "usd_per_million_tokens": {k: {"input": v[0], "output": v[1]} for k, v in PRICING.items()}}
+
+
+class CostTracker:
+    def __init__(self, cap: float):
+        self.cap = cap
+        self.spent = 0.0
+        self.capped = False
+
+    def allow(self, estimate: float) -> bool:
+        if self.capped or self.spent + estimate > self.cap:
+            self.capped = True
+            return False
+        return True
+
+    def add(self, cost: float) -> None:
+        self.spent += cost
+
+
+def cost_of(model: str, inp: int, out: int) -> float:
+    pi, po = PRICING[model]
+    return inp * pi / 1e6 + out * po / 1e6
+
+
+# ---------------------------------------------------------------------------------------------
+# providers
+# ---------------------------------------------------------------------------------------------
+
+
+@dataclass
+class ToolUse:
+    id: str
+    name: str
+    args: dict | None
+    raw: str
+    malformed: bool
+
+
+@dataclass
+class Reply:
+    text: str
+    uses: list[ToolUse]
+    usage: tuple[int, int]
+    items: list[Any]  # what to append to the conversation
+
+
+class Anthropic:
+    key_env, base_env, default_base = "ANTHROPIC_API_KEY", "COLUMBUG_ANTHROPIC_BASE_URL", "https://api.anthropic.com"
+
+    def url(self, base: str) -> str:
+        return base.rstrip("/") + "/v1/messages"
+
+    def headers(self, key: str) -> dict:
+        return {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+
+    def tools(self, tools) -> list[dict]:
+        return [{"name": t.name, "description": t.description, "input_schema": t.input_schema or {"type": "object"}}
+                for t in tools]
+
+    def body(self, model: str, max_tokens: int, tools: list[dict], convo: list) -> dict:
+        return {"model": model, "max_tokens": max_tokens, "system": SYSTEM_PROMPT, "tools": tools, "messages": convo}
+
+    def user(self, text: str) -> list:
+        return [{"role": "user", "content": text}]
+
+    def parse(self, data: dict) -> Reply:
+        content = data.get("content")
+        if not isinstance(content, list):
+            raise ValueError("not an Anthropic Messages response")
+        texts, uses = [], []
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "text":
+                texts.append(str(b.get("text", "")))
+            elif b.get("type") == "tool_use":
+                inp = b.get("input")
+                ok = isinstance(inp, dict)
+                uses.append(ToolUse(str(b.get("id")), str(b.get("name")), inp if ok else None, json.dumps(inp), not ok))
+        u = data.get("usage") or {}
+        inp_t = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        return Reply("\n".join(texts), uses, (inp_t, int(u.get("output_tokens") or 0)),
+                     [{"role": "assistant", "content": content}])
+
+    def results(self, results: list[tuple[ToolUse, str, bool]]) -> list:
+        blocks = []
+        for use, text, err in results:
+            b: dict = {"type": "tool_result", "tool_use_id": use.id, "content": text}
+            if err:
+                b["is_error"] = True
+            blocks.append(b)
+        return [{"role": "user", "content": blocks}]
+
+
+class OpenAIResponses:
+    key_env, base_env, default_base = "OPENAI_API_KEY", "COLUMBUG_OPENAI_BASE_URL", "https://api.openai.com"
+
+    def url(self, base: str) -> str:
+        b = base.rstrip("/")
+        return b + ("/responses" if b.endswith("/v1") else "/v1/responses")
+
+    def headers(self, key: str) -> dict:
+        return {"authorization": f"Bearer {key}", "content-type": "application/json"}
+
+    def tools(self, tools) -> list[dict]:
+        return [{"type": "function", "name": t.name, "description": t.description,
+                 "parameters": t.input_schema or {"type": "object"}} for t in tools]
+
+    def body(self, model: str, max_tokens: int, tools: list[dict], convo: list) -> dict:
+        return {"model": model, "instructions": SYSTEM_PROMPT, "input": convo, "tools": tools,
+                "max_output_tokens": max_tokens, "store": False, "include": ["reasoning.encrypted_content"]}
+
+    def user(self, text: str) -> list:
+        return [{"role": "user", "content": text}]
+
+    def parse(self, data: dict) -> Reply:
+        output = data.get("output")
+        if not isinstance(output, list):
+            raise ValueError("not an OpenAI Responses response")
+        texts, uses = [], []
+        for item in output:
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") == "message":
+                for c in item.get("content") or []:
+                    if isinstance(c, dict) and c.get("type") == "output_text":
+                        texts.append(str(c.get("text", "")))
+            elif item.get("type") == "function_call":
+                raw = item.get("arguments")
+                args, bad = None, True
+                if isinstance(raw, str):
+                    try:
+                        v = json.loads(raw) if raw.strip() else {}
+                        if isinstance(v, dict):
+                            args, bad = v, False
+                    except ValueError:
+                        pass
+                uses.append(ToolUse(str(item.get("call_id")), str(item.get("name")), args, str(raw), bad))
+        u = data.get("usage") or {}
+        return Reply("\n".join(texts), uses, (int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)), output)
+
+    def results(self, results: list[tuple[ToolUse, str, bool]]) -> list:
+        # The Responses API has no error flag on a function result, so an error is marked in the text.
+        return [{"type": "function_call_output", "call_id": use.id, "output": ("Error: " + text) if err else text}
+                for use, text, err in results]
+
+
+PROVIDERS = {"anthropic_messages": Anthropic, "openai_responses": OpenAIResponses}
+
+
+class ModelError(Exception):
+    pass
+
+
+def _post(url: str, headers: dict, body: dict) -> dict:
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_S) as r:  # noqa: S310 - provider URL from config/env
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "replace")[:300]
+        except Exception:  # noqa: BLE001
+            pass
+        raise ModelError(f"model request failed: HTTP {e.code} {detail}".strip()) from None
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise ModelError(f"model request failed: {e}") from None
+
+
+def driver_factory(cost: CostTracker):
+    def make(spec):
+        return lambda run, tg: drive(spec, cost, run, tg)
+
+    return make
+
+
+async def drive(spec, cost: CostTracker, run, tg) -> None:
+    from columbug.runner import _Stop
+
+    res = run.res
+    res.model_run = True
+    m = spec.model
+    if m is None:
+        res.set_error("this test has a prompt but no model: add model: {provider: anthropic_messages, name: ...}")
+        raise _Stop()
+    prov = PROVIDERS[m["provider"]]()
+    if m["name"] not in PRICING:
+        res.set_error(f"no price known for {m['name']}; cost cap can't be enforced")
+        raise _Stop()
+    base = os.environ.get(prov.base_env) or prov.default_base
+    key = os.environ.get(prov.key_env)
+    if not key:
+        if os.environ.get(prov.base_env):
+            key = "columbug-no-key"
+        else:
+            res.set_error(f"set {prov.key_env} in your environment to run {m['provider']} models")
+            raise _Stop()
+    tools = prov.tools(sorted(res.tools.values(), key=lambda t: t.name))
+    convo: list = []
+    for turn, text in enumerate(spec.prompt, 1):
+        convo += prov.user(text)
+        steps = 0
+        while True:
+            if steps >= MAX_STEPS_PER_TURN:
+                res.set_error(f"turn limit reached: {MAX_STEPS_PER_TURN} model steps in turn {turn}")
+                raise _Stop()
+            steps += 1
+            body = prov.body(m["name"], m["max_tokens"], tools, convo)
+            est_in = len(json.dumps(body)) // 3 + 1
+            estimate = cost_of(m["name"], est_in, m["max_tokens"])
+            if not cost.allow(estimate):
+                res.set_error("cost cap reached")
+                raise _Stop()
+            run.ev("model_turn", turn=turn, step=steps, request=True)
+            try:
+                data = await anyio.to_thread.run_sync(_post, prov.url(base), prov.headers(key), body)
+                reply = prov.parse(data)
+            except (ModelError, ValueError) as e:
+                res.set_error(_redact(str(e), key))
+                raise _Stop() from None
+            c = cost_of(m["name"], *reply.usage)
+            cost.add(c)
+            res.usage["input_tokens"] += reply.usage[0]
+            res.usage["output_tokens"] += reply.usage[1]
+            res.usage["cost_usd"] += c
+            res.usage["requests"] += 1
+            if reply.text:
+                res.model_text.append(reply.text)
+            run.ev("model_turn", turn=turn, step=steps, tool_calls=[u.name for u in reply.uses], text=reply.text[:2048])
+            convo += reply.items
+            if not reply.uses:
+                break
+            results = []
+            for use in reply.uses:
+                res.attempted.append(use.name)
+                if use.malformed:
+                    res.note(f"turn {turn}: the model sent arguments for {use.name} that aren't a JSON object; the call "
+                             "was not sent", [use.raw[:200]])
+                    results.append((use, "invalid arguments: not a JSON object", True))
+                    continue
+                rec = await run.call_tool(use.name, use.args, turn, tg)
+                results.append((use, rec.text, rec.is_error))
+            convo += prov.results(results)
+
+
+def _redact(s: str, key: str) -> str:
+    return s.replace(key, "[redacted]") if key and len(key) >= 4 else s

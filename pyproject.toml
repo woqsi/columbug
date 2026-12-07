@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "columbug"
+dynamic = ["version"]
+description = "See what your MCP server actually did to files and data, under real models and misbehaving hosts."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Woq", email = "hello@woq.si" }]
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.3,<3", "ruamel.yaml>=0.18,<0.20"]
+keywords = ["mcp", "testing", "ci", "agents", "tool-calling", "state", "evals"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.optional-dependencies]
+dev = ["mcp>=2.3,<3", "pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+columbug = "columbug.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/woqsi/columbug"
+Source = "https://github.com/woqsi/columbug"
+Issues = "https://github.com/woqsi/columbug/issues"
+Changelog = "https://github.com/woqsi/columbug/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/columbug/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "action.yml", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 135
+target-version = "py310"
+extend-exclude = ["tests/attack", "tests/corpus", "tests/servers", "src/columbug/demo/notes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP006", "UP007", "UP035", "B905"]

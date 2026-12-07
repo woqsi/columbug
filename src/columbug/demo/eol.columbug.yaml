@@ -1,0 +1,11 @@
+name: an edit changes only what it says
+server:
+  command: [PYTHON, SERVER, "{sandbox}"]
+sandbox: notes
+world: {files: .}
+script:
+  - call: edit_file
+    args: {path: menu.txt, old_text: "Tea 3.00", new_text: "Tea 3.50"}
+expect:
+  world:
+    - "after.files['menu.txt'] == before.files['menu.txt'].replace(b'Tea 3.00', b'Tea 3.50')"
