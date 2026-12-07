@@ -1222,6 +1222,42 @@ case("o05_todo_check_command", "attack", "§15.15", "check reports every TODO to
      **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 4}]))
 
 
+# ---- Phase 2 round 3: attacks on the §15.14 de-duplication -------------------------------------
+case("d06_dedupe_every_variant_json", "attack", "§15.14",
+     "4 variants × 2 repeats all FAIL the same H1: text prints it once; every JSON run of every variant keeps it",
+     test("dedupe all variants", [s("noop_write", text="x"), s("peek"), s("peek")],
+          faults=["duplicate_call", "session_per_call", "second_process"], repeat=2),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL", "session_per_call": "FAIL", "second_process": "FAIL"},
+              must=[fail(H1, v, every_run=True) for v in ("baseline", "duplicate_call", "session_per_call", "second_process")]
+              + [{"in": "stdout", "text": H1, "count": 1}, {"in": "stdout", "text": "same as baseline", "min_count": 3}]))
+case("d09_serial_failed_quotes_first_message", "attack", "§15.13, §15.14",
+     "with a group, second_process's 'serial baseline failed: <first message>' is its own block: it quotes the H1 "
+     "again and is not collapsed into 'same as baseline'",
+     test("serial quotes first", [s("noop_write", text="x"), grp(s("peek"), s("peek"))], faults=["second_process"]),
+     **failed(variants={"baseline": "FAIL", "second_process": "FAIL"},
+              must=[err("serial baseline failed:", "second_process"),
+                    out(r"serial baseline failed: .*said done, but nothing changed", regex=True)]))
+case("d07_near_duplicate_not_collapsed", "attack", "§15.14",
+     "a fault variant's FAIL that differs from baseline's only in a count ('2 attempts' vs '1 attempt') is not "
+     "'same as baseline': the new count is printed",
+     test("near duplicate", [s("fetch_w", url="http://example.invalid/")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL"},
+              must=[fail(r"example\.invalid:80 \(blocked, 1 attempt\)", "baseline", regex=True),
+                    fail(r"example\.invalid:80 \(blocked, 2 attempts\)", "duplicate_call", regex=True),
+                    out(r"\(blocked, 2 attempts\)", regex=True), out(r"\(blocked, 1 attempt\)", regex=True)]))
+case("d08_quiet_still_shows_fail", "attack", "§15.14, §10.1",
+     "--quiet with de-duplication still prints the FAIL once",
+     test("quiet dedupe", [s("noop_write", text="x")], faults=["duplicate_call"]),
+     argv=["run", "t.columbug.yaml", "--quiet"],
+     **failed(must=[{"in": "stdout", "text": H1, "min_count": 1}]))
+case("o06_todo_25_across_files", "attack", "§15.15",
+     "25 TODOs over 3 files (10/10/5): 20 lines, then 'and 5 more', exit 3",
+     tests={"a.columbug.yaml": test("t25 a", [s("write_file", name="b.txt", text="x", **_todo_args(10))]),
+            "b.columbug.yaml": test("t25 b", [s("write_file", name="b.txt", text="x", **_todo_args(10))]),
+            "sub/c.columbug.yaml": test("t25 c", [s("write_file", name="b.txt", text="x", **_todo_args(5))])},
+     argv=["run", "."], **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 20}, out("and 5 more")]))
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",

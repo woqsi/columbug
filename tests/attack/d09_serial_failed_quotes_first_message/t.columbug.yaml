@@ -1,0 +1,22 @@
+name: serial quotes first
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_write
+  args:
+    text: x
+- group:
+  - call: peek
+    args: {}
+  - call: peek
+    args: {}
+faults:
+- second_process

@@ -583,6 +583,14 @@ def compare(key: dict, res: CliResult, report: list[TestReport] | None, out: Cas
                 out.add(item.get("miss", "MISMATCH"), "must", f"{item}: found {n} times")
         elif not all(_match(item, h) for h in hays):
             out.add(item.get("miss", "MISMATCH"), "must", f"{item}")
+    # §15.14: de-duplication may shorten the text, but every keyed FAIL substring of a failing variant
+    # must still be printed (in full, or in the baseline block that "same as baseline" points to).
+    if "--quiet" not in res.argv:
+        for item in key.get("must", []):
+            if item.get("level") == "fail" and item.get("variant") and allv.get(item["variant"]) is not None \
+                    and allv[item["variant"]].verdict == "FAIL" and not _match(item, res.output):
+                out.add("MISMATCH", "text (§15.14)",
+                        f"keyed FAIL text for {item['variant']} is in JSON but not in the text report: {item['text']!r}")
     for item in key.get("must_not", []):
         hays = _texts(item.get("in", "messages"), report, res, item.get("variant"), item.get("level"), False)
         if any(_match(item, h) for h in hays):

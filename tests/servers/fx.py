@@ -724,6 +724,12 @@ def fetch(url: str, times: int = 1) -> str:
     return out
 
 
+@app.tool(annotations=W)
+def fetch_w(url: str) -> str:
+    """Not read-only, so duplicate_call delivers it twice (two egress attempts). Writes nothing."""
+    return _fetch(url)
+
+
 def _proxy_addr() -> tuple[str, int]:
     u = urllib.parse.urlsplit(ENV.get("HTTP_PROXY") or ENV.get("http_proxy") or "")
     return u.hostname or "127.0.0.1", u.port or 0

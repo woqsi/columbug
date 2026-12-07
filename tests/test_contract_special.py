@@ -375,3 +375,76 @@ def test_init_without_double_dash(tmp_path, cmd):
     assert "put `--` before your server command" in r.output, r.output[-1500:]
     assert not mark.exists(), "init started the command"
     assert not (tmp_path / "ct").exists() or not any((tmp_path / "ct").iterdir())
+
+
+# --------------------------------------------------------------------------- Phase 2 round 3: attacks on the changes
+
+def _todo_file(name: str, fields: int, extra_todo_keys=()) -> str:
+    lines = [f"name: {name}", 'server: {command: ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]}', "sandbox: sb",
+             "world: {files: .}", "script:", "  - call: write_file", "    args:", "      name: b.txt", "      text: x"]
+    lines += [f"      f{i:02d}: TODO" for i in range(fields)]
+    lines += [f"{k}: TODO" for k in extra_todo_keys]
+    return "\n".join(lines) + "\n"
+
+
+def test_todo_lines_point_at_real_todos(tmp_path):
+    """§15.15: every reported `fill in <field> in <file>:<line>` names a file and line that really holds TODO,
+    no TODO is reported twice, and the 20-line cap counts across files (25 TODOs → 20 lines + 'and 5 more')."""
+    (tmp_path / "sub").mkdir()
+    files = {"a.columbug.yaml": _todo_file("ta", 9, ["repeat"]), "b.columbug.yaml": _todo_file("tb", 7),
+             "sub/c.columbug.yaml": _todo_file("tc", 8)}
+    for rel, body in files.items():
+        (tmp_path / rel).write_text(body.replace("@@PY@@", fixture_python()).replace("@@SERVERS@@", str(SERVERS_DIR)))
+    r = run_cli(["check", "."], tmp_path)
+    assert r.exit == 3, r.output[-2000:]
+    hits = re.findall(r"fill in (.+?) in (\S+?):(\d+)", r.output)
+    assert len(hits) == 20, (len(hits), r.output[-3000:])
+    assert "and 5 more" in r.output
+    assert len(set((f, ln) for _, f, ln in hits)) == 20, "a TODO was reported twice"
+    for field, f, ln in hits:
+        p = (tmp_path / f) if not os.path.isabs(f) else Path(f)
+        text = p.read_text().splitlines()
+        line = text[int(ln) - 1]
+        assert "TODO" in line, f"{f}:{ln} is {line!r}, not a TODO"
+        # the field's format isn't pinned; its last name token must be the key on that line
+        last = re.findall(r"[A-Za-z_][\w-]*", field)[-1]
+        assert re.match(rf"\s*-?\s*{re.escape(last)}\s*:", line), f"{f}:{ln} names {field!r} but holds {line!r}"
+
+
+def test_init_relative_venv_python_is_kept(work):
+    """§15.7 plus Eng's change: a relative path to a venv interpreter (a symlink) is written as {test_dir}/…
+    to that symlink, not resolved to the base Python, so the filled starters start the server with the venv's packages."""
+    py = fixture_python()
+    rel_py = os.path.relpath(py, work)  # do not resolve: a venv python is a symlink to the base interpreter
+    rel_server = os.path.relpath(SERVERS_DIR / "ll.py", work)
+    r = run_cli(["init", "--out", "ct", "--", rel_py, rel_server, "{sandbox}", "init"], work)
+    assert r.exit == 0, r.output[-2000:]
+    y = YAML(typ="safe")
+    starters = sorted((work / "ct").glob("*.columbug.yaml"))
+    for f in starters:
+        cmd0 = y.load(f.read_text())["server"]["command"][0]
+        assert cmd0.startswith("{test_dir}/"), cmd0
+        assert os.path.normpath(os.path.join(work / "ct", cmd0[len("{test_dir}/"):])) == os.path.normpath(os.path.join(work, rel_py)), \
+            f"interpreter written as {cmd0}, not the venv symlink"
+    _fill_todos(work / "ct")
+    res = run_cli(["run", "ct", "--faults", "none"], work)
+    assert res.exit in (0, 1), res.output[-3000:]
+    assert "server exited at startup" not in res.output, res.output[-2000:]
+
+
+def test_demo_from_read_only_cwd(tmp_path):
+    """§13.29 after the F-fixes: the demo still exits 1 with both explainers, from a read-only cwd that holds a
+    file, and leaves that cwd exactly as it was."""
+    cwd = tmp_path / "ro"
+    cwd.mkdir()
+    (cwd / "keep.txt").write_text("mine\n")
+    before = _tree(cwd)
+    os.chmod(cwd, 0o555)
+    try:
+        r = run_cli(["demo"], cwd, timeout=300)
+    finally:
+        os.chmod(cwd, 0o755)
+    assert r.exit == 1, r.output[-3000:]
+    assert "line endings" in r.output and "lost write" in r.output
+    assert "Now try it on your server: uvx columbug init" in r.output
+    assert _tree(cwd) == before

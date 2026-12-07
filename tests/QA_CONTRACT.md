@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 268 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d05` text de-duplication (§15.14), `o01–o05` TODO reporting (§15.15); egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 273 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d09` text de-duplication (§15.14), `o01–o06` TODO reporting (§15.15); egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -127,6 +127,9 @@ Keys also check content in `world_diffs` (`world_diffs`: a path at a given `at`,
 
 - **Builder defaults must keep falsy values.** `world or {...}` once turned `world: {}` into `files: .`, which made a16p a false miss in round 1. A self-check now guards this.
 - **A relative path can contain the absolute string.** `{test_dir}/../../../Users/…` climbs to `/` and back down when DIR and the server share no parent. So `init` checks resolve the path; they don't search for substrings.
+
+- **Text visibility (§15.14):** `qa_lib.compare` checks every key, not just the d-cases. Each keyed FAIL substring of a failing variant must be printed in the text report. JSON alone isn't enough.
+- **"serial baseline failed: <first message>" is its own block.** It quotes the first FAIL again (§15.13), so text-count keys must not include a group unless that's the point of the case (`d09`).
 
 ## Not covered, and why
 

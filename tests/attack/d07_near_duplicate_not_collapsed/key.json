@@ -1,0 +1,45 @@
+{
+ "id": "d07_near_duplicate_not_collapsed",
+ "spec": "§15.14",
+ "about": "a fault variant's FAIL that differs from baseline's only in a count ('2 attempts' vs '1 attempt') is not 'same as baseline': the new count is printed",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "example\\.invalid:80 \\(blocked, 1 attempt\\)",
+   "regex": true,
+   "every_run": false,
+   "variant": "baseline"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "example\\.invalid:80 \\(blocked, 2 attempts\\)",
+   "regex": true,
+   "every_run": false,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "stdout",
+   "text": "\\(blocked, 2 attempts\\)",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "\\(blocked, 1 attempt\\)",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

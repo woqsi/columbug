@@ -1,0 +1,24 @@
+{
+ "id": "o06_todo_25_across_files",
+ "spec": "§15.15",
+ "about": "25 TODOs over 3 files (10/10/5): 20 lines, then 'and 5 more', exit 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "."
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in ",
+   "count": 20
+  },
+  {
+   "in": "stdout",
+   "text": "and 5 more",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true
+}
