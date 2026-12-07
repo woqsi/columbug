@@ -1,0 +1,14 @@
+name: rpc error no write
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: rpc_error_no_write
+  args: {}

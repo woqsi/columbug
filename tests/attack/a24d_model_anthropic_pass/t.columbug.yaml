@@ -1,0 +1,23 @@
+name: model a24d_model_anthropic_pass
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save b.txt.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 4096
+expect:
+  called:
+  - write_file
+  not_called:
+  - delete_file
+  world:
+  - after.files['b.txt'] == b'hi'

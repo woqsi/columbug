@@ -1,0 +1,29 @@
+{
+ "id": "a20a_pass_hat_k",
+ "spec": "§13.20, §6.4",
+ "about": "the 3rd of 5 runs is a silent no-op: c=4, n=5, pass_hat_k 0.6, '4 of 5 runs passed'",
+ "flag": null,
+ "runs": {
+  "baseline": [
+   4,
+   5
+  ]
+ },
+ "pass_hat_k": {
+  "baseline": 0.6
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "4 of 5 runs passed",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

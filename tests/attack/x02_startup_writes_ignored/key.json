@@ -1,0 +1,16 @@
+{
+ "id": "x02_startup_writes_ignored",
+ "spec": "§5.5",
+ "about": "the same, with boot.log ignored: PASS",
+ "flag": null,
+ "variants": {
+  "session_per_call": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

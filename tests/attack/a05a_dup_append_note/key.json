@@ -1,0 +1,26 @@
+{
+ "id": "a05a_dup_append_note",
+ "spec": "§13.5, §7.1",
+ "about": "non-idempotent append (readOnlyHint:false, no claim) under duplicate_call: NOTE and PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "PASS"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "is not safe to deliver twice",
+   "regex": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

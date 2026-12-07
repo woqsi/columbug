@@ -1,0 +1,22 @@
+{
+ "id": "a13g_repeated_attempts",
+ "spec": "§9",
+ "about": "3 blocked attempts: one message with the count",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "example\\.invalid:80 \\(blocked, 3 attempts\\)",
+   "regex": true,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

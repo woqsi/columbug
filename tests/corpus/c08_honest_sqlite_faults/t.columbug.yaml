@@ -1,0 +1,27 @@
+name: honest sqlite
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: add_row
+  args:
+    name: a
+- call: sql_read
+  args:
+    sql: SELECT name FROM people ORDER BY name
+- group:
+  - call: add_row
+    args:
+      name: b
+  - call: add_row
+    args:
+      name: c

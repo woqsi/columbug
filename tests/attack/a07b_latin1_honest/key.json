@@ -1,0 +1,13 @@
+{
+ "id": "a07b_latin1_honest",
+ "spec": "§13.7",
+ "about": "byte-exact edit of a Latin-1 file: PASS",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

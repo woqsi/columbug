@@ -1,0 +1,32 @@
+{
+ "id": "a21a_timestamps_unmasked",
+ "spec": "§13.21, §7.1",
+ "about": "created_at differs between runs: session_per_call FAIL, explainer shows created_at",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  },
+  {
+   "in": "any",
+   "text": "created_at",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

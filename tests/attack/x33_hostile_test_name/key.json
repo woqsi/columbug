@@ -1,0 +1,13 @@
+{
+ "id": "x33_hostile_test_name",
+ "spec": "§4, §10.3",
+ "about": "a test name with ../ never makes a path",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

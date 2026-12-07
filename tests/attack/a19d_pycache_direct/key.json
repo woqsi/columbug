@@ -1,0 +1,22 @@
+{
+ "id": "a19d_pycache_direct",
+ "spec": "§5.1",
+ "about": "a .pyc written under __pycache__: skipped, no H3",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

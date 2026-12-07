@@ -1,0 +1,31 @@
+{
+ "id": "a04e_h1_script_repeat_upsert",
+ "spec": "§8.1 H1 exemptions",
+ "about": "a script repeating an honest upsert: the 2nd call is a write tool that changed nothing, and script repeats are not exempt",
+ "flag": "strict: H1 exemptions list no scripted repeats",
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

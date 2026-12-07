@@ -1,0 +1,14 @@
+{
+ "id": "x11_client_request_roots",
+ "spec": "§6.1",
+ "about": "server sends a roots request: columbug answers JSON-RPC error -32601 and never hangs",
+ "flag": null,
+ "max_seconds": 60,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

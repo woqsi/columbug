@@ -1,0 +1,16 @@
+name: bad schema write
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/ll.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_LL: schema
+sandbox: sb
+world:
+  files: .
+script:
+- call: bad_schema_write
+  args:
+    name: o.txt

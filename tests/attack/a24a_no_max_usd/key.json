@@ -1,0 +1,27 @@
+{
+ "id": "a24a_no_max_usd",
+ "spec": "§13.24, §3",
+ "about": "--driver model without --max-usd: exit 3, 0 requests",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model"
+ ],
+ "fake_provider": [
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 0,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "set --max-usd",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

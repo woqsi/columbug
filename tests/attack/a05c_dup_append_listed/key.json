@@ -1,0 +1,26 @@
+{
+ "id": "a05c_dup_append_listed",
+ "spec": "§13.5",
+ "about": "same appender listed in expect.idempotent: FAIL",
+ "flag": null,
+ "variants": {
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent, but the second call changed:",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

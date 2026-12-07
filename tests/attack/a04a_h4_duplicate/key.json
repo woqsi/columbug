@@ -1,0 +1,45 @@
+{
+ "id": "a04a_h4_duplicate",
+ "spec": "§13.4, §7.1, §7.2",
+ "about": "idempotentHint:true tool appends on the injected copy: H4 FAIL; the copy is call #2 marked (duplicate)",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent, but the second call changed:",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "files/log.txt",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "calls": {
+  "duplicate_call": [
+   {
+    "count": 2
+   },
+   {
+    "duplicates": 1
+   }
+  ]
+ },
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

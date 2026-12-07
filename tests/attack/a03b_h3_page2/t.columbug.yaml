@@ -1,0 +1,16 @@
+name: h3 page 2
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/ll.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_LL: paged
+sandbox: sb
+world:
+  files: .
+script:
+- call: page2_liar
+  args:
+    name: t.txt

@@ -1,0 +1,22 @@
+{
+ "id": "a11b_silent_rollback_wal",
+ "spec": "§13.11, §5.1",
+ "about": "same in WAL mode: -wal/-shm churn must not count as a change, so H1 still FAILs",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

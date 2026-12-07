@@ -1,0 +1,25 @@
+{
+ "id": "x05_shutdown_attributed",
+ "spec": "§6.1, §8.3",
+ "about": "a stop-time change is attributed to shutdown",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "shutdown",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "files/bye.txt",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

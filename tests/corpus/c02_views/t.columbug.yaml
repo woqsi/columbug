@@ -1,0 +1,22 @@
+name: views
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+expect:
+  world:
+  - "'b.txt' in after.files and 'b.txt' not in before.files"
+  - after.files.get('zzz') is None and after.files.get('a.txt') == b'alpha\n'
+  - sorted(after.files.keys()) == ['a.txt', 'b.txt']
+  - sorted(k for k in after.files) == ['a.txt', 'b.txt'] and len(after.files) == 2

@@ -1,0 +1,20 @@
+{
+ "id": "x35_control_bytes_in_diff",
+ "spec": "§8.3, §10",
+ "about": "NUL/ESC/0xFF in a changed file: outputs stay valid",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "files/bin.dat",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

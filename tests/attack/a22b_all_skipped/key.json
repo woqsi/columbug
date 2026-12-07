@@ -1,0 +1,19 @@
+{
+ "id": "a22b_all_skipped",
+ "spec": "§13.22, §3",
+ "about": "prompt-only test under the default scripted driver: nothing ran, exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "nothing ran",
+   "regex": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

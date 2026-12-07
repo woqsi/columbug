@@ -1,0 +1,19 @@
+name: malformed not called
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save.
+model:
+  provider: openai_responses
+  name: columbug-test-model
+  max_tokens: 4096
+expect:
+  not_called:
+  - write_file

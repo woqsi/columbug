@@ -1,0 +1,12 @@
+{
+ "id": "a16r_files_dotdot",
+ "spec": "§4",
+ "about": "world path escape {'files': '../'}: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,20 @@
+name: hook
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  hook: snap.py:snapshot
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+expect:
+  world:
+  - after.hook['n'] == 2 and before.hook['n'] == 1

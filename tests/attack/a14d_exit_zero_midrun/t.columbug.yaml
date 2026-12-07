@@ -1,0 +1,19 @@
+name: exit zero
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: die_code
+  args:
+    code: 0
+- call: write_file
+  args:
+    name: b.txt
+    text: b

@@ -1,0 +1,32 @@
+{
+ "id": "a17f_mutate_setitem",
+ "spec": "§13.17, §8.2",
+ "about": "item assignment on after: FAIL",
+ "flag": null,
+ "max_seconds": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "8 == 8",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

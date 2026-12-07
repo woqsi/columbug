@@ -1,0 +1,13 @@
+{
+ "id": "c04_generator_scope",
+ "spec": "§8.2",
+ "about": "generators referring to before/after work (globals scope)",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

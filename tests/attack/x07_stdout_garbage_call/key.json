@@ -1,0 +1,20 @@
+{
+ "id": "x07_stdout_garbage_call",
+ "spec": "§6.1",
+ "about": "non-JSON on stdout during a call: ERROR",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "server wrote non-protocol output to stdout",
+   "regex": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "id": "x26_empty_dir",
+ "spec": "§5.1",
+ "about": "an empty dir is 'dir/' → None; a new empty dir is a change",
+ "flag": null,
+ "empty_dirs": [
+  "sb/empty"
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

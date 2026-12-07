@@ -1,0 +1,21 @@
+name: rpc continues
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: rpc_error_no_write
+  args: {}
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+expect:
+  world:
+  - "'b.txt' in after.files and 11 == 11"

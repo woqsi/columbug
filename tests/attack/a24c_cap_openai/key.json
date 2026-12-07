@@ -1,0 +1,30 @@
+{
+ "id": "a24c_cap_openai",
+ "spec": "§13.24, §3",
+ "about": "--max-usd 0.0001 (openai_responses): ERROR 'cost cap reached', 0 requests",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "0.0001"
+ ],
+ "fake_provider": [
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 0,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "cost cap reached",
+   "regex": false
+  }
+ ]
+}

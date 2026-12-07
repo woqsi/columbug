@@ -1,0 +1,22 @@
+{
+ "id": "a02d_rpc_error_no_write",
+ "spec": "§13.2",
+ "about": "JSON-RPC error with no write: PASS",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "reported an error",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

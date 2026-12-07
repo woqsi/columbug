@@ -1,0 +1,14 @@
+{
+ "id": "x10_notify_flood",
+ "spec": "§6.1",
+ "about": "3000 log notifications during a call: no hang",
+ "flag": null,
+ "max_seconds": 120,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

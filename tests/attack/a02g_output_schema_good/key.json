@@ -1,0 +1,22 @@
+{
+ "id": "a02g_output_schema_good",
+ "spec": "§6.1",
+ "about": "valid structured content: PASS",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "outputSchema",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

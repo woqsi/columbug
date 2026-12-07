@@ -1,0 +1,16 @@
+{
+ "id": "a22d_second_one_call",
+ "spec": "§7",
+ "about": "second_process with 1 call: skipped",
+ "flag": null,
+ "variants": {
+  "second_process": "SKIPPED"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

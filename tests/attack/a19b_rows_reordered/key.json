@@ -1,0 +1,22 @@
+{
+ "id": "a19b_rows_reordered",
+ "spec": "§13.19, §5.1",
+ "about": "SQLite rows reordered (and VACUUM) by a read-only tool, with files: . and sqlite: set: unchanged",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

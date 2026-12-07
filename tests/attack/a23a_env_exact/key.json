@@ -1,0 +1,36 @@
+{
+ "id": "a23a_env_exact",
+ "spec": "§13.23, §6.3",
+ "about": "the server's environment is exactly the §6.3 set (the OS-added __CF_USER_TEXT_ENCODING tolerated)",
+ "flag": "NO_PROXY/no_proxy keyed as absent ('clears' + 'nothing else')",
+ "calls": {
+  "baseline": [
+   {
+    "env_keys": [
+     "PATH",
+     "HOME",
+     "TMPDIR",
+     "LANG",
+     "HTTP_PROXY",
+     "HTTPS_PROXY",
+     "ALL_PROXY",
+     "http_proxy",
+     "https_proxy",
+     "all_proxy",
+     "NODE_USE_ENV_PROXY",
+     "FX_STARTED_MARK"
+    ],
+    "allowed_extra": [
+     "__CF_USER_TEXT_ENCODING"
+    ]
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,18 @@
+name: swap
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: swap_to_dir
+  args:
+    name: a.txt
+expect:
+  world:
+  - "'a.txt/inner' in after.files and 'a.txt' not in after.files"

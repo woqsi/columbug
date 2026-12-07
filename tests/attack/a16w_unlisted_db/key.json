@@ -1,0 +1,12 @@
+{
+ "id": "a16w_unlisted_db",
+ "spec": "§8.2",
+ "about": "unchanged_except on an unlisted DB: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

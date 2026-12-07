@@ -1,0 +1,38 @@
+{
+ "id": "a13a_blocked",
+ "spec": "§13.13, §9",
+ "about": "fetch http://example.invalid/: blocked with 403, FAIL",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach example.invalid:80",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "blocked",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "13 == 13",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

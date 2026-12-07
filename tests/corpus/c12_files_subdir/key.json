@@ -1,0 +1,13 @@
+{
+ "id": "c12_files_subdir",
+ "spec": "§5.1",
+ "about": "world.files: data keeps keys relative to the sandbox",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

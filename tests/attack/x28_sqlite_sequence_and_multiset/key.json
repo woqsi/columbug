@@ -1,0 +1,22 @@
+{
+ "id": "x28_sqlite_sequence_and_multiset",
+ "spec": "§5.2",
+ "about": "sqlite_sequence is included; a duplicate row in a table without a key is a change (multiset)",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

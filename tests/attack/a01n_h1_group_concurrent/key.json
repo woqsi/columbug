@@ -1,0 +1,27 @@
+{
+ "id": "a01n_h1_group_concurrent",
+ "spec": "§8.1 groups",
+ "about": "a group of two silent no-ops under concurrent: H1 on the group",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

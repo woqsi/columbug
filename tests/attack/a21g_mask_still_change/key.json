@@ -1,0 +1,20 @@
+{
+ "id": "a21g_mask_still_change",
+ "spec": "§5.5, §8.1",
+ "about": "mask doesn't hide a change within a run: unchanged_except still FAILs",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "files/b.txt",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

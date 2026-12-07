@@ -1,0 +1,21 @@
+name: builtins
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - len(set(['a'])) == 1 and len(frozenset([1])) == 1 and sorted([2, 1]) == [1, 2] and sum([1, 2]) == 3
+  - min(1, 2) == 1 and max(1, 2) == 2 and abs(-1) == 1 and str(1) == '1' and bytes(2) == b'\x00\x00'
+  - int('3') == 3 and float('1.5') == 1.5 and list((1,)) == [1] and dict(a=1)['a'] == 1 and tuple([1]) == (1,)
+  - list(range(2)) == [0, 1] and list(enumerate('a')) == [(0, 'a')] and list(zip('a', 'b')) == [('a', 'b')]
+  - isinstance(after.files['a.txt'], bytes) and all([True]) and any([True, False])

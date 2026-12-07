@@ -1,0 +1,21 @@
+name: dup append listed
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: append_line_w
+  args:
+    name: log.txt
+    text: x
+faults:
+- duplicate_call
+expect:
+  idempotent:
+  - append_line_w

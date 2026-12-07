@@ -1,0 +1,15 @@
+name: stdout startup
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_STDOUT_GARBAGE: '1'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

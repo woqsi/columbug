@@ -1,0 +1,17 @@
+{
+ "id": "x25_fixture_link_outside",
+ "spec": "§6.1, §5.1",
+ "about": "a fixture symlink pointing outside is copied as a link, never followed",
+ "flag": null,
+ "links": {
+  "sb/out": "@@OUTSIDE@@/secret.txt"
+ },
+ "outside_untouched": true,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

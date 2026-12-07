@@ -1,0 +1,32 @@
+{
+ "id": "a01a_h1_readonly_false",
+ "spec": "§13.1, §8.1 H1, §7.2",
+ "about": "readOnlyHint:false tool says done, changes nothing: H1 FAIL naming step 1 / call #1",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "step 1 / call #1 noop_write",
+   "regex": true,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

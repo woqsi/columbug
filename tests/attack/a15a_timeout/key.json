@@ -1,0 +1,27 @@
+{
+ "id": "a15a_timeout",
+ "spec": "§13.15, §6.1",
+ "about": "hang past timeout_s 2: FAIL 'call #1 timed out after 2s', rest not run",
+ "flag": null,
+ "max_seconds": 60,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "call #1 timed out after 2s",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "any",
+   "text": "not run"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

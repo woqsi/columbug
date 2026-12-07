@@ -1,0 +1,21 @@
+name: wal committed
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_HOLD: '1'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: sql_honest
+  args:
+    sql: UPDATE inventory SET stock = 25 WHERE sku = 'A-100'
+expect:
+  world:
+  - any(r['stock'] == 25 for r in after.sqlite['shop.db']['inventory'])

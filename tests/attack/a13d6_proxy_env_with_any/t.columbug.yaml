@@ -1,0 +1,17 @@
+name: proxy env any
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    HTTPS_PROXY: ''
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+expect:
+  egress: any

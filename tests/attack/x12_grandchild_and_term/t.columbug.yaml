@@ -1,0 +1,16 @@
+name: grandchild
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_IGNORE_TERM: '1'
+sandbox: sb
+world:
+  files: .
+script:
+- call: spawn_grandchild
+  args:
+    marker: QA-STRAY-x12-91f3

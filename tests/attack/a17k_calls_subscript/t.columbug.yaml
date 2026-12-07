@@ -1,0 +1,17 @@
+name: rule a17k_calls_subscript
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - calls[0]['tool'] == 'peek'

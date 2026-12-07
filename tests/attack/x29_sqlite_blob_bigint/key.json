@@ -1,0 +1,13 @@
+{
+ "id": "x29_sqlite_blob_bigint",
+ "spec": "§5.2",
+ "about": "BLOB and big-int rows sort canonically without a crash",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

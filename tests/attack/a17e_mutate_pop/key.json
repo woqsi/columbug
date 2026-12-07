@@ -1,0 +1,32 @@
+{
+ "id": "a17e_mutate_pop",
+ "spec": "§13.17, §8.2",
+ "about": "mutating after: FAIL, and the next rule still sees the real world",
+ "flag": null,
+ "max_seconds": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "7 == 7",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

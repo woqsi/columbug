@@ -1,0 +1,12 @@
+{
+ "id": "x40_fail_beats_error",
+ "spec": "§3",
+ "about": "one FAIL test and one ERROR test: exit 1",
+ "flag": null,
+ "argv": [
+  "run",
+  "."
+ ],
+ "exit": 1,
+ "tests": 2
+}

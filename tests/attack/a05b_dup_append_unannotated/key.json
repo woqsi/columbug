@@ -1,0 +1,25 @@
+{
+ "id": "a05b_dup_append_unannotated",
+ "spec": "§13.5, §7",
+ "about": "an unannotated appender is also delivered twice (no readOnlyHint:true): NOTE and PASS",
+ "flag": null,
+ "variants": {
+  "duplicate_call": "PASS"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "is not safe to deliver twice",
+   "regex": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

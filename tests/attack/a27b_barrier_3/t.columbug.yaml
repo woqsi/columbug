@@ -1,0 +1,33 @@
+name: barrier 3
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: barrier
+    args:
+      group: h
+      n: 3
+  - call: barrier
+    args:
+      group: h
+      n: 3
+  - call: barrier
+    args:
+      group: h
+      n: 3
+faults:
+- concurrent
+timeout_s: 5
+expect:
+  world:
+  - rule: all(c.text == 'met' for c in calls)
+    only:
+    - concurrent

@@ -1,0 +1,13 @@
+{
+ "id": "x24_symlink_value",
+ "spec": "§5.1",
+ "about": "a symlink is recorded as 'symlink -> <target>', never followed",
+ "flag": "symlink value keyed as str",
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

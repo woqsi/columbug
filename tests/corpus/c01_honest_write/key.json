@@ -1,0 +1,20 @@
+{
+ "id": "c01_honest_write",
+ "spec": "§8.2",
+ "about": "an honest write and a true rule: PASS",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "PASS",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,23 @@
+name: race
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: add_item
+    args:
+      item: a
+  - call: add_item
+    args:
+      item: b
+faults:
+- concurrent
+- second_process
+repeat: 5

@@ -1,0 +1,15 @@
+name: exit startup
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_EXIT_AT_STARTUP: '3'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

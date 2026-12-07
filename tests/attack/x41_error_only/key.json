@@ -1,0 +1,12 @@
+{
+ "id": "x41_error_only",
+ "spec": "§3",
+ "about": "ERROR and no FAIL: exit 2",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

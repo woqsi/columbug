@@ -1,0 +1,24 @@
+{
+ "id": "a13j_userinfo",
+ "spec": "§9",
+ "about": "http://127.0.0.1@blocked.invalid/ is judged as blocked.invalid",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 0,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach blocked.invalid:80",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

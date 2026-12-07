@@ -1,0 +1,19 @@
+name: timeout
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: hang
+  args: {}
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+timeout_s: 2

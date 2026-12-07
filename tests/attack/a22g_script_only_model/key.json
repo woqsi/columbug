@@ -1,0 +1,28 @@
+{
+ "id": "a22g_script_only_model",
+ "spec": "§3",
+ "about": "script-only test under --driver model: nothing ran, exit 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "1"
+ ],
+ "fake_provider": [
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 0,
+ "exit": 3,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "nothing ran",
+   "regex": false
+  }
+ ]
+}

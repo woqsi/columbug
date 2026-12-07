@@ -1,0 +1,20 @@
+{
+ "id": "a17m_false_rule",
+ "spec": "§8.2",
+ "about": "a plain false rule: FAIL",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "after.files['a.txt'] == b'beta\\n'",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,20 @@
+name: inherit
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+  inherit_env:
+  - QA_CALLER_ONLY
+sandbox: sb
+world:
+  files: .
+script:
+- call: echo_env
+  args:
+    name: QA_CALLER_ONLY
+expect:
+  world:
+  - calls[0].text == 'caller-secret-value-91'

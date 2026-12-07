@@ -1,0 +1,16 @@
+{
+ "id": "a22c_session_one_call",
+ "spec": "§7",
+ "about": "session_per_call with 1 call: skipped",
+ "flag": null,
+ "variants": {
+  "session_per_call": "SKIPPED"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

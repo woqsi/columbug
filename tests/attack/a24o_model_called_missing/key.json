@@ -1,0 +1,22 @@
+{
+ "id": "a24o_model_called_missing",
+ "spec": "§8.2",
+ "about": "called [write_file] but the model never calls it: FAIL",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

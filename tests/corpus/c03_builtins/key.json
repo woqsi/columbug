@@ -1,0 +1,13 @@
+{
+ "id": "c03_builtins",
+ "spec": "§8.2",
+ "about": "every allowed builtin works",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

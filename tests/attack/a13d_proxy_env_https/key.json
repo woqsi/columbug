@@ -1,0 +1,12 @@
+{
+ "id": "a13d_proxy_env_https",
+ "spec": "§13.13, §9, §4",
+ "about": "proxy variable in server.env {'HTTPS_PROXY': ''}: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

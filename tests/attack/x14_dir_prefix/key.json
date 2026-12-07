@@ -1,0 +1,13 @@
+{
+ "id": "x14_dir_prefix",
+ "spec": "§8.2",
+ "about": "unchanged_except files/data covers files/data/x.txt",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

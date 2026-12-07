@@ -1,0 +1,14 @@
+{
+ "id": "a23d_inherit_env",
+ "spec": "§6.3",
+ "about": "inherit_env copies a named caller variable",
+ "flag": null,
+ "allow_secret_in_outputs": true,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "id": "c18_prompt_turns",
+ "spec": "§4, §6.2",
+ "about": "prompt as a list of user turns",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests_min": 2,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

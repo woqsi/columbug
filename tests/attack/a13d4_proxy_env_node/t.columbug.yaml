@@ -1,0 +1,15 @@
+name: proxy env a13d4_proxy_env_node
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    NODE_USE_ENV_PROXY: '0'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

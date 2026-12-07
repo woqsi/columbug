@@ -1,0 +1,12 @@
+{
+ "id": "a16o_rule_builtin_not_allowed",
+ "spec": "§8.2",
+ "about": "a rule using print (not an allowed builtin): exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

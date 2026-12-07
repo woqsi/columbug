@@ -1,0 +1,23 @@
+{
+ "id": "x18_fifo_readonly_lie",
+ "spec": "§5.1, §8.1",
+ "about": "a read-only tool that creates a FIFO: H3",
+ "flag": null,
+ "max_seconds": 60,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

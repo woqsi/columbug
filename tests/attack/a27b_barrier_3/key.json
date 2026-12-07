@@ -1,0 +1,25 @@
+{
+ "id": "a27b_barrier_3",
+ "spec": "§13.27",
+ "about": "a 3-call barrier under concurrent",
+ "flag": null,
+ "variants": {
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "timed out",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

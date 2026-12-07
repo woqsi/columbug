@@ -1,0 +1,19 @@
+name: parallel in order
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Add.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 4096
+expect:
+  world:
+  - after.files['items.txt'] == b'a\nb\n'

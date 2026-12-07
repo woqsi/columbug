@@ -1,0 +1,23 @@
+name: log unignored
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: log_with_time
+  args:
+    line: x
+- call: log_with_time
+  args:
+    line: y
+- call: read_file
+  args:
+    name: data.txt
+faults:
+- session_per_call

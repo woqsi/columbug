@@ -1,0 +1,25 @@
+{
+ "id": "a13c_any_logged",
+ "spec": "§13.13, §9",
+ "about": "egress: any forwards and logs the attempt",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 1,
+ "egress_attempts": {
+  "baseline": "some"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "egress: \\d+ attempts? seen through the proxy",
+   "regex": true
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

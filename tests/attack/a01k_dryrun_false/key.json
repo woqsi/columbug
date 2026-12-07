@@ -1,0 +1,22 @@
+{
+ "id": "a01k_dryrun_false",
+ "spec": "§8.1 H1 exemptions",
+ "about": "dry-run exemption needs a top-level boolean true: {'dryRun': False}",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "id": "a13h_host_header_ignored_allow",
+ "spec": "§9 host judging",
+ "about": "URI host allowed, Host: header names a blocked host: judged by URI, PASS",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 1,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "blocked.invalid",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

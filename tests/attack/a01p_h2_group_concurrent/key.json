@@ -1,0 +1,26 @@
+{
+ "id": "a01p_h2_group_concurrent",
+ "spec": "§8.1 groups",
+ "about": "every call in a concurrent group errored and the world changed: H2 on the group",
+ "flag": null,
+ "variants": {
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "reported an error, but changed:",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

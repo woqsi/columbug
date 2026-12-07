@@ -1,0 +1,12 @@
+{
+ "id": "a16zc_check_valid",
+ "spec": "§3",
+ "about": "columbug check on a valid file: exit 0, starts no server",
+ "flag": null,
+ "argv": [
+  "check",
+  "t.columbug.yaml"
+ ],
+ "exit": 0,
+ "server_never_started": true
+}

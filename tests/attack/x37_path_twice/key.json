@@ -1,0 +1,15 @@
+{
+ "id": "x37_path_twice",
+ "spec": "§3",
+ "about": "the same file reached twice runs once",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "."
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "tests": 1
+}

@@ -1,0 +1,21 @@
+name: crash dup
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: crash_on_repeat
+  args:
+    name: once.txt
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+faults:
+- duplicate_call

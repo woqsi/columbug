@@ -1,0 +1,22 @@
+{
+ "id": "a03c_pages_2_and_3_known",
+ "spec": "§6.1",
+ "about": "tools on pages 2 and 3 are known: PASS",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

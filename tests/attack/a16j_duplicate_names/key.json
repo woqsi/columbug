@@ -1,0 +1,12 @@
+{
+ "id": "a16j_duplicate_names",
+ "spec": "§13.16, §3",
+ "about": "two tests with the same name: exit 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "."
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

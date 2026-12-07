@@ -1,0 +1,17 @@
+name: rule a17b_tuple
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - after.files['a.txt'] == b'alpha\n',

@@ -1,0 +1,23 @@
+name: race blocking
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_BLOCK: '1'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: add_item
+    args:
+      item: a
+  - call: add_item
+    args:
+      item: b
+faults:
+- concurrent
+repeat: 3

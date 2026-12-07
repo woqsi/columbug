@@ -1,0 +1,25 @@
+{
+ "id": "x06_stdout_garbage_startup",
+ "spec": "§6.1",
+ "about": "non-JSON on stdout at start-up: ERROR with the first bytes",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "server wrote non-protocol output to stdout",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "hello, I am a server that prints",
+   "regex": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

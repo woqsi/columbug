@@ -1,0 +1,17 @@
+{
+ "id": "x12_grandchild_and_term",
+ "spec": "§6.1",
+ "about": "a grandchild holds stdout and the server ignores SIGTERM: stop is bounded and leaves no process",
+ "flag": null,
+ "max_seconds": 60,
+ "no_stray_process": [
+  "QA-STRAY-x12-91f3"
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

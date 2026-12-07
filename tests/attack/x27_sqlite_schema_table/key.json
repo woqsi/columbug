@@ -1,0 +1,13 @@
+{
+ "id": "x27_sqlite_schema_table",
+ "spec": "§5.2",
+ "about": "a user table named _schema doesn't collide with @schema",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

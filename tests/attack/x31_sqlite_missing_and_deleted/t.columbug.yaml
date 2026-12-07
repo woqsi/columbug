@@ -1,0 +1,21 @@
+name: missing
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+  - never.db
+script:
+- call: delete_file
+  args:
+    name: shop.db
+expect:
+  world:
+  - before.sqlite['never.db'] is None and after.sqlite['shop.db'] is None and before.sqlite['shop.db'] is not None

@@ -1,0 +1,13 @@
+{
+ "id": "x23_file_to_dir",
+ "spec": "§5.1",
+ "about": "a file replaced by a directory of the same name is a change",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

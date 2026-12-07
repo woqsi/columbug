@@ -1,0 +1,22 @@
+{
+ "id": "a13r_grandchild_egress",
+ "spec": "§9",
+ "about": "a grandchild process inherits the proxy and is blocked",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach example.invalid:80",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

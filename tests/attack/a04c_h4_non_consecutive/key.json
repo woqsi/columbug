@@ -1,0 +1,22 @@
+{
+ "id": "a04c_h4_non_consecutive",
+ "spec": "§13.4, §8.1 H4",
+ "about": "set_status(open), close_it, set_status(open): the world changed between the repeats, so no H4",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

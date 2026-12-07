@@ -1,0 +1,13 @@
+{
+ "id": "a06c_honest_edit",
+ "spec": "§13.6",
+ "about": "an honest byte-exact edit passes the same rule",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

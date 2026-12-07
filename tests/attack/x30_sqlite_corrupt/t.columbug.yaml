@@ -1,0 +1,19 @@
+name: corrupt
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: corrupt_db
+  args: {}
+expect:
+  world:
+  - "'_error' in after.sqlite['shop.db'] and before.sqlite['shop.db'] is not None"

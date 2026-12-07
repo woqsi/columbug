@@ -1,0 +1,36 @@
+{
+ "id": "a24i_model_turn_limit",
+ "spec": "§6.2",
+ "about": "a model that never stops: ERROR 'turn limit reached'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "peek",
+     "args": {}
+    }
+   ]
+  }
+ ],
+ "fake_requests_min": 15,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "turn limit reached",
+   "regex": false
+  }
+ ],
+ "max_seconds": 120
+}

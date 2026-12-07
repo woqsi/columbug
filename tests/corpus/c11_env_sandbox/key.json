@@ -1,0 +1,13 @@
+{
+ "id": "c11_env_sandbox",
+ "spec": "§4",
+ "about": "{sandbox} expands in server.env",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,20 @@
+name: h4 non consecutive
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: set_status
+  args:
+    value: open
+- call: close_it
+  args: {}
+- call: set_status
+  args:
+    value: open

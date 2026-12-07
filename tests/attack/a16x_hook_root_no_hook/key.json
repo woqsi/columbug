@@ -1,0 +1,12 @@
+{
+ "id": "a16x_hook_root_no_hook",
+ "spec": "§8.2",
+ "about": "unchanged_except hook/x with no hook: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

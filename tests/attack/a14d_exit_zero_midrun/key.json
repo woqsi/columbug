@@ -1,0 +1,22 @@
+{
+ "id": "a14d_exit_zero_midrun",
+ "spec": "§6.1",
+ "about": "a clean exit(0) mid-run is still 'server exited (code 0)'",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "server exited (code 0)",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

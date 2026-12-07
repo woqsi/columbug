@@ -1,0 +1,13 @@
+{
+ "id": "x04_shutdown_in_after",
+ "spec": "§6.1",
+ "about": "after is taken after the stop: a flush-on-exit file is in after",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

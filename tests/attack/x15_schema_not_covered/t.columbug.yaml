@@ -1,0 +1,20 @@
+name: schema
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: sql_honest
+  args:
+    sql: ALTER TABLE items ADD COLUMN extra TEXT
+expect:
+  unchanged_except:
+  - sqlite/shop.db/items

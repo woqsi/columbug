@@ -1,0 +1,24 @@
+{
+ "id": "a13n_port_pinned",
+ "spec": "§9 matching",
+ "about": "allow 127.0.0.1:1; request another port: blocked",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 0,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach 127.0.0.1:",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

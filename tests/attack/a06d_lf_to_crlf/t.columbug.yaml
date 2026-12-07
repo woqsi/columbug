@@ -1,0 +1,21 @@
+name: lf to crlf
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_EOL: crlf
+sandbox: sb
+world:
+  files: .
+script:
+- call: edit_file
+  args:
+    path: t.txt
+    old: recieve
+    new: receive
+expect:
+  world:
+  - after.files['t.txt'] == b'one\ntwo\nwe receive\n'

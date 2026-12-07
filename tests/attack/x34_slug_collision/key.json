@@ -1,0 +1,14 @@
+{
+ "id": "x34_slug_collision",
+ "spec": "§4",
+ "about": "two names that slug alike get different files (hash)",
+ "flag": null,
+ "argv": [
+  "run",
+  "."
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "tests": 2
+}

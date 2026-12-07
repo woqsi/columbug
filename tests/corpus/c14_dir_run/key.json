@@ -1,0 +1,14 @@
+{
+ "id": "c14_dir_run",
+ "spec": "§3",
+ "about": "a directory runs every *.columbug.yaml recursively; other files ignored",
+ "flag": null,
+ "argv": [
+  "run",
+  "."
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "tests": 2
+}

@@ -1,0 +1,12 @@
+{
+ "id": "a16y_outside_world_files",
+ "spec": "§8.2",
+ "about": "unchanged_except path outside world.files: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,21 @@
+name: h1 group
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: noop_write
+    args:
+      text: a
+  - call: noop_write
+    args:
+      text: b
+faults:
+- concurrent

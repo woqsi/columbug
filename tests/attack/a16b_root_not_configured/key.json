@@ -1,0 +1,12 @@
+{
+ "id": "a16b_root_not_configured",
+ "spec": "§13.16, §8.2",
+ "about": "unchanged_except [file/menu.txt]: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

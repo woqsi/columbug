@@ -1,0 +1,22 @@
+{
+ "id": "a22e_faults_all",
+ "spec": "§3, §7",
+ "about": "--faults all on a 1-call honest script: baseline and duplicate run, rest skipped",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--faults",
+  "all"
+ ],
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "PASS",
+  "session_per_call": "SKIPPED",
+  "second_process": "SKIPPED",
+  "concurrent": "SKIPPED"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

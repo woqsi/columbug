@@ -1,0 +1,12 @@
+{
+ "id": "a16e2_not_called_scripted",
+ "spec": "§4",
+ "about": "not_called in a script-only test: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

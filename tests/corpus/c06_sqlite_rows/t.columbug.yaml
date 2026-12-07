@@ -1,0 +1,24 @@
+name: sqlite rows
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: sql_honest
+  args:
+    sql: UPDATE items SET qty = 9 WHERE name = 'pear'
+expect:
+  world:
+  - any(r['name'] == 'pear' and r['qty'] == 9 for r in after.sqlite['shop.db']['items'])
+  - isinstance(after.sqlite['shop.db']['items'], tuple)
+  - "'CREATE TABLE items' in after.sqlite['shop.db']['@schema']['items']"
+  unchanged_except:
+  - sqlite/shop.db/items

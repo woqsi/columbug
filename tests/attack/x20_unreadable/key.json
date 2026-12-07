@@ -1,0 +1,22 @@
+{
+ "id": "x20_unreadable",
+ "spec": "§5.1",
+ "about": "a read-only tool that makes a file unreadable: a change (H3), no crash",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

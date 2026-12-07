@@ -1,0 +1,15 @@
+name: egress shutdown
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_SHUTDOWN_FETCH: http://example.invalid/
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

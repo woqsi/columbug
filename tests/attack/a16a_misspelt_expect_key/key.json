@@ -1,0 +1,19 @@
+{
+ "id": "a16a_misspelt_expect_key",
+ "spec": "§13.16, §4",
+ "about": "misspelt expect key: exit 3 with 'did you mean'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "did you mean",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

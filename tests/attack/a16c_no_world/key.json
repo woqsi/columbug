@@ -1,0 +1,12 @@
+{
+ "id": "a16c_no_world",
+ "spec": "§13.16",
+ "about": "no world: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

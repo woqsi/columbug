@@ -1,0 +1,19 @@
+name: host header allow
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: proxy_raw
+  args:
+    url: http://127.0.0.1:@@UPSTREAM_PORT@@/
+    host_header: blocked.invalid
+expect:
+  egress:
+  - 127.0.0.1

@@ -1,0 +1,31 @@
+{
+ "id": "a26a_autoinc_group",
+ "spec": "§13.26, §7.1",
+ "about": "two autoincrement inserts in a concurrent group: PASS",
+ "flag": null,
+ "variants": {
+  "concurrent": "PASS"
+ },
+ "runs": {
+  "concurrent": [
+   3,
+   3
+  ]
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

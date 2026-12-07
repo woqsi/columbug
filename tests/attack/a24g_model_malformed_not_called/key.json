@@ -1,0 +1,30 @@
+{
+ "id": "a24g_model_malformed_not_called",
+ "spec": "§6.2, §8.2",
+ "about": "a malformed call still fails not_called",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "{not json"
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

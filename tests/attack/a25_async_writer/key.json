@@ -1,0 +1,43 @@
+{
+ "id": "a25_async_writer",
+ "spec": "§13.25, §6.1",
+ "about": "a write landing 100 ms after the reply is attributed to the writing call with a NOTE; no H3 on the next read",
+ "flag": "pending coordinator answer on settle timing (asked 2026-12-08)",
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "landed",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "after the reply",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

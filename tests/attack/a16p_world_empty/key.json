@@ -1,0 +1,12 @@
+{
+ "id": "a16p_world_empty",
+ "spec": "§4",
+ "about": "world with none of files/sqlite/hook: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

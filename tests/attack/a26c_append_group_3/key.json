@@ -1,0 +1,16 @@
+{
+ "id": "a26c_append_group_3",
+ "spec": "§7.1",
+ "about": "three appends: every order is a serial baseline: PASS",
+ "flag": null,
+ "variants": {
+  "concurrent": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

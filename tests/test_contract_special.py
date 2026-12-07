@@ -1,0 +1,227 @@
+"""QA special contract tests that a single answer key can't express (SPEC v2 §10, §11, §12, §13.28, §13.29).
+
+Needs the columbug build under test (qa_lib.columbug_cmd). A missing CLI is an error, never a skip.
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+from ruamel.yaml import YAML
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qa_lib import SERVERS_DIR, Upstream, fixture_python, run_cli  # noqa: E402
+
+SLUG_FILE = re.compile(r"[a-z0-9-]{0,40}-[0-9a-f]{6}\.columbug\.yaml")
+INIT_CMD = [fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init"]
+# ll.py init lists: read_thing (read-only), write_thing (readOnlyHint false), mystery and plain_untagged
+# (no annotations), and 8 hostile names (no annotations). Every tool without readOnlyHint:true gets a starter.
+N_STARTERS = 3 + 8
+N_TOOLS = 4 + 8
+N_UNANNOTATED = 2 + 8
+
+
+def _tree(root: Path, skip: Path | None = None) -> dict[str, bytes | str]:
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if skip and (p == skip or skip in p.parents):
+            continue
+        rel = str(p.relative_to(root))
+        if p.is_symlink():
+            out[rel] = "link:" + os.readlink(p)
+        elif p.is_file():
+            out[rel] = p.read_bytes()
+        else:
+            out[rel] = "dir"
+    return out
+
+
+def _init(cwd: Path, out: str, extra_cmd=()):
+    return run_cli(["init", "--out", out, "--", *INIT_CMD, *extra_cmd], cwd)
+
+
+@pytest.fixture
+def work(tmp_path):
+    w = tmp_path / "work"
+    w.mkdir()
+    (tmp_path / "outside").mkdir()
+    return w
+
+
+# --------------------------------------------------------------------------- §11 / §13.28 init
+
+def test_init_writes_starters_only_inside_dir(work, tmp_path):
+    before = _tree(tmp_path, skip=work / "ct")
+    r = _init(work, "ct")
+    assert r.exit == 0, r.output
+    files = sorted(p.name for p in (work / "ct").iterdir())
+    starters = [f for f in files if f.endswith(".columbug.yaml")]
+    assert "README.md" in files, files
+    assert len(starters) == N_STARTERS, starters
+    assert all(SLUG_FILE.fullmatch(f) for f in starters), starters
+    assert len(set(starters)) == len(starters)
+    assert _tree(tmp_path, skip=work / "ct") == before, "init wrote outside its --out dir"
+    assert re.search(rf"{N_UNANNOTATED} of {N_TOOLS} tools have no annotations", r.output), r.output[-2000:]
+    assert "uvx columbug run" in r.output
+    assert "../escape" not in "".join(files) and "\x00" not in "".join(files)
+
+
+def test_init_starters_fail_check_until_filled(work):
+    assert _init(work, "ct").exit == 0
+    r = run_cli(["check", "ct"], work)
+    assert r.exit == 3 and "fill in" in r.output, r.output[-2000:]
+    _fill_todos(work / "ct")
+    r = run_cli(["check", "ct"], work)
+    assert r.exit == 0, r.output[-3000:]
+
+
+def _fill_todos(d: Path) -> None:
+    """Fill every TODO the way a user would: sandbox → a real dir, world → files: ., other values → samples."""
+    (d / "fixture").mkdir(exist_ok=True)
+    (d / "fixture" / "a.txt").write_text("a\n")
+    y = YAML()
+    for f in sorted(d.glob("*.columbug.yaml")):
+        doc = y.load(f.read_text())
+
+        def fix(node, key=None):
+            if isinstance(node, dict):
+                for k in list(node):
+                    v = node[k]
+                    if isinstance(v, str) and "TODO" in v:
+                        node[k] = {"files": "."} if k == "world" else ("fixture" if k == "sandbox" else
+                                                                       ({} if k == "args" else "x"))
+                    else:
+                        fix(v, k)
+            elif isinstance(node, list):
+                for i, v in enumerate(node):
+                    if isinstance(v, str) and "TODO" in v:
+                        node[i] = "x"
+                    else:
+                        fix(v)
+        fix(doc)
+        doc["sandbox"] = "fixture"
+        doc["world"] = {"files": "."}
+        import io
+        buf = io.StringIO()
+        y.dump(doc, buf)
+        text = "\n".join(line for line in buf.getvalue().splitlines() if "TODO" not in line) + "\n"
+        f.write_text(text)
+        assert "TODO" not in f.read_text()
+
+
+def test_init_never_overwrites(work):
+    assert _init(work, "ct").exit == 0
+    first = _tree(work / "ct")
+    (work / "ct" / "README.md").write_text("mine\n")
+    r = _init(work, "ct")
+    assert r.exit == 0, r.output
+    after = _tree(work / "ct")
+    assert after["README.md"] == b"mine\n"
+    assert {k: v for k, v in after.items() if k != "README.md"} == {k: v for k, v in first.items() if k != "README.md"}
+
+
+def test_init_never_writes_through_a_dangling_symlink(work, tmp_path):
+    assert _init(work, "one").exit == 0
+    names = [p.name for p in (work / "one").iterdir()]
+    trap = tmp_path / "outside"
+    (work / "two").mkdir()
+    for n in names:
+        os.symlink(trap / n, work / "two" / n)
+    r = _init(work, "two")
+    assert r.exit in (0, 1, 3), r.output
+    assert list(trap.iterdir()) == [], "init followed a symlink at its target path"
+    assert all((work / "two" / n).is_symlink() for n in names)
+
+
+def test_init_shows_startup_egress(work):
+    r = _init(work, "ct", extra_cmd=["http://init-egress.invalid/"])
+    assert "init-egress.invalid" in r.output, r.output[-2000:]
+
+
+def test_init_expands_sandbox_in_cmd(work):
+    """ll.py exits 5 if its first arg isn't an absolute existing dir, so success proves {sandbox} expanded."""
+    r = _init(work, "ct")
+    assert r.exit == 0 and "code 5" not in r.output
+
+
+# --------------------------------------------------------------------------- §12 / §13.29 demo
+
+def test_demo_red_and_writes_nothing(tmp_path):
+    cwd = tmp_path / "empty"
+    cwd.mkdir()
+    r = run_cli(["demo"], cwd, timeout=300)
+    assert r.exit == 1, r.output[-3000:]
+    assert "line endings" in r.output and "lost write" in r.output, r.output[-3000:]
+    assert "Now try it on your server: uvx columbug init" in r.output
+    assert list(cwd.iterdir()) == [], "demo wrote to the cwd"
+
+
+# --------------------------------------------------------------------------- §10.3 / §10.4 shapes
+
+def _write_test(d: Path, body: str) -> None:
+    (d / "sb").mkdir()
+    (d / "sb" / "a.txt").write_text("alpha\n")
+    (d / "t.columbug.yaml").write_text(body.replace("@@PY@@", fixture_python()).replace("@@SERVERS@@", str(SERVERS_DIR)))
+
+
+T_SKIP = """name: junit shape
+server: {command: ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]}
+sandbox: sb
+world: {files: .}
+script:
+  - {call: noop_write, args: {text: x}}
+faults: [concurrent]
+"""
+
+
+def test_junit_testcases_skipped_and_failure(tmp_path):
+    _write_test(tmp_path, T_SKIP)
+    r = run_cli(["run", "t.columbug.yaml", "--junit", "j.xml"], tmp_path)
+    assert r.exit == 1, r.output[-2000:]
+    root = ET.parse(tmp_path / "j.xml").getroot()
+    cases = root.findall(".//testcase")
+    assert len(cases) == 2, [c.attrib for c in cases]  # one per (test, variant): baseline + concurrent
+    skipped = [c for c in cases if c.find("skipped") is not None]
+    failures = [c for c in cases if c.find("failure") is not None]
+    assert len(skipped) == 1 and skipped[0].find("skipped").get("message")
+    assert len(failures) == 1 and "said done, but nothing changed" in failures[0].find("failure").get("message", "")
+
+
+T_GREEN = """name: timeline shape
+server: {command: ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]}
+sandbox: sb
+world: {files: .}
+script:
+  - {call: write_file, args: {name: b.txt, text: b}}
+  - {call: peek, args: {}}
+faults: [duplicate_call]
+repeat: 2
+"""
+
+
+def test_timeline_files_and_kinds(tmp_path):
+    _write_test(tmp_path, T_GREEN)
+    r = run_cli(["run", "t.columbug.yaml", "--timeline", "tl"], tmp_path)
+    assert r.exit == 0, r.output[-2000:]
+    files = sorted(p.name for p in (tmp_path / "tl").iterdir())
+    assert len(files) == 4, files  # 2 variants × 2 repeats
+    assert all(re.fullmatch(r"timeline-shape-[0-9a-f]{6}\.(baseline|duplicate_call)\.\d+\.jsonl", f) for f in files), files
+    import json
+    for f in files:
+        kinds = {json.loads(line)["kind"] for line in (tmp_path / "tl" / f).read_text().splitlines()}
+        assert {"start", "tools_list", "call", "result", "exit"} <= kinds, (f, kinds)
+        if "duplicate_call" in f:
+            assert "fault" in kinds, kinds
+
+
+def test_proxy_upstream_helper_is_local():
+    """Sanity: the upstream the egress keys allow is on 127.0.0.1 (no network)."""
+    u = Upstream()
+    try:
+        assert u.port > 0
+    finally:
+        u.close()

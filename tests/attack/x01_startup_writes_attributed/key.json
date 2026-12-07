@@ -1,0 +1,36 @@
+{
+ "id": "x01_startup_writes_attributed",
+ "spec": "§6.1, §8.1",
+ "about": "a log line written at every start-up: no H3 on the read call after a restart; final world differs",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

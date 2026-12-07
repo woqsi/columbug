@@ -1,0 +1,12 @@
+{
+ "id": "a16d_no_script_no_prompt",
+ "spec": "§13.16",
+ "about": "neither script nor prompt: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "id": "a13i_host_header_ignored_block",
+ "spec": "§9 host judging",
+ "about": "URI host blocked, Host: header names an allowed host: FAIL on the URI host",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 0,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach blocked.invalid:80",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

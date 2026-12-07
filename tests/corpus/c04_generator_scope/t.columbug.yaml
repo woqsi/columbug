@@ -1,0 +1,19 @@
+name: gen scope
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - all(after.files[k] == before.files[k] for k in before.files)
+  - "[k for k in after.files if after.files[k] == before.files[k]] == ['a.txt']"
+  - "{k: len(after.files[k]) for k in after.files} == {'a.txt': 6}"

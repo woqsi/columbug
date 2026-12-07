@@ -1,0 +1,12 @@
+{
+ "id": "a16zd_check_todo",
+ "spec": "§11",
+ "about": "columbug check with a TODO: exit 3",
+ "flag": null,
+ "argv": [
+  "check",
+  "t.columbug.yaml"
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

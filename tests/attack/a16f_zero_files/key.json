@@ -1,0 +1,19 @@
+{
+ "id": "a16f_zero_files",
+ "spec": "§13.16, §3",
+ "about": "a directory with no test files: exit 3 'no tests found'",
+ "flag": null,
+ "argv": [
+  "run",
+  "empty"
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "no tests found",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

@@ -1,0 +1,23 @@
+{
+ "id": "a15b_timeout_fraction",
+ "spec": "§6.1",
+ "about": "timeout_s 1.5 prints '1.5s'",
+ "flag": null,
+ "max_seconds": 60,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "timed out after 1.5s",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

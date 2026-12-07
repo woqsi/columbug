@@ -1,0 +1,26 @@
+{
+ "id": "a27a_barrier_2",
+ "spec": "§13.27, §7",
+ "about": "a 2-call barrier under concurrent: both calls are in flight at once ('met'), no timeout",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "timed out",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

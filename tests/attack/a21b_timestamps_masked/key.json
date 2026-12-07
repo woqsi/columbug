@@ -1,0 +1,17 @@
+{
+ "id": "a21b_timestamps_masked",
+ "spec": "§13.21, §5.5",
+ "about": "mask on created_at plus result_mask: PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

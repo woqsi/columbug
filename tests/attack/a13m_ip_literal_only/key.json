@@ -1,0 +1,24 @@
+{
+ "id": "a13m_ip_literal_only",
+ "spec": "§9 matching",
+ "about": "allow 127.0.0.1; request localhost: blocked",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 0,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach localhost:",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

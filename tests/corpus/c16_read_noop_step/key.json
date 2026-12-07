@@ -1,0 +1,13 @@
+{
+ "id": "c16_read_noop_step",
+ "spec": "§8.1",
+ "about": "no_change: true on a read step is fine",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}
