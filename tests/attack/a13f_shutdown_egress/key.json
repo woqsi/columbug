@@ -1,0 +1,38 @@
+{
+ "id": "a13f_shutdown_egress",
+ "spec": "§9, §6.1",
+ "about": "egress at shut-down: FAIL attributed to shutdown",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach example.invalid:80 (blocked",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "shutdown",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "egress_entries": {
+  "baseline": [
+   {
+    "host": "example.invalid",
+    "blocked": true,
+    "where": "shutdown"
+   }
+  ]
+ },
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

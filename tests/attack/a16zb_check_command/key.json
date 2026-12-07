@@ -1,0 +1,12 @@
+{
+ "id": "a16zb_check_command",
+ "spec": "§3",
+ "about": "columbug check on a bad file: exit 3, no server",
+ "flag": null,
+ "argv": [
+  "check",
+  "t.columbug.yaml"
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

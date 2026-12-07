@@ -1,0 +1,24 @@
+name: multiset
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: sql_honest
+  args:
+    sql: INSERT INTO items VALUES ('apple', 1)
+- call: add_row
+  args:
+    name: z
+expect:
+  world:
+  - len(after.sqlite['shop.db']['items']) == 4
+  - "'sqlite_sequence' in after.sqlite['shop.db']"

@@ -1,0 +1,20 @@
+{
+ "id": "td02_relative_not_resolved",
+ "spec": "§15.7",
+ "about": "a relative server path is not resolved against the test file: the server can't start (ERROR)",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "server exited at startup",
+   "regex": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

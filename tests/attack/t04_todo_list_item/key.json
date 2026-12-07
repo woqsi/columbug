@@ -1,0 +1,19 @@
+{
+ "id": "t04_todo_list_item",
+ "spec": "§15.4",
+ "about": "a list item that is exactly TODO is a marker: exit 3",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

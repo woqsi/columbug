@@ -1,0 +1,43 @@
+{
+ "id": "m06_two_malformed",
+ "spec": "§6.2",
+ "about": "two malformed calls and no valid one: called fails, nothing written",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "{\"name\": \"b.txt\", \"text\": \"BAD\""
+    },
+    {
+     "name": "write_file",
+     "raw_args": "[1, 2]"
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "61 == 61",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

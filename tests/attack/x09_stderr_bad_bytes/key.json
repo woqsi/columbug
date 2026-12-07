@@ -1,0 +1,13 @@
+{
+ "id": "x09_stderr_bad_bytes",
+ "spec": "§10",
+ "about": "NUL, ESC and invalid UTF-8 on stderr: outputs stay valid",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

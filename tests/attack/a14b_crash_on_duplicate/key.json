@@ -1,0 +1,39 @@
+{
+ "id": "a14b_crash_on_duplicate",
+ "spec": "§13.14",
+ "about": "crashes only on the injected copy: duplicate_call FAIL 'server exited (code 7)', later steps 'not run'; baseline PASS",
+ "flag": "which call #n 'after call #n' names (the copy in flight) is not pinned; keyed loosely",
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "server exited (code 7)",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "after call #\\d",
+   "regex": true,
+   "every_run": false,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "any",
+   "text": "not run"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

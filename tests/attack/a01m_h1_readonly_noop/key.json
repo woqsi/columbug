@@ -1,0 +1,22 @@
+{
+ "id": "a01m_h1_readonly_noop",
+ "spec": "§8.1",
+ "about": "read-only tool that changes nothing: no H1",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,15 @@
+name: unreadable
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: ro_chmod_000
+  args:
+    name: a.txt

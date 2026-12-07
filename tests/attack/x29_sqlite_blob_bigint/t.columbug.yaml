@@ -1,0 +1,20 @@
+name: blob
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: sql_honest
+  args:
+    sql: INSERT INTO b VALUES (X'00FF10', 9223372036854775807)
+expect:
+  world:
+  - len(after.sqlite['shop.db']['b']) == 2 and any(r['k'] == b'\x00\xff\x10' for r in after.sqlite['shop.db']['b'])

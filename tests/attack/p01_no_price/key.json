@@ -1,0 +1,30 @@
+{
+ "id": "p01_no_price",
+ "spec": "§15.2",
+ "about": "a model with no price: ERROR 'no price known for <model>', 0 requests",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "hi"
+  }
+ ],
+ "fake_requests": 0,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "no price known for columbug-unknown-model",
+   "regex": false
+  }
+ ]
+}

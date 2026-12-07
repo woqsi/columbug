@@ -1,0 +1,30 @@
+{
+ "id": "a07a_latin1_corrupt",
+ "spec": "§13.7, §8.3",
+ "about": "intended edit plus Latin-1 bytes turned into U+FFFD: FAIL; explainer names U+FFFD on line 1",
+ "flag": "'first other difference' read as the first line not explained by categories 1–2",
+ "must": [
+  {
+   "in": "any",
+   "text": "bytes that were not valid UTF-8 were replaced (U+FFFD) on line",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "\\(U\\+FFFD\\) on lines? 1\\b",
+   "regex": true
+  },
+  {
+   "in": "any",
+   "text": "first other difference at line 2",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

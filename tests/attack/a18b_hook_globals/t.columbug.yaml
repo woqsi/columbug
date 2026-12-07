@@ -1,0 +1,23 @@
+name: hook globals
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  hook: snap.py:snapshot
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+repeat: 3
+expect:
+  world:
+  - after.hook['gen'] == 1 and after.hook['own'] == 1
+  - "'b.txt' in after.hook['files'] and 'b.txt' not in before.hook['files']"
+  - after.hook['blob'] == b'\x00\xff'

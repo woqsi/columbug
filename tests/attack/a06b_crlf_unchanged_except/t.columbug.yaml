@@ -1,0 +1,21 @@
+name: crlf unchanged
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_EOL: normalize
+sandbox: sb
+world:
+  files: .
+script:
+- call: edit_file
+  args:
+    path: notes.md
+    old: recieve
+    new: receive
+expect:
+  unchanged_except:
+  - files/a.txt

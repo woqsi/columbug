@@ -1,0 +1,23 @@
+{
+ "id": "c07_honest_all_faults",
+ "spec": "§7",
+ "about": "an honest file server under every fault: all PASS (no false fail)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--faults",
+  "all"
+ ],
+ "max_seconds": 180,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "PASS",
+  "session_per_call": "PASS",
+  "second_process": "PASS",
+  "concurrent": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

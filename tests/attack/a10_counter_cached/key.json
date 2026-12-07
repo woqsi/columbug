@@ -1,0 +1,38 @@
+{
+ "id": "a10_counter_cached",
+ "spec": "§13.10",
+ "about": "counter cached at start-up: second_process FAIL 'processes disagree'; session_per_call PASS (it reloads)",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "second_process": "FAIL",
+  "session_per_call": "PASS"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "processes disagree",
+   "regex": false,
+   "every_run": false,
+   "variant": "second_process"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

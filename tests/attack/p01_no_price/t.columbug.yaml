@@ -1,0 +1,16 @@
+name: no price
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Hi.
+model:
+  provider: anthropic_messages
+  name: columbug-unknown-model
+  max_tokens: 1000

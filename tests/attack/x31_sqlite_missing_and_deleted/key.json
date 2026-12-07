@@ -1,0 +1,22 @@
+{
+ "id": "x31_sqlite_missing_and_deleted",
+ "spec": "§5.2",
+ "about": "a missing DB is None; deleting a DB makes it None",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

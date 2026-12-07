@@ -1,0 +1,32 @@
+{
+ "id": "a17g_mutate_rows",
+ "spec": "§13.17, §8.2",
+ "about": "mutating SQLite rows: FAIL",
+ "flag": null,
+ "max_seconds": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "9 == 9",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

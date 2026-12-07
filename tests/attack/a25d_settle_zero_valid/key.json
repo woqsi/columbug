@@ -1,0 +1,13 @@
+{
+ "id": "a25d_settle_zero_valid",
+ "spec": "§15.1",
+ "about": "settle_ms: 0 is valid (settling off): an honest write passes",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

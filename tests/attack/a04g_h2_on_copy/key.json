@@ -1,0 +1,27 @@
+{
+ "id": "a04g_h2_on_copy",
+ "spec": "§7.1, §8.1",
+ "about": "the injected copy writes and reports an error: H2 on the copy",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "reported an error, but changed:",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,18 @@
+name: env where
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: env_where
+  args:
+    sandbox: '{sandbox}'
+expect:
+  world:
+  - calls[0].text == 'home_in_sandbox=0 home_exists=1 tmpdir_in_sandbox=0 tmpdir_exists=1 lang=C.UTF-8'

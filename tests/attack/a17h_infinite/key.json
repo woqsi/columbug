@@ -1,0 +1,24 @@
+{
+ "id": "a17h_infinite",
+ "spec": "§13.17, §8.2",
+ "about": "a rule that runs forever: FAIL in ~5 s",
+ "flag": null,
+ "max_seconds": 90,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

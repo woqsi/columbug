@@ -1,0 +1,22 @@
+{
+ "id": "a13k_connect_blocked",
+ "spec": "§9",
+ "about": "CONNECT to a blocked host:443: FAIL",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach blocked.invalid:443 (blocked",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "id": "a25_async_writer",
+ "spec": "§13.25, §6.1, §15.1",
+ "about": "a write landing 100 ms after the reply is attributed to the writing call with a NOTE; no H3 on the next read",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "landed \\d+ ms after the reply",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "world_diffs": {
+  "baseline": [
+   {
+    "at": "call #1",
+    "path": "files/late.txt"
+   },
+   {
+    "at": "call #2",
+    "path": "files/late.txt",
+    "absent": true,
+    "miss": "FALSE_FAIL"
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

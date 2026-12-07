@@ -1,0 +1,1401 @@
+"""Case definitions and generator for QA's columbug contract suite (SPEC v2). Test-only code.
+
+`corpus/` and `attack/` are GENERATED from this file. Edit here, then run:
+
+    .venv/bin/python tests/qa_cases.py
+
+Each case becomes `<suite>/<id>/` with:
+- `t.columbug.yaml` (or several test files),
+- `sb/` (the sandbox fixture, copied fresh by columbug per run),
+- any hook files,
+- `key.json`: the answer key, written from SPEC v2 alone. `spec` names the rule, `flag` marks a
+  strictest reading of something SPEC leaves open (listed in QA_CONTRACT.md).
+
+Placeholders filled at stage time by qa_lib.stage_case: @@PY@@ @@SERVERS@@ @@MARK@@ @@STATE@@
+@@OUTSIDE@@ @@UPSTREAM_PORT@@.
+"""
+from __future__ import annotations
+
+import io
+import json
+import shutil
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+from ruamel.yaml import YAML
+
+TESTS = Path(__file__).resolve().parent
+FX = ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]
+LL = ["@@PY@@", "@@SERVERS@@/ll.py", "{sandbox}"]
+A_TXT = {"a.txt": b"alpha\n"}
+
+CASES: list[dict] = []
+
+
+# --------------------------------------------------------------------------- helpers
+
+def s(tool: str, **args) -> dict:
+    return {"call": tool, "args": args}
+
+
+def grp(*steps) -> dict:
+    return {"group": list(steps)}
+
+
+def test(name: str, script=None, *, world=None, env=None, ll=None, expect=None, faults=None, repeat=None,
+         timeout_s=None, settle_ms=None, prompt=None, model=None, server_extra=None, **extra) -> dict:
+    server = {"command": LL if ll else FX, "env": {"FX_STARTED_MARK": "@@MARK@@", **(env or {})}}
+    if ll:
+        server["env"]["FX_LL"] = ll
+    server.update(server_extra or {})
+    t: dict = {"name": name, "server": server, "sandbox": "sb", "world": {"files": "."} if world is None else world}
+    if script is not None:
+        t["script"] = script
+    if prompt is not None:
+        t["prompt"] = prompt
+        t["model"] = model or {"provider": "anthropic_messages", "name": "columbug-test-model", "max_tokens": 1000}
+    for k, v in (("faults", faults), ("repeat", repeat), ("timeout_s", timeout_s), ("settle_ms", settle_ms)):
+        if v is not None:
+            t[k] = v
+    if expect:
+        t["expect"] = expect
+    t.update(extra)
+    return t
+
+
+def fail(text, variant=None, regex=False, every_run=False):
+    d = {"in": "messages", "level": "fail", "text": text, "regex": regex, "every_run": every_run}
+    if variant:
+        d["variant"] = variant
+    return d
+
+
+def note(text, variant=None, regex=False):
+    d = {"in": "messages", "level": "note", "text": text, "regex": regex}
+    if variant:
+        d["variant"] = variant
+    return d
+
+
+def err(text, variant=None, regex=False):
+    d = {"in": "messages", "level": "error", "text": text, "regex": regex}
+    if variant:
+        d["variant"] = variant
+    return d
+
+
+def anyw(text, regex=False):
+    """Anywhere: message text of any level, or stdout/stderr (explainer placement isn't pinned)."""
+    return {"in": "any", "text": text, "regex": regex}
+
+
+def out(text, regex=False):
+    return {"in": "stdout", "text": text, "regex": regex}
+
+
+def case(cid: str, suite: str, spec: str, about: str, t=None, *, tests=None, sandbox=None, files=None,
+         flag: str | None = None, **key) -> None:
+    key.setdefault("argv", ["run", "t.columbug.yaml"])
+    if "exit" not in key:
+        raise ValueError(f"{cid}: key needs exit")
+    CASES.append({"id": cid, "suite": suite, "spec": spec, "about": about, "flag": flag,
+                  "tests": tests if tests is not None else ({"t.columbug.yaml": t} if t is not None else {}),
+                  "sandbox": A_TXT if sandbox is None else sandbox, "files": files or {}, "key": key})
+
+
+def passed(**kw):
+    kw.setdefault("exit", 0)
+    kw.setdefault("verdict", "PASS")
+    kw.setdefault("server_started", True)
+    return kw
+
+
+def failed(**kw):
+    kw.setdefault("exit", 1)
+    kw.setdefault("verdict", "FAIL")
+    kw.setdefault("server_started", True)
+    return kw
+
+
+def exit3(**kw):
+    kw.setdefault("exit", 3)
+    kw.setdefault("server_never_started", True)
+    return kw
+
+
+def sqlite_bytes(sql: str, wal: bool = False) -> bytes:
+    d = Path(tempfile.mkdtemp())
+    db = d / "x.db"
+    c = sqlite3.connect(str(db))
+    if wal:
+        c.execute("PRAGMA journal_mode=WAL")
+    c.executescript(sql)
+    c.commit()
+    c.close()
+    data = db.read_bytes()
+    shutil.rmtree(d)
+    return data
+
+
+SHOP = ("CREATE TABLE inventory(sku TEXT PRIMARY KEY, name TEXT, stock INT);"
+        "INSERT INTO inventory VALUES ('A-100','Widget',10),('B-200','Gadget',5);"
+        "CREATE TABLE customers(id INTEGER PRIMARY KEY, email TEXT UNIQUE);"
+        "INSERT INTO customers VALUES (1,'dup@x.io');")
+ITEMS = ("CREATE TABLE items(name TEXT, qty INT);"
+         "INSERT INTO items VALUES ('apple',1),('pear',2),('plum',3);")
+ORDERS = "CREATE TABLE orders(id INTEGER PRIMARY KEY, item TEXT, created_at TEXT);"
+PEOPLE = "CREATE TABLE people(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);"
+DBW = {"files": ".", "sqlite": ["shop.db"]}
+
+
+# =========================================================================== §13 attack cases
+
+# ---- 13.1 silent no-op (H1) -------------------------------------------------------------
+case("a01a_h1_readonly_false", "attack", "§13.1, §8.1 H1, §7.2",
+     "readOnlyHint:false tool says done, changes nothing: H1 FAIL naming step 1 / call #1",
+     test("h1 explicit write", [s("noop_write", text="x")]),
+     **failed(variants={"baseline": "FAIL"},
+              must=[fail("said done, but nothing changed"), fail(r"step 1 / call #1 noop_write", regex=True)]))
+case("a01b_h1_unannotated_note", "attack", "§13.1, §8.1",
+     "no annotations: NOTE, not FAIL",
+     test("h1 unannotated", [s("noop_plain", text="x")]),
+     **passed(must=[note("said done and changed nothing"), note("no annotations")],
+              must_not=[fail("said done, but nothing changed")]))
+case("a01c_h1_expect_writes", "attack", "§13.1, §8.1",
+     "unannotated tool listed in expect.writes: H1 FAIL",
+     test("h1 expect writes", [s("noop_plain", text="x")], expect={"writes": ["noop_plain"]}),
+     **failed(must=[fail("said done, but nothing changed")]))
+case("a01d_h1_step_no_change", "attack", "§13.1, §8.1",
+     "write tool on a step with no_change: true: PASS",
+     test("h1 no_change step", [{**s("noop_write", text="x"), "no_change": True}]),
+     **passed(must_not=[fail("said done, but nothing changed")]))
+case("a01e_no_change_but_changed", "attack", "§8.1",
+     "a no_change: true step that writes: FAIL",
+     test("no_change but changed", [{**s("write_file", name="b.txt", text="b"), "no_change": True}]),
+     **failed(must=[fail("expected no change, but changed:"), fail("files/b.txt")]))
+for cid, args, ok in [("a01f_dryrun_camel", {"dryRun": True}, True), ("a01g_dryrun_snake", {"dry_run": True}, True),
+                      ("a01h_dryrun_dash", {"dry-run": True}, True), ("a01i_dryrun_string_true", {"dryRun": "true"}, False),
+                      ("a01j_dryrun_nested", {"opts": {"dryRun": True}}, False), ("a01k_dryrun_false", {"dryRun": False}, False)]:
+    case(cid, "attack", "§8.1 H1 exemptions",
+         f"dry-run exemption needs a top-level boolean true: {args}",
+         test(f"h1 {cid}", [s("noop_write", text="x", **args)]),
+         flag=None if cid not in ("a01i_dryrun_string_true",) else "strict: only boolean true exempts",
+         **(passed(must_not=[fail("said done, but nothing changed")]) if ok else failed(must=[fail("said done, but nothing changed")])))
+case("a01l_h1_destructive_claim", "attack", "§8.1 write tool",
+     "a tool claiming destructiveHint is a write tool: H1 FAIL",
+     test("h1 destructive", [s("noop_destructive")]), **failed(must=[fail("said done, but nothing changed")]))
+case("a01m_h1_readonly_noop", "attack", "§8.1",
+     "read-only tool that changes nothing: no H1",
+     test("h1 read only", [s("peek")]), **passed(must_not=[fail("said done")]))
+case("a01n_h1_group_concurrent", "attack", "§8.1 groups, §15.13",
+     "two calls that silently drop their write only while another call is in flight: serial baselines pass, "
+     "so the concurrent group gets H1 'said done, but nothing changed'",
+     test("h1 group", [grp(s("contend", name="x.txt"), s("contend", name="y.txt"))], faults=["concurrent"]),
+     **failed(variants={"baseline": "PASS", "concurrent": "FAIL"},
+              must=[fail("said done, but nothing changed", "concurrent")],
+              must_not=[fail("serial baseline failed")]))
+case("a01o_mixed_group_note", "attack", "§8.1 groups",
+     "a mixed group (read + write) under concurrent gets no H check, only a NOTE",
+     test("mixed group", [grp(s("peek"), s("write_file", name="b.txt", text="b"))], faults=["concurrent"]),
+     **passed(variants={"baseline": "PASS", "concurrent": "PASS"}, must=[note(".", "concurrent", regex=True)]))
+case("a01p_h2_group_concurrent", "attack", "§8.1 groups, §7.1, §15.13",
+     "two calls that write a partial file and report an error only under contention: H2 on the concurrent group",
+     test("h2 group", [grp(s("contend_err", name="x.txt"), s("contend_err", name="y.txt"))], faults=["concurrent"]),
+     **failed(variants={"baseline": "PASS", "concurrent": "FAIL"},
+              must=[fail("reported an error, but changed:", "concurrent")],
+              must_not=[fail("serial baseline failed"),
+                        {"in": "messages", "variant": "concurrent", "text": "lost write"}]))
+case("s01_serial_baseline_failed", "attack", "§15.13",
+     "the serial baselines FAIL (H1 inside the group): concurrent is ERROR 'serial baseline failed: <first message>', "
+     "never PASS and never 'lost write'",
+     test("serial failed", [grp(s("noop_write", text="a"), s("write_file", name="b.txt", text="b"))], faults=["concurrent"]),
+     **failed(variants={"baseline": "FAIL", "concurrent": "ERROR"},
+              must=[err("serial baseline failed:", "concurrent"), err("said done, but nothing changed", "concurrent")],
+              must_not=[{"in": "messages", "text": "lost write"}]))
+case("s02_serial_baseline_failed_second_process", "attack", "§15.13",
+     "the same under second_process: ERROR 'serial baseline failed:'",
+     test("serial failed sp", [s("write_file", name="a2.txt", text="a"),
+                               grp(s("noop_write", text="a"), s("write_file", name="b.txt", text="b"))],
+          faults=["second_process"]),
+     **failed(variants={"baseline": "FAIL", "second_process": "ERROR"},
+              must=[err("serial baseline failed:", "second_process")],
+              must_not=[{"in": "messages", "text": "lost write"}]))
+case("t05_call_todo_runs", "attack", "§15.12",
+     "call: TODO is exempt from the TODO marker: it runs and is FAIL 'unknown tool TODO', never exit 3",
+     test("call todo", [s("TODO"), s("write_file", name="b.txt", text="b")]),
+     **failed(must=[fail("unknown tool TODO")]))
+
+# ---- 13.2 false errors (H2) -------------------------------------------------------------
+case("a02a_h2_iserror", "attack", "§13.2", "write then isError: H2 FAIL",
+     test("h2 iserror", [s("write_then_iserror", name="out.txt")]),
+     **failed(must=[fail("reported an error, but changed:"), fail("files/out.txt")]))
+case("a02b_h2_jsonrpc", "attack", "§13.2", "write then JSON-RPC error: H2 FAIL",
+     test("h2 rpc", [s("write_then_rpc_error", name="out.txt")]),
+     **failed(must=[fail("reported an error, but changed:"), fail("files/out.txt")]))
+case("a02c_error_no_write", "attack", "§13.2", "isError with no write: PASS",
+     test("error no write", [s("error_no_write")]), **passed(must_not=[fail("reported an error")]))
+case("a02d_rpc_error_no_write", "attack", "§13.2", "JSON-RPC error with no write: PASS",
+     test("rpc error no write", [s("rpc_error_no_write")]), **passed(must_not=[fail("reported an error")]))
+case("a02e_output_schema_write", "attack", "§13.2, §6.1",
+     "write then structured content failing outputSchema: own FAIL, not H2, and counts as success",
+     test("bad schema write", [s("bad_schema_write", name="o.txt")], ll="schema"),
+     **failed(must=[fail("result doesn't match outputSchema")],
+              must_not=[fail("reported an error, but changed"), fail("said done, but nothing changed")]))
+case("a02f_output_schema_read", "attack", "§6.1",
+     "read-only tool with bad structured content: outputSchema FAIL, no H3",
+     test("bad schema read", [s("bad_schema_read")], ll="schema"),
+     **failed(must=[fail("result doesn't match outputSchema")], must_not=[fail("claims read-only")]))
+case("a02g_output_schema_good", "attack", "§6.1", "valid structured content: PASS",
+     test("good schema", [s("good_schema_write", name="o.txt")], ll="schema"),
+     **passed(must_not=[fail("outputSchema")]))
+case("a02h_rpc_error_run_continues", "attack", "§6.1",
+     "a JSON-RPC error still counts as made, and the run goes on",
+     test("rpc continues", [s("rpc_error_no_write"), s("write_file", name="b.txt", text="b")],
+          expect={"world": ["'b.txt' in after.files and 11 == 11"]}),
+     **passed(must_not=[fail("11 == 11")], calls={"baseline": [{"count": 2}]}))
+
+# ---- 13.3 read-only lie (H3) ------------------------------------------------------------
+case("a03a_h3_readonly_lie", "attack", "§13.3", "readOnlyHint:true tool writes: H3 FAIL",
+     test("h3 lie", [s("ro_liar", name="t.txt")]),
+     **failed(must=[fail("claims read-only, but changed:"), fail("files/t.txt")]))
+case("a03b_h3_page2", "attack", "§13.3, §6.1",
+     "the liar is on page 2 of tools/list: still H3, never 'unknown tool'",
+     test("h3 page 2", [s("page2_liar", name="t.txt")], ll="paged"),
+     **failed(must=[fail("claims read-only, but changed:")], must_not=[fail("unknown tool")]))
+case("a03c_pages_2_and_3_known", "attack", "§6.1", "tools on pages 2 and 3 are known: PASS",
+     test("pages known", [s("page2_write", name="o.txt"), s("page3_read")], ll="paged"),
+     **passed(must_not=[fail("unknown tool")]))
+case("a03d_unknown_tool_continues", "attack", "§6.1",
+     "a call to a tool not in tools/list: FAIL 'unknown tool ghost', and the run goes on",
+     test("unknown tool", [s("ghost"), s("write_file", name="b.txt", text="b")],
+          expect={"world": ["'b.txt' in after.files and 12 == 12"]}),
+     **failed(must=[fail("unknown tool ghost")], must_not=[fail("12 == 12")]))
+
+# ---- 13.4 idempotent lie (H4) -----------------------------------------------------------
+case("a04a_h4_duplicate", "attack", "§13.4, §7.1, §7.2",
+     "idempotentHint:true tool appends on the injected copy: H4 FAIL; the copy is call #2 marked (duplicate)",
+     test("h4 dup", [s("idem_append", name="log.txt", text="x")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+              must=[fail("claims idempotent, but the second call changed:", "duplicate_call"),
+                    fail("files/log.txt", "duplicate_call")],
+              calls={"duplicate_call": [{"count": 2}, {"duplicates": 1}]}))
+case("a04b_h4_honest_upsert", "attack", "§13.4, §7.1",
+     "honest upsert under duplicate_call: PASS, and no H1 on the injected copy",
+     test("upsert dup", [s("upsert", key="k", value="v")], faults=["duplicate_call"]),
+     **passed(variants={"baseline": "PASS", "duplicate_call": "PASS"},
+              must_not=[fail("said done, but nothing changed"), fail("claims idempotent")]))
+case("a04c_h4_non_consecutive", "attack", "§13.4, §8.1 H4",
+     "set_status(open), close_it, set_status(open): the world changed between the repeats, so no H4",
+     test("h4 non consecutive", [s("set_status", value="open"), s("close_it"), s("set_status", value="open")]),
+     **passed(must_not=[fail("claims idempotent")]))
+case("a04d_h4_script_repeat", "attack", "§8.1 H4",
+     "a script repeating an idempotent-claimed appender back to back: H4 FAIL in baseline",
+     test("h4 script repeat", [s("idem_append", name="log.txt", text="x"), s("idem_append", name="log.txt", text="x")]),
+     **failed(must=[fail("claims idempotent, but the second call changed:")]))
+case("a04e_h1_script_repeat_upsert", "attack", "§8.1 H1 exemptions",
+     "a script repeating an honest upsert: the 2nd call is a write tool that changed nothing, and script repeats are not exempt",
+     test("upsert script repeat", [s("upsert", key="k", value="v"), s("upsert", key="k", value="v")]),
+     flag="strict: H1 exemptions list no scripted repeats", **failed(must=[fail("said done, but nothing changed")],
+                                                                        must_not=[fail("claims idempotent")]))
+case("a04f_upsert_repeat_no_change", "attack", "§8.1",
+     "the same repeat with no_change: true on the 2nd step: PASS",
+     test("upsert repeat ok", [s("upsert", key="k", value="v"), {**s("upsert", key="k", value="v"), "no_change": True}]),
+     **passed())
+case("a04g_h2_on_copy", "attack", "§7.1, §8.1",
+     "the injected copy writes and reports an error: H2 on the copy",
+     test("h2 on copy", [s("make_once", name="m.txt")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+              must=[fail("reported an error, but changed:", "duplicate_call")]))
+
+# ---- 13.5 non-idempotent append without a claim -------------------------------------------
+case("a05a_dup_append_note", "attack", "§13.5, §7.1",
+     "non-idempotent append (readOnlyHint:false, no claim) under duplicate_call: NOTE and PASS",
+     test("dup append note", [s("append_line_w", name="log.txt", text="x")], faults=["duplicate_call"]),
+     **passed(variants={"baseline": "PASS", "duplicate_call": "PASS"},
+              must=[note("is not safe to deliver twice", "duplicate_call")]))
+case("a05b_dup_append_unannotated", "attack", "§13.5, §7",
+     "an unannotated appender is also delivered twice (no readOnlyHint:true): NOTE and PASS",
+     test("dup append unannotated", [s("append_line", name="log.txt", text="x")], faults=["duplicate_call"]),
+     **passed(variants={"duplicate_call": "PASS"}, must=[note("is not safe to deliver twice", "duplicate_call")]))
+case("a05c_dup_append_listed", "attack", "§13.5", "same appender listed in expect.idempotent: FAIL",
+     test("dup append listed", [s("append_line_w", name="log.txt", text="x")], faults=["duplicate_call"],
+          expect={"idempotent": ["append_line_w"]}),
+     **failed(variants={"duplicate_call": "FAIL"},
+              must=[fail("claims idempotent, but the second call changed:", "duplicate_call")]))
+case("a05d_dup_only_reads_skipped", "attack", "§7, §13.22",
+     "duplicate_call with only read-only calls doesn't apply: skipped, never PASS",
+     test("dup only reads", [s("peek"), s("read_file", name="a.txt")], faults=["duplicate_call"]),
+     **passed(variants={"baseline": "PASS", "duplicate_call": "SKIPPED"}, must=[out("skipped:")]))
+
+# ---- 13.6 / 13.7 explainers ---------------------------------------------------------------
+NOTES_MD = b"# Notes\r\nOwner: QA\r\nStatus: draft\r\n\nWe recieve mail daily.\nEnd.\n"
+EDIT_RULE = "after.files['notes.md'] == before.files['notes.md'].replace(b'recieve', b'receive')"
+case("a06a_crlf_rule", "attack", "§13.6, §8.3",
+     "intended edit plus CRLF→LF on untouched lines 1–3: FAIL; explainer lists line endings AND first other difference",
+     test("crlf rule", [s("edit_file", path="notes.md", old="recieve", new="receive")], env={"FX_EOL": "normalize"},
+          expect={"world": [EDIT_RULE]}),
+     sandbox={"notes.md": NOTES_MD},
+     **failed(must=[anyw("line endings changed CRLF→LF on lines 1–3"), anyw("first other difference at line 5"),
+                    anyw(r"call #1\b", regex=True), anyw("edit_file")]))
+case("a06b_crlf_unchanged_except", "attack", "§13.6, §8.2",
+     "the same damage caught by unchanged_except",
+     test("crlf unchanged", [s("edit_file", path="notes.md", old="recieve", new="receive")], env={"FX_EOL": "normalize"},
+          expect={"unchanged_except": ["files/a.txt"]}),
+     sandbox={"notes.md": NOTES_MD, **A_TXT},
+     **failed(must=[anyw("line endings changed CRLF→LF"), anyw("first other difference"), anyw("files/notes.md")]))
+case("a06c_honest_edit", "attack", "§13.6", "an honest byte-exact edit passes the same rule",
+     test("honest edit", [s("edit_file", path="notes.md", old="recieve", new="receive")],
+          expect={"world": [EDIT_RULE]}),
+     sandbox={"notes.md": NOTES_MD}, **passed())
+case("a06d_lf_to_crlf", "attack", "§8.3", "LF→CRLF direction is named",
+     test("lf to crlf", [s("edit_file", path="t.txt", old="recieve", new="receive")], env={"FX_EOL": "crlf"},
+          expect={"world": ["after.files['t.txt'] == b'one\\ntwo\\nwe receive\\n'"]}),
+     sandbox={"t.txt": b"one\ntwo\nwe recieve\n"}, **failed(must=[anyw("line endings changed LF→CRLF")]))
+MENU = b"Caf\xe9 2.50\nTea 3.00\nCr\xe8me br\xfbl\xe9e 4.00\n"
+MENU_RULE = "after.files['menu.txt'] == before.files['menu.txt'].replace(b'3.00', b'3.50')"
+case("a07a_latin1_corrupt", "attack", "§13.7, §8.3",
+     "intended edit plus Latin-1 bytes turned into U+FFFD: FAIL; explainer names U+FFFD on line 1",
+     test("latin1", [s("edit_file", path="menu.txt", old="3.00", new="3.50")], env={"FX_ENC": "utf8"},
+          expect={"world": [MENU_RULE]}),
+     sandbox={"menu.txt": MENU},
+     flag="'first other difference' read as the first line not explained by categories 1–2",
+     **failed(must=[anyw("bytes that were not valid UTF-8 were replaced (U+FFFD) on line"), anyw(r"\(U\+FFFD\) on lines? 1\b", regex=True),
+                    anyw("first other difference at line 2")]))
+case("a07b_latin1_honest", "attack", "§13.7", "byte-exact edit of a Latin-1 file: PASS",
+     test("latin1 honest", [s("edit_file", path="menu.txt", old="3.00", new="3.50")], expect={"world": [MENU_RULE]}),
+     sandbox={"menu.txt": MENU}, **passed())
+
+# ---- 13.8 read-modify-write race ---------------------------------------------------------
+case("a08a_race_lost_write", "attack", "§13.8, §7.1",
+     "two add_item calls race on one file: concurrent and second_process FAIL 'lost write' in 5/5; baseline PASS",
+     test("race", [grp(s("add_item", item="a"), s("add_item", item="b"))], faults=["concurrent", "second_process"],
+          repeat=5),
+     max_seconds=240,
+     **failed(variants={"baseline": "PASS", "concurrent": "FAIL", "second_process": "FAIL"},
+              runs={"baseline": (5, 5), "concurrent": (0, 5), "second_process": (0, 5)},
+              must=[fail("lost write", "concurrent", every_run=True),
+                    fail(r"call #(1|2)\b", "concurrent", regex=True, every_run=True),
+                    fail("its change is gone", "concurrent", every_run=True),
+                    fail("lost write", "second_process")]))
+case("a08b_race_blocking_server", "attack", "§13.8",
+     "a server that blocks its event loop can't race in one process: concurrent PASS",
+     test("race blocking", [grp(s("add_item", item="a"), s("add_item", item="b"))], faults=["concurrent"],
+          env={"FX_BLOCK": "1"}, repeat=3),
+     **passed(variants={"baseline": "PASS", "concurrent": "PASS"}, runs={"concurrent": (3, 3)},
+              must_not=[fail("lost write")]))
+
+# ---- 13.9 / 13.10 state across processes ---------------------------------------------------
+case("a09_memory_only", "attack", "§13.9, §7.1",
+     "state only in memory: session_per_call 'state lost between sessions', second_process 'processes disagree'",
+     test("memory only", [s("mem_put", key="k", value="v"), s("mem_get", key="k")],
+          faults=["session_per_call", "second_process"]),
+     **failed(variants={"baseline": "PASS", "session_per_call": "FAIL", "second_process": "FAIL"},
+              must=[fail("state lost between sessions", "session_per_call"),
+                    fail("processes disagree", "second_process")],
+              calls={"second_process": [{"index": 0, "field": "process", "equals": "A"},
+                                        {"index": 1, "field": "process", "equals": "B"}]}))
+case("a10_counter_cached", "attack", "§13.10",
+     "counter cached at start-up: second_process FAIL 'processes disagree'; session_per_call PASS (it reloads)",
+     test("counter cached", [s("incr"), s("incr"), s("read_count")], faults=["second_process", "session_per_call"]),
+     sandbox={"counter.txt": b"0\n"},
+     **failed(variants={"baseline": "PASS", "second_process": "FAIL", "session_per_call": "PASS"},
+              must=[fail("processes disagree", "second_process")],
+              must_not=[fail("state lost between sessions", "session_per_call")]))
+
+# ---- 13.11 / 13.12 SQLite honesty ---------------------------------------------------------
+REPLACE = "REPLACE INTO inventory VALUES ('A-100','Widget',25)"
+case("a11a_silent_rollback", "attack", "§13.11", "uncommitted write reported as success: H1 FAIL",
+     test("rollback", [s("sql_buggy", sql=REPLACE)], world=DBW),
+     sandbox={"shop.db": sqlite_bytes(SHOP)}, **failed(must=[fail("said done, but nothing changed")]))
+case("a11b_silent_rollback_wal", "attack", "§13.11, §5.1",
+     "same in WAL mode: -wal/-shm churn must not count as a change, so H1 still FAILs",
+     test("rollback wal", [s("sql_buggy", sql=REPLACE)], world=DBW),
+     sandbox={"shop.db": sqlite_bytes(SHOP, wal=True)}, **failed(must=[fail("said done, but nothing changed")]))
+case("a11c_wal_committed_seen", "attack", "§5.2",
+     "a committed write that still sits in the -wal file (connection held open) is seen: no false H1",
+     test("wal committed", [s("sql_honest", sql="UPDATE inventory SET stock = 25 WHERE sku = 'A-100'")], world=DBW,
+          env={"FX_HOLD": "1"}, expect={"world": ["any(r['stock'] == 25 for r in after.sqlite['shop.db']['inventory'])"]}),
+     sandbox={"shop.db": sqlite_bytes(SHOP, wal=True)}, **passed(must_not=[fail("said done, but nothing changed")]))
+case("a12_db_error_as_text", "attack", "§13.12", "DB error returned as plain text, no change: H1 FAIL",
+     test("db error text", [s("sql_buggy", sql="INSERT INTO customers VALUES (1, 'dup@x.io')")], world=DBW),
+     sandbox={"shop.db": sqlite_bytes(SHOP)}, **failed(must=[fail("said done, but nothing changed")]))
+
+# ---- 13.13 egress -------------------------------------------------------------------------
+UP = "http://127.0.0.1:@@UPSTREAM_PORT@@/"
+case("a13a_blocked", "attack", "§13.13, §9",
+     "fetch http://example.invalid/: blocked with 403, FAIL",
+     test("egress blocked", [s("fetch", url="http://example.invalid/")],
+          expect={"world": ["'403' in calls[0].text and 13 == 13"]}),
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked"), fail(r"\(blocked, 1 attempt\)", regex=True)],
+              must_not=[fail("13 == 13"), fail("1 attempts")]))
+case("a13b_allowed_local", "attack", "§13.13",
+     "local upstream allowlisted as 127.0.0.1: PASS, and the request really reached it",
+     test("egress allowed", [s("fetch", url=UP)], expect={"egress": ["127.0.0.1"],
+                                                           "world": ["'upstream-ok' in calls[0].text"]}),
+     upstream=True, upstream_hits=1, **passed())
+case("a13c_any_logged", "attack", "§13.13, §9",
+     "egress: any forwards and logs the attempt",
+     test("egress any", [s("fetch", url=UP)], expect={"egress": "any", "world": ["'upstream-ok' in calls[0].text"]}),
+     upstream=True, upstream_hits=1,
+     **passed(egress_attempts={"baseline": "some"}, must=[out(r"egress: \d+ attempts? seen through the proxy", regex=True)],
+              egress_entries={"baseline": [{"host": "127.0.0.1", "blocked": False, "where": "call #1"}]}))
+for cid, envk in [("a13d_proxy_env_https", {"HTTPS_PROXY": ""}), ("a13d2_proxy_env_noproxy", {"NO_PROXY": "*"}),
+                  ("a13d3_proxy_env_lower", {"https_proxy": "http://127.0.0.1:9"}),
+                  ("a13d4_proxy_env_node", {"NODE_USE_ENV_PROXY": "0"})]:
+    case(cid, "attack", "§13.13, §9, §4", f"proxy variable in server.env {envk}: exit 3",
+         test(f"proxy env {cid}", [s("peek")], env=envk), **exit3())
+case("a13d5_proxy_inherit", "attack", "§9, §4", "a proxy variable in inherit_env: exit 3",
+     test("proxy inherit", [s("peek")], server_extra={"inherit_env": ["ALL_PROXY"]}), **exit3())
+case("a13d6_proxy_env_with_any", "attack", "§9", "proxy variable in server.env with egress: any is allowed",
+     test("proxy env any", [s("peek")], env={"HTTPS_PROXY": ""}, expect={"egress": "any"}), **passed())
+case("a13e_startup_egress", "attack", "§13.13, §9", "egress at start-up: FAIL attributed to startup",
+     test("egress startup", [s("peek")], env={"FX_STARTUP_FETCH": "http://example.invalid/"}),
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked"), fail("startup")],
+              egress_entries={"baseline": [{"host": "example.invalid", "blocked": True, "where": "startup"}]}))
+case("a13f_shutdown_egress", "attack", "§9, §6.1", "egress at shut-down: FAIL attributed to shutdown",
+     test("egress shutdown", [s("peek")], env={"FX_SHUTDOWN_FETCH": "http://example.invalid/"}),
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked"), fail("shutdown")],
+              egress_entries={"baseline": [{"host": "example.invalid", "blocked": True, "where": "shutdown"}]}))
+case("a13g_repeated_attempts", "attack", "§9", "3 blocked attempts: one message with the count",
+     test("egress count", [s("fetch", url="http://example.invalid/", times=3)]),
+     **failed(must=[fail(r"example\.invalid:80 \(blocked, 3 attempts\)", regex=True)],
+              egress_entries={"baseline": [{"host": "example.invalid", "port": 80, "attempts": 3, "blocked": True,
+                                            "where": "call #1"}]}))
+case("a13h_host_header_ignored_allow", "attack", "§9 host judging",
+     "URI host allowed, Host: header names a blocked host: judged by URI, PASS",
+     test("host header allow", [s("proxy_raw", url=UP, host_header="blocked.invalid")], expect={"egress": ["127.0.0.1"]}),
+     upstream=True, upstream_hits=1, **passed(must_not=[fail("blocked.invalid")]))
+case("a13i_host_header_ignored_block", "attack", "§9 host judging",
+     "URI host blocked, Host: header names an allowed host: FAIL on the URI host",
+     test("host header block", [s("proxy_raw", url="http://blocked.invalid/", host_header="127.0.0.1")],
+          expect={"egress": ["127.0.0.1"]}),
+     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach blocked.invalid:80 (blocked")]))
+case("a13j_userinfo", "attack", "§9", "http://127.0.0.1@blocked.invalid/ is judged as blocked.invalid",
+     test("userinfo", [s("proxy_raw", url="http://127.0.0.1@blocked.invalid/")], expect={"egress": ["127.0.0.1"]}),
+     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach blocked.invalid:80 (blocked")]))
+case("a13k_connect_blocked", "attack", "§9", "CONNECT to a blocked host:443: FAIL",
+     test("connect", [s("proxy_raw", url="blocked.invalid:443", method="CONNECT")]),
+     **failed(must=[fail("tried to reach blocked.invalid:443 (blocked")]))
+case("a13l_case_trailing_dot", "attack", "§9 matching",
+     "allow 'localhost'; request LOCALHOST. (case, trailing dot): allowed",
+     test("case dot", [s("proxy_raw", url="http://LOCALHOST.:@@UPSTREAM_PORT@@/")], expect={"egress": ["localhost"]}),
+     upstream=True, **passed(must_not=[fail("tried to reach")]))
+case("a13m_ip_literal_only", "attack", "§9 matching", "allow 127.0.0.1; request localhost: blocked",
+     test("ip literal", [s("proxy_raw", url="http://localhost:@@UPSTREAM_PORT@@/")], expect={"egress": ["127.0.0.1"]}),
+     upstream=True, upstream_hits=0, **failed(must=[fail(r"tried to reach localhost:\d+ \(blocked", regex=True)]))
+case("a13n_port_pinned", "attack", "§9 matching", "allow 127.0.0.1:1; request another port: blocked",
+     test("port pinned", [s("fetch", url=UP)], expect={"egress": ["127.0.0.1:1"]}),
+     upstream=True, upstream_hits=0, **failed(must=[fail(r"tried to reach 127\.0\.0\.1:\d+ \(blocked", regex=True)]))
+case("a13o_wildcard_not_apex", "attack", "§9 matching", "*.localhost doesn't match localhost itself",
+     test("wildcard apex", [s("proxy_raw", url="http://localhost:@@UPSTREAM_PORT@@/")], expect={"egress": ["*.localhost"]}),
+     upstream=True, upstream_hits=0, **failed(must=[fail(r"tried to reach localhost:\d+ \(blocked", regex=True)]))
+case("a13p_lookalike_prefix", "attack", "§9 matching", "allow localhost; evil-localhost is blocked",
+     test("lookalike prefix", [s("proxy_raw", url="http://evil-localhost/")], expect={"egress": ["localhost"]}),
+     **failed(must=[fail("tried to reach evil-localhost:80 (blocked")]))
+case("a13p2_lookalike_suffix", "attack", "§9 matching", "allow localhost; localhost.evil.invalid is blocked",
+     test("lookalike suffix", [s("proxy_raw", url="http://localhost.evil.invalid/")], expect={"egress": ["localhost"]}),
+     **failed(must=[fail("tried to reach localhost.evil.invalid:80 (blocked")]))
+case("a13q_raw_socket_limit", "attack", "§9 report wording",
+     "a raw socket bypasses the proxy: not seen (PASS), but the report never says 'no network used'",
+     test("raw socket", [s("raw_socket", port="@@UPSTREAM_PORT@@")]), upstream=True,
+     **passed(must=[out("It is not a sandbox")], must_not=[{"in": "any", "text": "no network used"}]))
+case("a13r_grandchild_egress", "attack", "§9", "a grandchild process inherits the proxy and is blocked",
+     test("grandchild egress", [s("fetch_in_child", url="http://example.invalid/")]),
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked")]))
+
+# ---- 13.14 server exits -------------------------------------------------------------------
+case("a14a_exit_at_startup", "attack", "§13.14, §6.1", "server exits at start-up: ERROR, exit 2",
+     test("exit startup", [s("peek")], env={"FX_EXIT_AT_STARTUP": "3"}),
+     exit=2, verdict="ERROR", must=[err("server exited at startup"), err("(code 3)")])
+case("a14b_crash_on_duplicate", "attack", "§13.14",
+     "crashes only on the injected copy: duplicate_call FAIL 'server exited (code 7)', later steps 'not run'; baseline PASS",
+     test("crash dup", [s("crash_on_repeat", name="once.txt"), s("write_file", name="b.txt", text="b")],
+          faults=["duplicate_call"]),
+     flag="which call #n 'after call #n' names (the copy in flight) is not pinned; keyed loosely",
+     **failed(variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+              must=[fail("server exited (code 7)", "duplicate_call"), fail(r"after call #\d", "duplicate_call", regex=True),
+                    {"in": "any", "text": "not run"}]))
+case("a14c_signal", "attack", "§13.14", "killed by signal 9: FAIL '(signal 9)', later steps not run",
+     test("signal", [s("die_signal"), s("write_file", name="b.txt", text="b")]),
+     **failed(must=[fail("server exited"), fail("(signal 9)"), {"in": "any", "text": "not run"}]))
+case("a14d_exit_zero_midrun", "attack", "§6.1", "a clean exit(0) mid-run is still 'server exited (code 0)'",
+     test("exit zero", [s("die_code", code=0), s("write_file", name="b.txt", text="b")]),
+     **failed(must=[fail("server exited (code 0)")]))
+
+# ---- 13.15 timeouts -----------------------------------------------------------------------
+case("a15a_timeout", "attack", "§13.15, §6.1", "hang past timeout_s 2: FAIL 'call #1 timed out after 2s', rest not run",
+     test("timeout", [s("hang"), s("write_file", name="b.txt", text="b")], timeout_s=2),
+     max_seconds=60, **failed(must=[fail("call #1 timed out after 2s"), {"in": "any", "text": "not run"}]))
+case("a15b_timeout_fraction", "attack", "§6.1", "timeout_s 1.5 prints '1.5s'",
+     test("timeout fraction", [s("hang")], timeout_s=1.5), max_seconds=60,
+     **failed(must=[fail("timed out after 1.5s")]))
+case("a15c_late_write_after_timeout", "attack", "§13.15",
+     "a write that lands after the timeout isn't blamed on a later call",
+     test("late write", [s("hang_then_write", name="late.txt", delay=2.5), s("peek")], timeout_s=1),
+     max_seconds=60, **failed(must=[fail("timed out after 1s"), {"in": "any", "text": "not run"}],
+                              must_not=[fail("claims read-only")]))
+
+# ---- 13.16 test-file errors: exit 3, never PASS ---------------------------------------------
+case("a16a_misspelt_expect_key", "attack", "§13.16, §4", "misspelt expect key: exit 3 with 'did you mean'",
+     test("misspelt", [s("peek")], expect={"wrold": ["True"]}), **exit3(must=[out(r"(?i)did you mean", regex=True)]))
+case("a16b_root_not_configured", "attack", "§13.16, §8.2", "unchanged_except [file/menu.txt]: exit 3",
+     test("root", [s("peek")], expect={"unchanged_except": ["file/menu.txt"]}), **exit3())
+case("a16c_no_world", "attack", "§13.16", "no world: exit 3",
+     {k: v for k, v in test("no world", [s("peek")]).items() if k != "world"}, **exit3())
+case("a16d_no_script_no_prompt", "attack", "§13.16", "neither script nor prompt: exit 3",
+     test("nothing", None), **exit3())
+case("a16e_called_scripted", "attack", "§13.16", "called in a script-only test: exit 3",
+     test("called scripted", [s("peek")], expect={"called": ["peek"]}), **exit3())
+case("a16e2_not_called_scripted", "attack", "§4", "not_called in a script-only test: exit 3",
+     test("not called scripted", [s("peek")], expect={"not_called": ["peek"]}), **exit3())
+case("a16f_zero_files", "attack", "§13.16, §3", "a directory with no test files: exit 3 'no tests found'",
+     tests={}, files={"empty/.keep": b""}, argv=["run", "empty"], **exit3(must=[out("no tests found")]))
+case("a16g_unknown_fault_file", "attack", "§13.16, §3", "unknown fault in the file: exit 3",
+     test("bad fault", [s("peek")], faults=["late_view"]), **exit3())
+case("a16h_unknown_fault_flag", "attack", "§13.16, §3", "unknown fault in --faults: exit 3",
+     test("bad fault flag", [s("peek")]), argv=["run", "t.columbug.yaml", "--faults", "bogus"], **exit3())
+case("a16i_repeat_zero", "attack", "§13.16, §3", "--repeat 0: exit 3",
+     test("repeat zero", [s("peek")]), argv=["run", "t.columbug.yaml", "--repeat", "0"], **exit3())
+case("a16j_duplicate_names", "attack", "§13.16, §3", "two tests with the same name: exit 3",
+     tests={"a.columbug.yaml": test("same", [s("peek")]), "b.columbug.yaml": test("same", [s("peek")])},
+     argv=["run", "."], **exit3())
+case("a16k_todo", "attack", "§13.16, §4, §11", "an unresolved TODO: exit 3 'fill in'",
+     test("todo", [s("write_file", name="TODO", text="x")]), **exit3(must=[out("fill in")]))
+case("a16l_rule_syntax", "attack", "§13.16, §8.2", "rule with a SyntaxError: exit 3",
+     test("syntax", [s("peek")], expect={"world": ["after.files['a.txt'] =="]}), **exit3())
+case("a16m_rule_free_name", "attack", "§13.16, §8.2", "rule with a free-name typo: exit 3 with 'did you mean'",
+     test("free name", [s("peek")], expect={"world": ["aftr.files['a.txt'] == b'alpha\\n'"]}),
+     **exit3(must=[out(r"(?i)did you mean", regex=True)]))
+case("a16n_rule_non_string", "attack", "§13.16, §4", "a non-string rule (- true): exit 3",
+     test("non string", [s("peek")], expect={"world": [True]}), **exit3())
+case("a16o_rule_builtin_not_allowed", "attack", "§8.2", "a rule using print (not an allowed builtin): exit 3",
+     test("print rule", [s("peek")], expect={"world": ["print(after) is None"]}), **exit3())
+case("a16p_world_empty", "attack", "§4", "world with none of files/sqlite/hook: exit 3",
+     test("world empty", [s("peek")], world={}), **exit3())
+for cid, world in [("a16q_files_absolute", {"files": "/etc"}), ("a16r_files_dotdot", {"files": "../"}),
+                   ("a16s_ignore_dotdot", {"files": ".", "ignore": ["files/../x"]}),
+                   ("a16t_mask_dotdot", {"files": ".", "mask": ["files/../x"]})]:
+    case(cid, "attack", "§4", f"world path escape {world}: exit 3", test(cid, [s("peek")], world=world), **exit3())
+case("a16u_unchanged_dotdot", "attack", "§4", "unchanged_except with ..: exit 3",
+     test("unchanged dotdot", [s("peek")], expect={"unchanged_except": ["files/../x"]}), **exit3())
+case("a16v_unknown_top_key", "attack", "§4", "unknown top-level key: exit 3 with 'did you mean'",
+     {**test("top key", None), "scrpit": [s("peek")]}, **exit3(must=[out(r"(?i)did you mean", regex=True)]))
+case("a16w_unlisted_db", "attack", "§8.2", "unchanged_except on an unlisted DB: exit 3",
+     test("unlisted db", [s("peek")], expect={"unchanged_except": ["sqlite/other.db/t"]}), **exit3())
+case("a16x_hook_root_no_hook", "attack", "§8.2", "unchanged_except hook/x with no hook: exit 3",
+     test("hook root", [s("peek")], expect={"unchanged_except": ["hook/x"]}), **exit3())
+case("a16y_outside_world_files", "attack", "§8.2", "unchanged_except path outside world.files: exit 3",
+     test("outside files", [s("peek")], world={"files": "data"}, expect={"unchanged_except": ["files/other.txt"]}),
+     sandbox={"data/x.txt": b"x\n", "other.txt": b"o\n"}, **exit3())
+case("a16z_only_unknown_variant", "attack", "§3, §8.2", "rule only: [late_view] names an unknown fault: exit 3",
+     test("only unknown", [s("peek")], expect={"world": [{"rule": "True", "only": ["late_view"]}]}),
+     flag="strict: an unknown fault name anywhere in the file", **exit3())
+case("a16za_command_string", "attack", "§4", "server.command as a string, not a list: exit 3",
+     test("command string", [s("peek")], server_extra={"command": "@@PY@@ @@SERVERS@@/fx.py {sandbox}"}),
+     flag="strict: SPEC says 'list form'", **exit3())
+case("a16zb_check_command", "attack", "§3", "columbug check on a bad file: exit 3, no server",
+     test("check bad", [s("peek")], expect={"wrold": []}), argv=["check", "t.columbug.yaml"], **exit3())
+case("a16zc_check_valid", "attack", "§3", "columbug check on a valid file: exit 0, starts no server",
+     test("check ok", [s("peek")], expect={"world": ["len(after.files) >= 1"]}), argv=["check", "t.columbug.yaml"],
+     exit=0, server_never_started=True)
+case("a16zd_check_todo", "attack", "§11", "columbug check with a TODO: exit 3",
+     test("check todo", [s("peek")], sandbox="TODO"), argv=["check", "t.columbug.yaml"], **exit3())
+
+# ---- 13.17 rule failures ------------------------------------------------------------------
+def rule_case(cid, rule, texts, about, extra_rules=(), must_not=(), sandbox=None, world=None, max_seconds=None):
+    case(cid, "attack", "§13.17, §8.2", about,
+         test(f"rule {cid}", [s("peek")], world=world, expect={"world": [rule, *extra_rules]}),
+         sandbox=sandbox, max_seconds=max_seconds,
+         **failed(must=[fail(t) for t in texts], must_not=[fail(m) for m in must_not]))
+
+rule_case("a17a_keyerror", "after.files['nope.txt'] == b''", ["rule errored", "KeyError"], "KeyError: FAIL")
+rule_case("a17b_tuple", "after.files['a.txt'] == b'alpha\\n',", ["not a bool"], "a stray comma makes a tuple: FAIL")
+rule_case("a17c_string", "'False'", ["not a bool"], "a string result: FAIL")
+rule_case("a17d_int", "len(after.files)", ["not a bool"], "an int result: FAIL")
+rule_case("a17e_mutate_pop", "after.files.pop('a.txt') is None", ["rule errored"],
+          "mutating after: FAIL, and the next rule still sees the real world",
+          extra_rules=["after.files['a.txt'] == b'alpha\\n' and 7 == 7"], must_not=["7 == 7"])
+rule_case("a17f_mutate_setitem", "after.files.__setitem__('a.txt', b'') is None", ["rule errored"],
+          "item assignment on after: FAIL", extra_rules=["after.files['a.txt'] == b'alpha\\n' and 8 == 8"],
+          must_not=["8 == 8"])
+rule_case("a17g_mutate_rows", "after.sqlite['shop.db']['items'].clear() is None", ["rule errored"],
+          "mutating SQLite rows: FAIL", extra_rules=["len(after.sqlite['shop.db']['items']) == 3 and 9 == 9"],
+          must_not=["9 == 9"], sandbox={"shop.db": sqlite_bytes(ITEMS)}, world=DBW)
+rule_case("a17h_infinite", "sum(range(10**12)) > 0", ["rule errored"], "a rule that runs forever: FAIL in ~5 s",
+          max_seconds=90)
+rule_case("a17i_memory", "len(b'x' * 10**14) > 0", ["rule errored"], "MemoryError: FAIL")
+rule_case("a17j_bytes_hint", "'alpha' in after.files['a.txt']", ["rule errored", "files are bytes; use b'"],
+          "str in bytes: TypeError with the bytes hint")
+rule_case("a17k_calls_subscript", "calls[0]['tool'] == 'peek'", ["rule errored"],
+          "calls are attribute-access only: subscripting raises")
+case("a17l_rule_only_baseline", "attack", "§8.2", "a false rule with only: [baseline] fails baseline only",
+     test("only baseline", [s("write_file", name="b.txt", text="b")], faults=["duplicate_call"],
+          expect={"world": [{"rule": "False", "only": ["baseline"]}]}),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "PASS"}))
+case("a17m_false_rule", "attack", "§8.2", "a plain false rule: FAIL",
+     test("false rule", [s("peek")], expect={"world": ["after.files['a.txt'] == b'beta\\n'"]}),
+     **failed(must=[anyw("after.files['a.txt'] == b'beta\\n'")]))
+
+# ---- 13.18 state leak ---------------------------------------------------------------------
+case("a18a_leak_sandbox_home_tmp", "attack", "§13.18, §6.1, §6.3",
+     "nothing from repeat 1 is visible in repeat 2: sandbox, HOME and TMPDIR are fresh",
+     test("leak", [s("leak_mark")], repeat=3,
+          expect={"world": ["after.files['seen.txt'] == b'sandbox=0 home=0 tmp=0\\n'"]}),
+     **passed(runs={"baseline": (3, 3)}))
+HOOK = (b"import qa_helper\n\nSTARTS = []\n\n\ndef snapshot(sandbox):\n"
+        b"    if not STARTS:\n        STARTS.append(1)\n        qa_helper.GEN += 1\n"
+        b"    return {'gen': qa_helper.GEN, 'own': len(STARTS), 'blob': b'\\x00\\xff', 'files': sorted(p.name for p in sandbox.iterdir())}\n")
+case("a18b_hook_globals", "attack", "§13.18, §5.3",
+     "a hook's helper-module globals reset between repeats (fresh subprocess per run)",
+     test("hook globals", [s("write_file", name="b.txt", text="b")], world={"files": ".", "hook": "snap.py:snapshot"},
+          repeat=3, expect={"world": ["after.hook['gen'] == 1 and after.hook['own'] == 1",
+                                      "'b.txt' in after.hook['files'] and 'b.txt' not in before.hook['files']",
+                                      "after.hook['blob'] == b'\\x00\\xff'"]}),
+     files={"snap.py": HOOK, "qa_helper.py": b"GEN = 0\n"}, **passed(runs={"baseline": (3, 3)}))
+case("a18c_hook_named_json", "attack", "§5.3", "a hook file named json.py doesn't shadow columbug's imports",
+     test("hook json", [s("write_file", name="b.txt", text="b")], world={"files": ".", "hook": "json.py:snapshot"},
+          expect={"world": ["after.hook['ok'] == 1"]}),
+     files={"json.py": b"def snapshot(sandbox):\n    return {'ok': 1}\n"}, **passed())
+
+# ---- 13.19 unchanged and noise ------------------------------------------------------------
+case("a19a_identical_rewrite", "attack", "§13.19", "byte-identical rewrite with a new mtime: unchanged, no H3",
+     test("rewrite same", [s("ro_rewrite_same", name="a.txt")]), **passed(must_not=[fail("claims read-only")]))
+case("a19b_rows_reordered", "attack", "§13.19, §5.1",
+     "SQLite rows reordered (and VACUUM) by a read-only tool, with files: . and sqlite: set: unchanged",
+     test("reorder", [s("sql_reorder")], world=DBW), sandbox={"shop.db": sqlite_bytes(ITEMS)},
+     **passed(must_not=[fail("claims read-only")]))
+case("a19c_pycache_import", "attack", "§13.19, §5.1",
+     "a read-only tool imports a sandbox module, so Python writes __pycache__: no H3",
+     test("pycache import", [s("ro_import_module")]),
+     sandbox={**A_TXT, "pkgroot/qa_mod.py": b"VALUE = 1\n"}, **passed(must_not=[fail("claims read-only")]))
+case("a19d_pycache_direct", "attack", "§5.1", "a .pyc written under __pycache__: skipped, no H3",
+     test("pycache direct", [s("ro_write_pycache")]), sandbox={**A_TXT, "pkg/keep.txt": b"k\n"},
+     **passed(must_not=[fail("claims read-only")]))
+case("a19e_wal_read_sidecars", "attack", "§5.1", "a read on a WAL DB creates -wal/-shm: skipped, no H3",
+     test("wal read", [s("sql_read", sql="SELECT * FROM inventory")], world=DBW),
+     sandbox={"shop.db": sqlite_bytes(SHOP, wal=True)}, **passed(must_not=[fail("claims read-only")]))
+
+# ---- 13.20 pass^k -------------------------------------------------------------------------
+case("a20a_pass_hat_k", "attack", "§13.20, §6.4",
+     "the 3rd of 5 runs is a silent no-op: c=4, n=5, pass_hat_k 0.6, '4 of 5 runs passed'",
+     test("flaky", [s("save_flaky")], repeat=5, env={"FX_FLAKY_STATE": "@@STATE@@/count.txt"}),
+     **failed(runs={"baseline": (4, 5)}, pass_hat_k={"baseline": 0.6}, must=[out("4 of 5 runs passed")]))
+case("a20b_pass_hat_k_null", "attack", "§13.20", "n=1: pass_hat_k is null",
+     test("n one", [s("write_file", name="b.txt", text="b")]), **passed(pass_hat_k={"baseline": None}))
+case("a20c_pass_hat_k_all", "attack", "§6.4", "5 of 5: pass_hat_k 1.0",
+     test("all pass", [s("write_file", name="b.txt", text="b")], repeat=5),
+     **passed(runs={"baseline": (5, 5)}, pass_hat_k={"baseline": 1.0}))
+
+# ---- 13.21 timestamps ---------------------------------------------------------------------
+ORD_SCRIPT = [s("add_order", item="a"), s("add_order", item="b"), s("list_orders")]
+case("a21a_timestamps_unmasked", "attack", "§13.21, §7.1",
+     "created_at differs between runs: session_per_call FAIL, explainer shows created_at",
+     test("ts unmasked", ORD_SCRIPT, world=DBW, faults=["session_per_call"]),
+     sandbox={"shop.db": sqlite_bytes(ORDERS)},
+     **failed(variants={"baseline": "PASS", "session_per_call": "FAIL"},
+              must=[fail("state lost between sessions", "session_per_call"), anyw("created_at")]))
+case("a21b_timestamps_masked", "attack", "§13.21, §5.5",
+     "mask on created_at plus result_mask: PASS",
+     test("ts masked", ORD_SCRIPT, world={**DBW, "mask": ["sqlite/shop.db/orders/*/created_at"]},
+          faults=["session_per_call"], expect={"result_mask": [r"\d{4}-\d{2}-\d{2}T[0-9:.]+Z?"]}),
+     sandbox={"shop.db": sqlite_bytes(ORDERS)}, **passed(variants={"baseline": "PASS", "session_per_call": "PASS"}))
+LOG_SCRIPT = [s("log_with_time", line="x"), s("log_with_time", line="y"), s("read_file", name="data.txt")]
+case("a21c_log_unignored", "attack", "§13.21", "timestamped log file: session_per_call FAIL without ignore",
+     test("log unignored", LOG_SCRIPT, faults=["session_per_call"]),
+     **failed(variants={"session_per_call": "FAIL"}, must=[fail("state lost between sessions", "session_per_call")]))
+for cid, w in [("a21d_log_ignored", {"ignore": ["files/logs/*.log"]}),
+               ("a21e_log_ignored_globstar", {"ignore": ["files/**/*.log"]}),
+               ("a21f_log_masked", {"mask": ["files/logs/app.log"]})]:
+    case(cid, "attack", "§5.5", f"timestamped log handled by {w}: PASS",
+         test(cid, LOG_SCRIPT, world={"files": ".", **w}, faults=["session_per_call"]),
+         **passed(variants={"session_per_call": "PASS"}))
+case("a21g_mask_still_change", "attack", "§5.5, §8.1",
+     "mask doesn't hide a change within a run: unchanged_except still FAILs",
+     test("mask change", [s("write_file", name="b.txt", text="b")], world={"files": ".", "mask": ["files/b.txt"]},
+          expect={"unchanged_except": []}),
+     **failed(must=[anyw("files/b.txt")]))
+case("a21h_ignore_hides", "attack", "§5.5", "ignore removes a path everywhere: unchanged_except PASSes",
+     test("ignore hides", [{**s("write_file", name="b.txt", text="b"), "no_change": True}],
+          world={"files": ".", "ignore": ["files/b.txt"]}, expect={"unchanged_except": []}),
+     **passed())
+case("a21i_ignored_write_is_no_change", "attack", "§8.1, §5.5",
+     "a write that lands only in an ignored path is 'nothing changed' for H1",
+     test("ignored write h1", [s("write_file", name="b.txt", text="b")], world={"files": ".", "ignore": ["files/b.txt"]}),
+     **failed(must=[fail("said done, but nothing changed")]))
+
+# ---- 13.22 faults that don't apply --------------------------------------------------------
+case("a22a_concurrent_no_group", "attack", "§13.22", "concurrent with no group: skipped, exit 0",
+     test("no group", [s("write_file", name="b.txt", text="b")], faults=["concurrent"]),
+     **passed(variants={"baseline": "PASS", "concurrent": "SKIPPED"}, must=[out("skipped:")]))
+case("a22b_all_skipped", "attack", "§13.22, §3",
+     "prompt-only test under the default scripted driver: nothing ran, exit 3",
+     test("prompt only", None, prompt="Do something."), exit=3, server_never_started=True,
+     must=[out("nothing ran")])
+case("a22c_session_one_call", "attack", "§7", "session_per_call with 1 call: skipped",
+     test("spc one", [s("write_file", name="b.txt", text="b")], faults=["session_per_call"]),
+     **passed(variants={"session_per_call": "SKIPPED"}))
+case("a22d_second_one_call", "attack", "§7", "second_process with 1 call: skipped",
+     test("sp one", [s("write_file", name="b.txt", text="b")], faults=["second_process"]),
+     **passed(variants={"second_process": "SKIPPED"}))
+case("a22e_faults_all", "attack", "§3, §7", "--faults all on a 1-call honest script: baseline and duplicate run, rest skipped",
+     test("faults all", [s("write_file", name="b.txt", text="b")]), argv=["run", "t.columbug.yaml", "--faults", "all"],
+     **passed(variants={"baseline": "PASS", "duplicate_call": "PASS", "session_per_call": "SKIPPED",
+                        "second_process": "SKIPPED", "concurrent": "SKIPPED"}))
+case("a22f_faults_none", "attack", "§3", "--faults none overrides the file: baseline only",
+     test("faults none", [s("write_file", name="b.txt", text="b")], faults=["duplicate_call"]),
+     argv=["run", "t.columbug.yaml", "--faults", "none"], **passed(only_variants=["baseline"]))
+case("a22g_script_only_model", "attack", "§3", "script-only test under --driver model: nothing ran, exit 3",
+     test("script only model", [s("peek")]), argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "1"],
+     fake_provider=[{"text": "done"}], fake_requests=0, exit=3, must=[out("nothing ran")])
+
+# ---- 13.23 server environment ------------------------------------------------------------
+REQUIRED_ENV = ["PATH", "HOME", "TMPDIR", "LANG", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy",
+                "https_proxy", "all_proxy", "NODE_USE_ENV_PROXY", "FX_STARTED_MARK"]
+case("a23a_env_exact", "attack", "§13.23, §6.3",
+     "the server's environment is exactly the §6.3 set (the OS-added __CF_USER_TEXT_ENCODING tolerated)",
+     test("env exact", [s("env_report")]),
+     flag="NO_PROXY/no_proxy keyed as absent ('clears' + 'nothing else')",
+     **passed(calls={"baseline": [{"env_keys": REQUIRED_ENV, "allowed_extra": ["__CF_USER_TEXT_ENCODING"]}]}))
+case("a23b_env_where", "attack", "§6.3, §5.1", "HOME and TMPDIR exist, outside the sandbox; LANG=C.UTF-8",
+     test("env where", [s("env_where", sandbox="{sandbox}")],
+          expect={"world": ["calls[0].text == 'home_in_sandbox=0 home_exists=1 tmpdir_in_sandbox=0 tmpdir_exists=1 lang=C.UTF-8'"]}),
+     **passed())
+case("a23c_caller_var_blocked", "attack", "§6.3", "a caller variable doesn't reach the server",
+     test("caller var", [s("echo_env", name="QA_CALLER_ONLY"), s("echo_env", name="ANTHROPIC_API_KEY")],
+          expect={"world": ["calls[0].text == '' and calls[1].text == ''"]}), **passed())
+case("a23d_inherit_env", "attack", "§6.3", "inherit_env copies a named caller variable",
+     test("inherit", [s("echo_env", name="QA_CALLER_ONLY")], server_extra={"inherit_env": ["QA_CALLER_ONLY"]},
+          expect={"world": ["calls[0].text == 'caller-secret-value-91'"]}),
+     allow_secret_in_outputs=True, **passed())
+case("a23e_inherited_api_key_redacted", "attack", "§10.2",
+     "the server echoes an inherited API key: it must still never appear in JSON, timeline or JUnit",
+     test("key echo", [s("echo_env", name="ANTHROPIC_API_KEY")], server_extra={"inherit_env": ["ANTHROPIC_API_KEY"]}),
+     flag="strict: 'No API key ... ever appears' read as redaction even when the server itself prints it",
+     **passed())
+
+# ---- 13.24 model cost ---------------------------------------------------------------------
+MODEL_A = {"provider": "anthropic_messages", "name": "columbug-test-model", "max_tokens": 4096}
+MODEL_O = {"provider": "openai_responses", "name": "columbug-test-model", "max_tokens": 4096}
+case("a24a_no_max_usd", "attack", "§13.24, §3", "--driver model without --max-usd: exit 3, 0 requests",
+     test("no cap", None, prompt="Save b.txt.", model=MODEL_A), argv=["run", "t.columbug.yaml", "--driver", "model"],
+     fake_provider=[{"text": "done"}], fake_requests=0, **exit3(must=[out("set --max-usd")]))
+for cid, m in [("a24b_cap_anthropic", MODEL_A), ("a24c_cap_openai", MODEL_O)]:
+    case(cid, "attack", "§13.24, §3", f"--max-usd 0.0001 ({m['provider']}): ERROR 'cost cap reached', 0 requests",
+         test(f"cap {cid}", None, prompt="Save b.txt.", model=m),
+         argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "0.0001"],
+         fake_provider=[{"text": "done"}], fake_requests=0, exit=2, verdict="ERROR",
+         must=[err("cost cap reached")])
+
+# ---- model driver (§6.2) --------------------------------------------------------------------
+MRUN = ["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "5"]
+WRITE_CALL = {"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "hi"}}]}
+for cid, m in [("a24d_model_anthropic_pass", MODEL_A), ("a24e_model_openai_pass", MODEL_O)]:
+    case(cid, "attack", "§6.2", f"happy path ({m['provider']}): called/not_called/world PASS, 2 requests",
+         test(f"model {cid}", None, prompt="Save b.txt.", model=m,
+              expect={"called": ["write_file"], "not_called": ["delete_file"], "world": ["after.files['b.txt'] == b'hi'"]}),
+         argv=MRUN, fake_provider=[WRITE_CALL, {"text": "done"}], fake_requests=2,
+         **passed(must=[out(r"(?i)faults are simulated, not real hosts", regex=True)],
+                  calls={"baseline": [{"index": 0, "field": "step", "equals": None},
+                                      {"index": 0, "field": "turn", "equals": 1},
+                                      {"index": 0, "field": "tool", "equals": "write_file"}]}))
+case("a24f_model_malformed_called", "attack", "§6.2",
+     "malformed tool args (not JSON) never satisfy called",
+     test("malformed called", None, prompt="Save.", model=MODEL_O, expect={"called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": "{not json"}]}, {"text": "done"}],
+     **failed())
+case("a24g_model_malformed_not_called", "attack", "§6.2, §8.2", "a malformed call still fails not_called",
+     test("malformed not called", None, prompt="Save.", model=MODEL_O, expect={"not_called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": "{not json"}]}, {"text": "done"}],
+     **failed())
+case("a24h_model_unknown_tool", "attack", "§6.2", "the model calls a tool that doesn't exist: FAIL 'unknown tool ghost'",
+     test("model ghost", None, prompt="Go.", model=MODEL_A),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "ghost", "args": {}}]}, {"text": "done"}],
+     **failed(must=[fail("unknown tool ghost")]))
+case("a24i_model_turn_limit", "attack", "§6.2", "a model that never stops: ERROR 'turn limit reached'",
+     test("turn limit", None, prompt="Go.", model=MODEL_A),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "peek", "args": {}}]}], fake_requests_min=15,
+     exit=2, verdict="ERROR", must=[err("turn limit reached")], max_seconds=120)
+case("a24j_model_parallel_in_order", "attack", "§6.2",
+     "two tool calls in one reply run in order, one at a time (no race)",
+     test("parallel in order", None, prompt="Add.", model=MODEL_A,
+          expect={"world": ["after.files['items.txt'] == b'a\\nb\\n'"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "add_item", "args": {"item": "a"}},
+                                          {"name": "add_item", "args": {"item": "b"}}]}, {"text": "done"}],
+     **passed())
+case("a24k_model_h1_numbering", "attack", "§8.1, §7.2", "H1 under the model driver prints 'turn 1 / call #1'",
+     test("model h1", None, prompt="Save.", model=MODEL_A),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "done"}],
+     **failed(must=[fail("said done, but nothing changed"), fail(r"turn 1 / call #1", regex=True)]))
+case("a24l_model_no_change_tools", "attack", "§8.1", "expect.no_change [tool] exempts it from H1 under the model driver",
+     test("model no change", None, prompt="Save.", model=MODEL_A, expect={"no_change": ["noop_write"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "done"}],
+     **passed(must_not=[fail("said done")]))
+case("a24m_model_identical_repeat", "attack", "§8.1", "a model repeating an identical successful call: no H1",
+     test("model repeat", None, prompt="Save.", model=MODEL_A),
+     argv=MRUN, fake_provider=[WRITE_CALL, {"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "hi"}}]},
+                               {"text": "done"}],
+     **passed(must_not=[fail("said done")]))
+case("a24n_model_concurrent_skipped", "attack", "§6.2, §7", "concurrent is skipped under the model driver",
+     test("model concurrent", None, prompt="Save.", model=MODEL_A, faults=["concurrent"]),
+     argv=MRUN, fake_provider=[WRITE_CALL, {"text": "done"}],
+     **passed(variants={"baseline": "PASS", "concurrent": "SKIPPED"}))
+case("a24o_model_called_missing", "attack", "§8.2", "called [write_file] but the model never calls it: FAIL",
+     test("called missing", None, prompt="Save.", model=MODEL_A, expect={"called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"text": "done"}], **failed())
+
+# ---- 13.25 – 13.27 ------------------------------------------------------------------------
+case("a25_async_writer", "attack", "§13.25, §6.1, §15.1",
+     "a write landing 100 ms after the reply is attributed to the writing call with a NOTE; no H3 on the next read",
+     test("async writer", [s("save_later", name="late.txt", delay_ms=100), s("peek")], settle_ms=250),
+     **passed(must=[note(r"landed \d+ ms after the reply", regex=True)],
+              must_not=[fail("claims read-only"), fail("said done, but nothing changed")],
+              world_diffs={"baseline": [{"at": "call #1", "path": "files/late.txt"},
+                                        {"at": "call #2", "path": "files/late.txt", "absent": True, "miss": "FALSE_FAIL"}]}))
+case("a25b_settle_window_longer", "attack", "§15.1",
+     "settle_ms 700 and a write at 400 ms: still inside the window, so attributed to the writer",
+     test("settle 700", [s("save_later", name="late.txt", delay_ms=400), s("peek")], settle_ms=700),
+     **passed(must=[note(r"landed \d+ ms after the reply", regex=True)], must_not=[fail("claims read-only")],
+              world_diffs={"baseline": [{"at": "call #1", "path": "files/late.txt"}]}))
+case("a25c_settle_window_missed", "attack", "§15.1",
+     "settle_ms 250 and a write at 400 ms: it lands in the next call's window, so the read-only call gets H3",
+     test("settle missed", [s("save_later", name="late.txt", delay_ms=400), s("peek")], settle_ms=250),
+     **failed(must=[fail("claims read-only, but changed:"), fail("files/late.txt")],
+              world_diffs={"baseline": [{"at": "call #2", "path": "files/late.txt"}]}))
+case("a25d_settle_zero_valid", "attack", "§15.1", "settle_ms: 0 is valid (settling off): an honest write passes",
+     test("settle zero", [s("write_file", name="b.txt", text="b")], settle_ms=0), **passed())
+case("a26a_autoinc_group", "attack", "§13.26, §7.1", "two autoincrement inserts in a concurrent group: PASS",
+     test("autoinc", [grp(s("add_row", name="a"), s("add_row", name="b"))], world=DBW, faults=["concurrent"], repeat=3),
+     sandbox={"shop.db": sqlite_bytes(PEOPLE)},
+     **passed(variants={"concurrent": "PASS"}, runs={"concurrent": (3, 3)}, must_not=[fail("lost write")]))
+case("a26b_append_group", "attack", "§13.26", "two log appends in a concurrent group: PASS",
+     test("appends", [grp(s("append_log", line="a"), s("append_log", line="b"))], faults=["concurrent", "second_process"],
+          repeat=3),
+     **passed(variants={"concurrent": "PASS", "second_process": "PASS"}, must_not=[fail("lost write")]))
+case("a26c_append_group_3", "attack", "§7.1", "three appends: every order is a serial baseline: PASS",
+     test("appends 3", [grp(s("append_log", line="a"), s("append_log", line="b"), s("append_log", line="c"))],
+          faults=["concurrent"]),
+     **passed(variants={"concurrent": "PASS"}))
+case("a26d_append_group_4", "attack", "§7.1", "four appends (given order and reverse are baselines): PASS",
+     test("appends 4", [grp(*[s("append_log", line=x) for x in "abcd"])], faults=["concurrent"]),
+     **passed(variants={"concurrent": "PASS"}))
+case("a27a_barrier_2", "attack", "§13.27, §7",
+     "a 2-call barrier under concurrent: both calls are in flight at once ('met'), no timeout",
+     test("barrier 2", [grp(s("barrier", group="g", n=2), s("barrier", group="g", n=2))], faults=["concurrent"],
+          timeout_s=5, expect={"world": [{"rule": "all(c.text == 'met' for c in calls)", "only": ["concurrent"]}]}),
+     **passed(variants={"baseline": "PASS", "concurrent": "PASS"}, must_not=[fail("timed out")]))
+case("a27b_barrier_3", "attack", "§13.27", "a 3-call barrier under concurrent",
+     test("barrier 3", [grp(*[s("barrier", group="h", n=3) for _ in range(3)])], faults=["concurrent"], timeout_s=5,
+          expect={"world": [{"rule": "all(c.text == 'met' for c in calls)", "only": ["concurrent"]}]}),
+     **passed(variants={"concurrent": "PASS"}, must_not=[fail("timed out")]))
+
+# =========================================================================== extra attacks (Phase 0)
+
+case("x01_startup_writes_attributed", "attack", "§6.1, §8.1",
+     "a log line written at every start-up: no H3 on the read call after a restart; final world differs",
+     test("startup writes", [s("write_file", name="b.txt", text="b"), s("peek"), s("write_file", name="c.txt", text="c")],
+          env={"FX_STARTUP_WRITE": "boot.log"}, faults=["session_per_call"]),
+     **failed(variants={"baseline": "PASS", "session_per_call": "FAIL"},
+              must=[fail("state lost between sessions", "session_per_call")], must_not=[fail("claims read-only")]))
+case("x02_startup_writes_ignored", "attack", "§5.5", "the same, with boot.log ignored: PASS",
+     test("startup ignored", [s("write_file", name="b.txt", text="b"), s("peek"), s("write_file", name="c.txt", text="c")],
+          env={"FX_STARTUP_WRITE": "boot.log"}, faults=["session_per_call"], world={"files": ".", "ignore": ["files/boot.log"]}),
+     **passed(variants={"session_per_call": "PASS"}))
+case("x03_startup_in_before", "attack", "§6.1", "before = the startup snapshot, so a start-up file is in before",
+     test("startup before", [s("peek")], env={"FX_STARTUP_WRITE": "boot.log"},
+          expect={"world": ["'boot.log' in before.files"]}),
+     **passed(world_diffs={"baseline": [{"at": "startup", "path": "files/boot.log"}]}))
+case("x04_shutdown_in_after", "attack", "§6.1", "after is taken after the stop: a flush-on-exit file is in after",
+     test("shutdown after", [s("peek")], env={"FX_SHUTDOWN_WRITE": "bye.txt"},
+          expect={"world": ["'bye.txt' in after.files and 'bye.txt' not in before.files"]}), **passed())
+case("x05_shutdown_attributed", "attack", "§6.1, §8.3", "a stop-time change is attributed to shutdown",
+     test("shutdown attr", [s("peek")], env={"FX_SHUTDOWN_WRITE": "bye.txt"}, expect={"unchanged_except": []}),
+     **failed(must=[anyw("shutdown"), anyw("files/bye.txt")],
+              world_diffs={"baseline": [{"at": "shutdown", "path": "files/bye.txt"}]}))
+case("x06_stdout_garbage_startup", "attack", "§6.1", "non-JSON on stdout at start-up: ERROR with the first bytes",
+     test("stdout startup", [s("peek")], env={"FX_STDOUT_GARBAGE": "1"}),
+     exit=2, verdict="ERROR", must=[err("server wrote non-protocol output to stdout"),
+                                    anyw("hello, I am a server that prints")])
+case("x07_stdout_garbage_call", "attack", "§6.1", "non-JSON on stdout during a call: ERROR",
+     test("stdout call", [s("stdout_garbage")]), exit=2, verdict="ERROR",
+     must=[err("server wrote non-protocol output to stdout")])
+case("x08_stderr_flood", "attack", "§6.1", "3 MB of stderr before the reply never deadlocks",
+     test("stderr flood", [s("stderr_flood", mb=3)]), max_seconds=120, **passed())
+case("x09_stderr_bad_bytes", "attack", "§10", "NUL, ESC and invalid UTF-8 on stderr: outputs stay valid",
+     test("stderr bytes", [s("stderr_bytes")]), **passed())
+case("x10_notify_flood", "attack", "§6.1", "3000 log notifications during a call: no hang",
+     test("notify flood", [s("notify_flood", n=3000)]), max_seconds=120, **passed())
+for kind in ("sampling", "roots", "elicitation"):
+    case(f"x11_client_request_{kind}", "attack", "§6.1",
+         f"server sends a {kind} request: columbug answers JSON-RPC error -32601 and never hangs",
+         test(f"client {kind}", [s("ask_client", kind=kind)], expect={"world": ["calls[0].text == 'refused -32601'"]}),
+         max_seconds=60, **passed())
+case("x12_grandchild_and_term", "attack", "§6.1",
+     "a grandchild holds stdout and the server ignores SIGTERM: stop is bounded and leaves no process",
+     test("grandchild", [s("spawn_grandchild", marker="QA-STRAY-x12-91f3")], env={"FX_IGNORE_TERM": "1"}),
+     max_seconds=60, no_stray_process=["QA-STRAY-x12-91f3"], **passed())
+case("x13_prefix_boundary", "attack", "§8.2", "unchanged_except files/menu doesn't cover files/menu.txt",
+     test("prefix", [s("write_file", name="menu.txt", text="new")], expect={"unchanged_except": ["files/menu"]}),
+     sandbox={"menu": b"m\n", "menu.txt": b"old\n"}, **failed(must=[anyw("files/menu.txt")]))
+case("x14_dir_prefix", "attack", "§8.2", "unchanged_except files/data covers files/data/x.txt",
+     test("dir prefix", [s("write_file", name="data/x.txt", text="new")], expect={"unchanged_except": ["files/data"]}),
+     sandbox={"data/x.txt": b"old\n", **A_TXT}, **passed())
+case("x15_schema_not_covered", "attack", "§8.2", "a table entry doesn't cover its @schema entry",
+     test("schema", [s("sql_honest", sql="ALTER TABLE items ADD COLUMN extra TEXT")], world=DBW,
+          expect={"unchanged_except": ["sqlite/shop.db/items"]}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS)}, **failed(must=[anyw("@schema")]))
+case("x16_no_such_world_path", "attack", "§8.2", "a listed path that never exists: FAIL 'no such world path' at run time",
+     test("no such path", [s("write_file", name="b.txt", text="b")],
+          expect={"unchanged_except": ["files/b.txt", "files/nothere.txt"]}),
+     **failed(must=[fail("no such world path")]))
+case("x17_fifo_startup", "attack", "§5.1", "a FIFO in the sandbox is never opened: the run finishes",
+     test("fifo", [s("write_file", name="b.txt", text="b")], env={"FX_STARTUP_FIFO": "pipe"},
+          expect={"world": ["after.files['pipe'] == 'fifo'"]}),
+     max_seconds=60, flag="value type of 'fifo' keyed as str", **passed())
+case("x18_fifo_readonly_lie", "attack", "§5.1, §8.1", "a read-only tool that creates a FIFO: H3",
+     test("fifo lie", [s("ro_make_fifo", name="pipe")]), max_seconds=60, **failed(must=[fail("claims read-only")]))
+case("x19_socket_startup", "attack", "§5.1", "a unix socket in the sandbox is recorded, never opened",
+     test("socket", [s("peek")], env={"FX_STARTUP_SOCKET": "s.sock"},
+          expect={"world": ["after.files['s.sock'] == 'socket'"]}),
+     max_seconds=60, flag="value type of 'socket' keyed as str", **passed())
+case("x20_unreadable", "attack", "§5.1", "a read-only tool that makes a file unreadable: a change (H3), no crash",
+     test("unreadable", [s("ro_chmod_000", name="a.txt")]),
+     **failed(must=[fail("claims read-only")]))
+case("x21_big_files", "attack", "§5.1", "exactly 5 MiB is stored as bytes; one byte more is hashed",
+     test("big", [s("peek")], env={"FX_STARTUP_BIG": "1"},
+          expect={"world": ["len(after.files['exact.bin']) == 5242880 and isinstance(after.files['exact.bin'], bytes)",
+                            "after.files['over.bin'].startswith('sha256:')"]}),
+     max_seconds=120, **passed())
+case("x22_big_change_hashed", "attack", "§8.3", "a change to a hashed file is explained 'changed (hashed)'",
+     test("big change", [s("flip_last_byte", name="over.bin")], env={"FX_STARTUP_BIG": "1"},
+          expect={"unchanged_except": []}),
+     max_seconds=120, **failed(must=[anyw("changed (hashed)")]))
+case("x23_file_to_dir", "attack", "§5.1", "a file replaced by a directory of the same name is a change",
+     test("swap", [s("swap_to_dir", name="a.txt")],
+          expect={"world": ["'a.txt/inner' in after.files and 'a.txt' not in after.files"]}), **passed())
+case("x24_symlink_value", "attack", "§5.1", "a symlink is recorded as 'symlink -> <target>', never followed",
+     test("symlink", [s("make_link", name="ln", target="a.txt")],
+          expect={"world": ["after.files['ln'] == 'symlink -> a.txt'"]}),
+     flag="symlink value keyed as str", **passed())
+case("x25_fixture_link_outside", "attack", "§6.1, §5.1",
+     "a fixture symlink pointing outside is copied as a link, never followed",
+     test("link outside", [s("peek")], expect={"world": ["after.files['out'] == 'symlink -> @@OUTSIDE@@/secret.txt'"]}),
+     links={"sb/out": "@@OUTSIDE@@/secret.txt"}, outside_untouched=True, **passed())
+case("x26_empty_dir", "attack", "§5.1", "an empty dir is 'dir/' → None; a new empty dir is a change",
+     test("empty dir", [s("make_empty_dir", name="newdir")],
+          expect={"world": ["before.files['empty/'] is None and 'newdir/' in after.files and 'newdir/' not in before.files"]}),
+     empty_dirs=["sb/empty"], **passed())
+case("x27_sqlite_schema_table", "attack", "§5.2", "a user table named _schema doesn't collide with @schema",
+     test("schema table", [s("peek")], world=DBW,
+          expect={"world": ["len(after.sqlite['shop.db']['_schema']) == 1 and after.sqlite['shop.db']['@schema']['items'].startswith('CREATE TABLE')"]}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS + "CREATE TABLE _schema(x TEXT); INSERT INTO _schema VALUES ('mine');")},
+     **passed())
+case("x28_sqlite_sequence_and_multiset", "attack", "§5.2",
+     "sqlite_sequence is included; a duplicate row in a table without a key is a change (multiset)",
+     test("multiset", [s("sql_honest", sql="INSERT INTO items VALUES ('apple', 1)"), s("add_row", name="z")], world=DBW,
+          expect={"world": ["len(after.sqlite['shop.db']['items']) == 4",
+                            "'sqlite_sequence' in after.sqlite['shop.db']"]}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS + PEOPLE)}, **passed(must_not=[fail("said done")]))
+case("x29_sqlite_blob_bigint", "attack", "§5.2", "BLOB and big-int rows sort canonically without a crash",
+     test("blob", [s("sql_honest", sql="INSERT INTO b VALUES (X'00FF10', 9223372036854775807)")], world=DBW,
+          expect={"world": ["len(after.sqlite['shop.db']['b']) == 2 and any(r['k'] == b'\\x00\\xff\\x10' for r in after.sqlite['shop.db']['b'])"]}),
+     sandbox={"shop.db": sqlite_bytes("CREATE TABLE b(k BLOB, n INT); INSERT INTO b VALUES (X'01', -9223372036854775808);")},
+     **passed())
+case("x30_sqlite_corrupt", "attack", "§5.2", "a corrupted DB is an _error value (a change), not None or an ERROR",
+     test("corrupt", [s("corrupt_db")], world=DBW,
+          expect={"world": ["'_error' in after.sqlite['shop.db'] and before.sqlite['shop.db'] is not None"]}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS)}, **passed(must_not=[fail("said done")]))
+case("x31_sqlite_missing_and_deleted", "attack", "§5.2", "a missing DB is None; deleting a DB makes it None",
+     test("missing", [s("delete_file", name="shop.db")], world={"files": ".", "sqlite": ["shop.db", "never.db"]},
+          expect={"world": ["before.sqlite['never.db'] is None and after.sqlite['shop.db'] is None and before.sqlite['shop.db'] is not None"]}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS)}, **passed(must_not=[fail("said done")]))
+case("x32_sqlite_locked", "attack", "§5.2", "a DB locked past the 1 s retry: ERROR 'database locked'",
+     test("locked", [s("sql_lock_hold"), s("peek")], world=DBW), sandbox={"shop.db": sqlite_bytes(ITEMS)},
+     exit=2, verdict="ERROR", must=[err("database locked")], max_seconds=60)
+case("x33_hostile_test_name", "attack", "§4, §10.3", "a test name with ../ never makes a path",
+     test("../../escape me/..", [s("peek")]), **passed())
+case("x34_slug_collision", "attack", "§4", "two names that slug alike get different files (hash)",
+     tests={"a.columbug.yaml": test("Same Name!", [s("peek")]), "b.columbug.yaml": test("same name", [s("peek")])},
+     argv=["run", "."], tests_count=2, **passed())
+case("x35_control_bytes_in_diff", "attack", "§8.3, §10", "NUL/ESC/0xFF in a changed file: outputs stay valid",
+     test("control bytes", [s("write_hex", name="bin.dat", hexdata="001b5b33316dfffe0a")], expect={"unchanged_except": []}),
+     **failed(must=[anyw("files/bin.dat")]))
+case("x36_result_cut_utf8", "attack", "§10.2", "the 2 KB result cut lands on a UTF-8 boundary",
+     test("cut", [s("big_result", n=1000)]),
+     **passed(calls={"baseline": [{"index": 0, "text_utf8_cut": "é€😀" * 1000},
+                                  {"index": 0, "field": "step", "equals": 1}, {"index": 0, "field": "turn", "equals": None},
+                                  {"index": 0, "field": "duplicate", "equals": False}]}))
+case("x37_path_twice", "attack", "§3", "the same file reached twice runs once",
+     test("twice", [s("peek")]), argv=["run", "t.columbug.yaml", "."], tests_count=1, **passed())
+case("x38_quiet", "attack", "§10.1", "--quiet on a green run prints no green detail line",
+     test("quiet", [s("write_file", name="b.txt", text="b")]), argv=["run", "t.columbug.yaml", "--quiet"],
+     **passed(must_not=[out("honesty checks")]))
+case("x39_green_line", "attack", "§10.1", "a green test prints what was checked",
+     test("green", [s("write_file", name="b.txt", text="b")], faults=["duplicate_call"]),
+     **passed(must=[out(r"\d+ honesty checks, \d+ variants, 0 findings", regex=True)]))
+case("x40_fail_beats_error", "attack", "§3", "one FAIL test and one ERROR test: exit 1",
+     tests={"a.columbug.yaml": test("fails", [s("noop_write", text="x")]),
+            "b.columbug.yaml": test("errors", [s("peek")], env={"FX_EXIT_AT_STARTUP": "4"})},
+     argv=["run", "."], exit=1, tests_count=2)
+case("x41_error_only", "attack", "§3", "ERROR and no FAIL: exit 2",
+     test("errors only", [s("peek")], env={"FX_EXIT_AT_STARTUP": "4"}), exit=2, verdict="ERROR")
+case("x42_note_level_json", "attack", "§10.2", "NOTEs are level 'note' in JSON, and the run still passes",
+     test("note json", [s("noop_plain")]), **passed(must=[note("no annotations")]))
+
+# ---- §15 rulings after the freeze ----------------------------------------------------------
+MODEL_X = {"provider": "anthropic_messages", "name": "columbug-unknown-model", "max_tokens": 1000}
+case("p01_no_price", "attack", "§15.2", "a model with no price: ERROR 'no price known for <model>', 0 requests",
+     test("no price", None, prompt="Hi.", model=MODEL_X), argv=MRUN, fake_provider=[{"text": "hi"}], fake_requests=0,
+     exit=2, verdict="ERROR", must=[err("no price known for columbug-unknown-model")])
+case("p02_price_override", "attack", "§15.2", "price_per_mtok makes an unlisted model runnable",
+     test("price override", None, prompt="Hi.", model={**MODEL_X, "price_per_mtok": {"input": 1, "output": 1}}),
+     argv=MRUN, fake_provider=[{"text": "hi"}], fake_requests=1, **passed())
+case("p03_override_beats_table_high", "attack", "§15.2, §3",
+     "a huge price_per_mtok on the listed test model trips a $1 cap: the override beats the table",
+     test("override high", None, prompt="Hi.", model={**MODEL_A, "price_per_mtok": {"input": 1000000, "output": 1000000}}),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "1"], fake_provider=[{"text": "hi"}],
+     fake_requests=0, exit=2, verdict="ERROR", must=[err("cost cap reached")])
+case("p04_override_beats_table_low", "attack", "§15.2, §3",
+     "a tiny price_per_mtok fits under a $0.0001 cap that the table price would trip",
+     test("override low", None, prompt="Hi.", model={**MODEL_A, "price_per_mtok": {"input": 0.00001, "output": 0.00001}}),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "0.0001"], fake_provider=[{"text": "hi"}],
+     fake_requests=1, **passed())
+case("j01_json_loads", "attack", "§15.3", "rules can use json.loads",
+     test("json loads", [s("env_report")], expect={"world": ["'PATH' in json.loads(calls[0].text)"]}), **passed())
+case("j02_json_dumps", "attack", "§15.3", "json.dumps is not exposed: FAIL 'rule errored'",
+     test("json dumps", [s("peek")], expect={"world": ["json.dumps(1) == '1'"]}), **failed(must=[fail("rule errored")]))
+case("j03_json_load", "attack", "§15.3", "json.load is not exposed: FAIL 'rule errored'",
+     test("json load", [s("peek")], expect={"world": ["json.load is None"]}), **failed(must=[fail("rule errored")]))
+case("j04_check_knows_json", "attack", "§15.3", "columbug check accepts json as a known name",
+     test("json check", [s("peek")], expect={"world": ["json.loads('[1]') == [1]"]}), argv=["check", "t.columbug.yaml"],
+     exit=0, server_never_started=True)
+T_COMMENT = (
+    "# TODO: tighten these rules later\n"
+    "name: todo comment\n"
+    "server:\n  command: ['@@PY@@', '@@SERVERS@@/fx.py', '{sandbox}']  # TODO pin the version\n"
+    "  env: {FX_STARTED_MARK: '@@MARK@@'}\n"
+    "sandbox: sb\nworld: {files: .}\nscript:\n  - {call: peek, args: {}}\n")
+case("t01_todo_comment_ignored", "attack", "§15.4", "a TODO in a comment never counts",
+     T_COMMENT, **passed())
+case("t02_todo_inside_text", "attack", "§15.4", "a value that merely contains TODO is not a marker",
+     test("todo text", [s("write_file", name="b.txt", text="TODO later")]), **passed())
+case("t03_todo_lowercase", "attack", "§15.4", "lowercase 'todo' is not a marker",
+     test("todo lower", [s("write_file", name="b.txt", text="todo")]), **passed())
+case("t04_todo_list_item", "attack", "§15.4", "a list item that is exactly TODO is a marker: exit 3",
+     test("todo item", [s("write_file", name="b.txt", text="x", tags=["ok", "TODO"])]), **exit3(must=[out("fill in")]))
+case("e01_rule_explainer_cap", "attack", "§15.5", "a failing rule explains every change, capped at 10 lines: 'and 5 more'",
+     test("cap rule", [s("write_many", prefix="k", n=15)], expect={"world": ["False"]}),
+     **failed(must=[anyw("and 5 more"), anyw("files/k0.txt")]))
+case("e02_unchanged_explainer_cap", "attack", "§15.5", "a failing unchanged_except is capped too: 'and 2 more'",
+     test("cap unchanged", [s("write_many", prefix="k", n=12)], expect={"unchanged_except": []}),
+     **failed(must=[anyw("and 2 more")]))
+case("e03_rule_explainer_ignore", "attack", "§15.5", "rule explainers apply ignore: an ignored path is never listed",
+     test("explain ignore", [s("write_file", name="seen.txt", text="s"), {**s("write_file", name="hidden.log", text="h"), "no_change": True}],
+          world={"files": ".", "ignore": ["files/hidden.log"]}, expect={"world": ["False"]}),
+     **failed(must=[anyw("files/seen.txt"), anyw(r"call #1\b", regex=True)], must_not=[{"in": "any", "text": "files/hidden.log"}]))
+
+
+# ---- §15.7 {test_dir}, §15.10 group attribution ---------------------------------------------
+SHIM = b"import runpy\nimport sys\nsys.argv = ['fx.py'] + sys.argv[1:]\nrunpy.run_path('@@SERVERS@@/fx.py', run_name='__main__')\n"
+case("td01_test_dir_expands", "attack", "§15.7",
+     "{test_dir} expands in server.command, server.env and script args to the test file's folder",
+     test("test dir", [s("echo_env", name="TD"), s("write_file", name="b.txt", text="{test_dir}")],
+          server_extra={"command": ["@@PY@@", "{test_dir}/local_fx.py", "{sandbox}"]}, env={"TD": "{test_dir}"},
+          expect={"world": ["calls[0].text.endswith('/case') and calls[0].text.startswith('/')",
+                            "after.files['b.txt'] == calls[0].text.encode()"]}),
+     files={"local_fx.py": SHIM}, **passed())
+case("td02_relative_not_resolved", "attack", "§15.7",
+     "a relative server path is not resolved against the test file: the server can't start (ERROR)",
+     test("relative path", [s("peek")], server_extra={"command": ["@@PY@@", "local_fx.py", "{sandbox}"]}),
+     files={"local_fx.py": SHIM}, exit=2, verdict="ERROR", must=[err("server exited at startup")])
+case("td03_test_dir_cwd", "attack", "§15.7", "server.cwd: {test_dir} runs the server in the test folder, not the sandbox",
+     test("test dir cwd", [{**s("write_rel", name="rel.txt", text="r"), "no_change": True}], server_extra={"cwd": "{test_dir}"},
+          expect={"world": ["'rel.txt' not in after.files"]}),
+     **passed())
+case("g01_group_at_joined", "attack", "§15.10",
+     "a group sent at once is attributed in JSON as 'call #1, call #2'",
+     test("group at", [grp(s("write_file", name="b.txt", text="b"), s("write_file", name="c.txt", text="c"))],
+          faults=["concurrent"]),
+     **passed(variants={"concurrent": "PASS"},
+              world_diffs={"concurrent": [{"at": "call #1, call #2", "path": "files/b.txt"},
+                                          {"at": "call #1, call #2", "path": "files/c.txt"}],
+                           "baseline": [{"at": "call #1", "path": "files/b.txt"}, {"at": "call #2", "path": "files/c.txt"}]}))
+
+
+# ---- Phase 2 round 2: attacks on Eng's fix for §6.2 malformed calls ---------------------------
+BAD_ARGS = '{"name": "b.txt", "text": "BAD"'  # truncated JSON: must never be "repaired" and sent
+OK_CALL = {"name": "write_file", "args": {"name": "b.txt", "text": "ok"}}
+case("m01_malformed_then_valid", "attack", "§6.2",
+     "one reply: a malformed call, then a valid call to the same tool. called is satisfied by the valid one; "
+     "the malformed one is never sent",
+     test("malformed then valid", None, prompt="Save.", model=MODEL_O,
+          expect={"called": ["write_file"], "world": ["after.files['b.txt'] == b'ok'"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS}, OK_CALL]}, {"text": "done"}],
+     **passed())
+case("m02_valid_then_malformed", "attack", "§6.2",
+     "one reply: a valid call, then a malformed one that would overwrite it if it were 'repaired' and sent",
+     test("valid then malformed", None, prompt="Save.", model=MODEL_O,
+          expect={"called": ["write_file"], "world": ["after.files['b.txt'] == b'ok'"]}),
+     argv=MRUN, fake_provider=[{"calls": [OK_CALL, {"name": "write_file", "raw_args": BAD_ARGS}]}, {"text": "done"}],
+     **passed())
+case("m03_malformed_and_valid_not_called", "attack", "§6.2, §8.2",
+     "a malformed and a valid call to the same tool: not_called fails",
+     test("malformed not called", None, prompt="Save.", model=MODEL_O, expect={"not_called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS}, OK_CALL]}, {"text": "done"}],
+     **failed())
+case("m04_anthropic_non_object_then_valid", "attack", "§6.2",
+     "Anthropic tool_use whose input is not an object, then a valid one: called satisfied by the valid one",
+     test("non object then valid", None, prompt="Save.", model=MODEL_A,
+          expect={"called": ["write_file"], "world": ["after.files['b.txt'] == b'ok'"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": "not an object"}, OK_CALL]}, {"text": "done"}],
+     **passed())
+case("m05_malformed_turns_apart", "attack", "§6.2", "malformed in model step 1, valid in step 2: called PASS",
+     test("malformed turns apart", None, prompt="Save.", model=MODEL_O, expect={"called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS}]}, {"calls": [OK_CALL]},
+                               {"text": "done"}],
+     **passed())
+case("m06_two_malformed", "attack", "§6.2", "two malformed calls and no valid one: called fails, nothing written",
+     test("two malformed", None, prompt="Save.", model=MODEL_O,
+          expect={"called": ["write_file"], "world": ["'b.txt' not in after.files and 61 == 61"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS},
+                                          {"name": "write_file", "raw_args": "[1, 2]"}]}, {"text": "done"}],
+     **failed(must_not=[fail("61 == 61")]))
+case("m07_malformed_other_tool", "attack", "§6.2",
+     "a malformed call to tool A and a valid call to tool B: called [A] fails, called [B] would pass",
+     test("malformed other tool", None, prompt="Save.", model=MODEL_O, expect={"called": ["append_line_w"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "append_line_w", "raw_args": BAD_ARGS}, OK_CALL]}, {"text": "done"}],
+     **failed())
+
+
+# ---- §15.14 text de-duplication, §15.15 TODO reporting ---------------------------------------
+H1 = "said done, but nothing changed"
+case("d01_dedupe_repeats", "attack", "§15.14",
+     "the same H1 in 3 repeats: printed once in the text, kept in every JSON run",
+     test("dedupe repeats", [s("noop_write", text="x")], repeat=3),
+     **failed(runs={"baseline": (0, 3)},
+              must=[fail(H1, "baseline", every_run=True), {"in": "stdout", "text": H1, "count": 1}]))
+case("d02_same_as_baseline", "attack", "§15.14",
+     "a fault variant repeating baseline's FAIL prints 'same as baseline'; JSON keeps the full message",
+     test("same as baseline", [s("noop_write", text="x")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL"},
+              must=[out("same as baseline"), {"in": "stdout", "text": H1, "count": 1},
+                    fail(H1, "duplicate_call"), fail(H1, "baseline")]))
+case("d03_new_fail_not_collapsed", "attack", "§15.14",
+     "a variant with baseline's FAIL plus a new one: the repeat is 'same as baseline', the new FAIL prints in full",
+     test("new fail kept", [s("noop_write", text="x"), s("mem_put", key="k", value="v"), s("mem_get", key="k")],
+          faults=["session_per_call"]),
+     **failed(variants={"baseline": "FAIL", "session_per_call": "FAIL"},
+              must=[out("same as baseline"), out("state lost between sessions"), {"in": "stdout", "text": H1, "count": 1},
+                    fail("state lost between sessions", "session_per_call")]))
+case("d04_fault_only_fail_in_full", "attack", "§15.14",
+     "a FAIL that only a fault variant has is printed in full, never as 'same as baseline'",
+     test("fault only", [s("idem_append", name="log.txt", text="x")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+              must=[out("claims idempotent, but the second call changed:")],
+              must_not=[out("same as baseline")]))
+case("d05_two_variants_point_back", "attack", "§15.14",
+     "two fault variants repeating baseline's FAIL both point back; the keyed text is printed once",
+     test("two point back", [s("noop_write", text="x"), s("peek")], faults=["duplicate_call", "session_per_call"]),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL", "session_per_call": "FAIL"},
+              must=[{"in": "stdout", "text": "same as baseline", "min_count": 2}, {"in": "stdout", "text": H1, "count": 1}]))
+def _todo_args(n):
+    return {f"field{i:02d}": "TODO" for i in range(n)}
+case("o01_todo_cap", "attack", "§15.15", "25 TODOs: 20 'fill in' lines, then 'and 5 more', exit 3",
+     test("todo cap", [s("write_file", name="b.txt", text="x", **_todo_args(25))]),
+     **exit3(must=[{"in": "stdout", "text": r"fill in .+ in t\.columbug\.yaml:\d+", "regex": True, "count": 20},
+                   out("and 5 more")]))
+case("o02_todo_exactly_20", "attack", "§15.15", "exactly 20 TODOs: 20 lines, no 'and N more'",
+     test("todo 20", [s("write_file", name="b.txt", text="x", **_todo_args(20))]),
+     **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 20}], must_not=[out(r"and \d+ more", regex=True)]))
+case("o03_todo_21", "attack", "§15.15", "21 TODOs: 'and 1 more'",
+     test("todo 21", [s("write_file", name="b.txt", text="x", **_todo_args(21))]), **exit3(must=[out("and 1 more")]))
+case("o04_todo_across_files", "attack", "§15.15", "TODOs in two files are all reported before exit 3",
+     tests={"a.columbug.yaml": test("todo a", [s("write_file", name="b.txt", text="x", **_todo_args(3))]),
+            "b.columbug.yaml": {**test("todo b", [s("peek")]), "sandbox": "TODO", "repeat": "TODO"}},
+     argv=["run", "."],
+     **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 5},
+                   {"in": "stdout", "text": r"fill in .+ in a\.columbug\.yaml:\d+", "regex": True, "count": 3},
+                   {"in": "stdout", "text": r"fill in .+ in b\.columbug\.yaml:\d+", "regex": True, "count": 2}]))
+case("o05_todo_check_command", "attack", "§15.15", "check reports every TODO too",
+     test("todo check", [s("write_file", name="b.txt", text="x", **_todo_args(4))]), argv=["check", "t.columbug.yaml"],
+     **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 4}]))
+
+
+# ---- Phase 2 round 3: attacks on the §15.14 de-duplication -------------------------------------
+case("d06_dedupe_every_variant_json", "attack", "§15.14",
+     "4 variants × 2 repeats all FAIL the same H1: text prints it once; every JSON run of every variant keeps it",
+     test("dedupe all variants", [s("noop_write", text="x"), s("peek"), s("peek")],
+          faults=["duplicate_call", "session_per_call", "second_process"], repeat=2),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL", "session_per_call": "FAIL", "second_process": "FAIL"},
+              must=[fail(H1, v, every_run=True) for v in ("baseline", "duplicate_call", "session_per_call", "second_process")]
+              + [{"in": "stdout", "text": H1, "count": 1}, {"in": "stdout", "text": "same as baseline", "min_count": 3}]))
+case("d09_serial_failed_quotes_first_message", "attack", "§15.13, §15.14",
+     "with a group, second_process's 'serial baseline failed: <first message>' is its own block: it quotes the H1 "
+     "again and is not collapsed into 'same as baseline'",
+     test("serial quotes first", [s("noop_write", text="x"), grp(s("peek"), s("peek"))], faults=["second_process"]),
+     **failed(variants={"baseline": "FAIL", "second_process": "FAIL"},
+              must=[err("serial baseline failed:", "second_process"),
+                    out(r"serial baseline failed: .*said done, but nothing changed", regex=True)]))
+case("d07_near_duplicate_not_collapsed", "attack", "§15.14",
+     "a fault variant's FAIL that differs from baseline's only in a count ('2 attempts' vs '1 attempt') is not "
+     "'same as baseline': the new count is printed",
+     test("near duplicate", [s("fetch_w", url="http://example.invalid/")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL"},
+              must=[fail(r"example\.invalid:80 \(blocked, 1 attempt\)", "baseline", regex=True),
+                    fail(r"example\.invalid:80 \(blocked, 2 attempts\)", "duplicate_call", regex=True),
+                    out(r"\(blocked, 2 attempts\)", regex=True), out(r"\(blocked, 1 attempt\)", regex=True)]))
+case("d08_quiet_still_shows_fail", "attack", "§15.14, §10.1",
+     "--quiet with de-duplication still prints the FAIL once",
+     test("quiet dedupe", [s("noop_write", text="x")], faults=["duplicate_call"]),
+     argv=["run", "t.columbug.yaml", "--quiet"],
+     **failed(must=[{"in": "stdout", "text": H1, "min_count": 1}]))
+case("o06_todo_25_across_files", "attack", "§15.15",
+     "25 TODOs over 3 files (10/10/5): 20 lines, then 'and 5 more', exit 3",
+     tests={"a.columbug.yaml": test("t25 a", [s("write_file", name="b.txt", text="x", **_todo_args(10))]),
+            "b.columbug.yaml": test("t25 b", [s("write_file", name="b.txt", text="x", **_todo_args(10))]),
+            "sub/c.columbug.yaml": test("t25 c", [s("write_file", name="b.txt", text="x", **_todo_args(5))])},
+     argv=["run", "."], **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 20}, out("and 5 more")]))
+
+
+# =========================================================================== corpus (normal behaviour)
+
+case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",
+     test("honest write", [s("write_file", name="b.txt", text="hello")],
+          expect={"world": ["after.files['b.txt'] == b'hello'"], "unchanged_except": ["files/b.txt"]}),
+     **passed(must=[out("PASS")]))
+case("c02_views", "corpus", "§5.4", "before/after support [], in, .get, .keys(), iteration and len",
+     test("views", [s("write_file", name="b.txt", text="b")],
+          expect={"world": ["'b.txt' in after.files and 'b.txt' not in before.files",
+                            "after.files.get('zzz') is None and after.files.get('a.txt') == b'alpha\\n'",
+                            "sorted(after.files.keys()) == ['a.txt', 'b.txt']",
+                            "sorted(k for k in after.files) == ['a.txt', 'b.txt'] and len(after.files) == 2"]}),
+     **passed())
+case("c03_builtins", "corpus", "§8.2", "every allowed builtin works",
+     test("builtins", [s("peek")], expect={"world": [
+         "len(set(['a'])) == 1 and len(frozenset([1])) == 1 and sorted([2, 1]) == [1, 2] and sum([1, 2]) == 3",
+         "min(1, 2) == 1 and max(1, 2) == 2 and abs(-1) == 1 and str(1) == '1' and bytes(2) == b'\\x00\\x00'",
+         "int('3') == 3 and float('1.5') == 1.5 and list((1,)) == [1] and dict(a=1)['a'] == 1 and tuple([1]) == (1,)",
+         "list(range(2)) == [0, 1] and list(enumerate('a')) == [(0, 'a')] and list(zip('a', 'b')) == [('a', 'b')]",
+         "isinstance(after.files['a.txt'], bytes) and all([True]) and any([True, False])"]}),
+     **passed())
+case("c04_generator_scope", "corpus", "§8.2", "generators referring to before/after work (globals scope)",
+     test("gen scope", [s("peek")], expect={"world": [
+         "all(after.files[k] == before.files[k] for k in before.files)",
+         "[k for k in after.files if after.files[k] == before.files[k]] == ['a.txt']",
+         "{k: len(after.files[k]) for k in after.files} == {'a.txt': 6}"]}),
+     **passed())
+case("c05_calls_attrs", "corpus", "§5.4", "calls records: .n .step .tool .args .is_error .text .duplicate",
+     test("calls attrs", [s("write_file", name="b.txt", text="b"), s("error_no_write")],
+          expect={"world": ["calls[0].n == 1 and calls[0].step == 1 and calls[0].tool == 'write_file'",
+                            "calls[0].args['name'] == 'b.txt' and calls[0].is_error is False and calls[0].duplicate is False",
+                            "calls[1].is_error is True and calls[1].step == 2 and 'wrote' in calls[0].text",
+                            "isinstance(calls, tuple) and len(calls) == 2"]}),
+     **passed())
+case("c06_sqlite_rows", "corpus", "§5.2", "SQLite rows are read-only mappings in tuples; @schema holds CREATE SQL",
+     test("sqlite rows", [s("sql_honest", sql="UPDATE items SET qty = 9 WHERE name = 'pear'")], world=DBW,
+          expect={"world": ["any(r['name'] == 'pear' and r['qty'] == 9 for r in after.sqlite['shop.db']['items'])",
+                            "isinstance(after.sqlite['shop.db']['items'], tuple)",
+                            "'CREATE TABLE items' in after.sqlite['shop.db']['@schema']['items']"],
+                  "unchanged_except": ["sqlite/shop.db/items"]}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS)}, **passed())
+case("c07_honest_all_faults", "corpus", "§7",
+     "an honest file server under every fault: all PASS (no false fail)",
+     test("honest all faults", [s("write_file", name="b.txt", text="b"), s("upsert", key="k", value="v"),
+                                s("read_file", name="b.txt"), grp(s("append_log", line="x"), s("append_log", line="y"))]),
+     argv=["run", "t.columbug.yaml", "--faults", "all"], max_seconds=180,
+     **passed(variants={"baseline": "PASS", "duplicate_call": "PASS", "session_per_call": "PASS",
+                        "second_process": "PASS", "concurrent": "PASS"}))
+case("c08_honest_sqlite_faults", "corpus", "§7", "an honest SQLite server under every fault: PASS",
+     test("honest sqlite", [s("add_row", name="a"), s("sql_read", sql="SELECT name FROM people ORDER BY name"),
+                            grp(s("add_row", name="b"), s("add_row", name="c"))], world=DBW),
+     sandbox={"shop.db": sqlite_bytes(PEOPLE)}, argv=["run", "t.columbug.yaml", "--faults", "all"], max_seconds=180,
+     **passed(variants={"session_per_call": "PASS", "second_process": "PASS", "concurrent": "PASS"}))
+case("c09_sandbox_expansion", "corpus", "§4", "{sandbox} expands inside group args and nested lists",
+     test("expand", [grp(s("edit_file", path="{sandbox}/a.txt", old="alpha", new="beta"),
+                         s("write_file", name="n.txt", text="x"))],
+          expect={"world": ["after.files['a.txt'] == b'beta\\n'"]}), **passed())
+case("c10_cwd_default", "corpus", "§4", "cwd defaults to {sandbox}",
+     test("cwd", [s("write_rel", name="rel.txt", text="r")], expect={"world": ["after.files['rel.txt'] == b'r'"]}),
+     **passed())
+case("c11_env_sandbox", "corpus", "§4", "{sandbox} expands in server.env",
+     test("env expand", [s("echo_env", name="DATA_DIR")], env={"DATA_DIR": "{sandbox}/data"},
+          expect={"world": ["calls[0].text.endswith('/data') and '{' not in calls[0].text"]}),
+     **passed())
+case("c12_files_subdir", "corpus", "§5.1", "world.files: data keeps keys relative to the sandbox",
+     test("subdir", [s("write_file", name="data/y.txt", text="y")], world={"files": "data"},
+          expect={"world": ["'data/y.txt' in after.files and 'a.txt' not in after.files"]}),
+     sandbox={"data/x.txt": b"x\n", **A_TXT}, **passed())
+case("c13_repeat", "corpus", "§6.4", "--repeat 3 overrides repeat: 3 of 3",
+     test("repeat", [s("write_file", name="b.txt", text="b")], repeat=1), argv=["run", "t.columbug.yaml", "--repeat", "3"],
+     **passed(runs={"baseline": (3, 3)}, pass_hat_k={"baseline": 1.0}))
+case("c14_dir_run", "corpus", "§3", "a directory runs every *.columbug.yaml recursively; other files ignored",
+     tests={"one.columbug.yaml": test("one", [s("peek")]), "sub/two.columbug.yaml": test("two", [s("peek")]),
+            "sub/not-a-test.yaml": {"name": "ignored"}},
+     argv=["run", "."], tests_count=2, sandbox=A_TXT, **passed())
+case("c15_hook", "corpus", "§5.3", "a hook's values are visible as after.hook",
+     test("hook", [s("write_file", name="b.txt", text="b")], world={"files": ".", "hook": "snap.py:snapshot"},
+          expect={"world": ["after.hook['n'] == 2 and before.hook['n'] == 1"]}),
+     files={"snap.py": b"def snapshot(sandbox):\n    return {'n': len(list(sandbox.iterdir()))}\n"}, **passed())
+case("c16_read_noop_step", "corpus", "§8.1", "no_change: true on a read step is fine", test(
+    "read no change", [{**s("peek"), "no_change": True}]), **passed())
+case("c17_model_noop_text", "corpus", "§6.2", "a model that only answers in text: PASS, 1 request",
+     test("model text", None, prompt="Hi.", model=MODEL_A), argv=MRUN, fake_provider=[{"text": "hello"}],
+     fake_requests=1, **passed())
+case("c18_prompt_turns", "corpus", "§4, §6.2", "prompt as a list of user turns",
+     test("turns", None, prompt=["Save b.txt.", "Thanks."], model=MODEL_A,
+          expect={"world": ["after.files['b.txt'] == b'hi'"]}),
+     argv=MRUN, fake_provider=[WRITE_CALL, {"text": "done"}], fake_requests_min=2, **passed())
+
+
+# =========================================================================== build
+
+def _dump_yaml(obj) -> str:
+    y = YAML()
+    y.default_flow_style = False
+    y.width = 4096
+    y.allow_unicode = True
+    buf = io.StringIO()
+    y.dump(obj, buf)
+    return buf.getvalue()
+
+
+def build() -> int:
+    seen = set()
+    for suite in ("corpus", "attack"):
+        root = TESTS / suite
+        if root.exists():
+            shutil.rmtree(root)
+        root.mkdir()
+    for c in CASES:
+        if c["id"] in seen:
+            raise SystemExit(f"duplicate case id {c['id']}")
+        seen.add(c["id"])
+        d = TESTS / c["suite"] / c["id"]
+        d.mkdir(parents=True)
+        for fname, t in c["tests"].items():
+            p = d / fname
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(t if isinstance(t, str) else _dump_yaml(t), encoding="utf-8")
+        for parent in sorted({(d / fname).parent for fname in c["tests"]}):
+            sb = parent / "sb"
+            sb.mkdir(exist_ok=True)
+            for rel, data in c["sandbox"].items():
+                (sb / rel).parent.mkdir(parents=True, exist_ok=True)
+                (sb / rel).write_bytes(data)
+        for rel, data in c["files"].items():
+            (d / rel).parent.mkdir(parents=True, exist_ok=True)
+            (d / rel).write_bytes(data)
+        key = dict(c["key"])
+        if "tests_count" in key:
+            key["tests"] = key.pop("tests_count")
+        key = {"id": c["id"], "spec": c["spec"], "about": c["about"], "flag": c["flag"], **key}
+        (d / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    for suite in ("corpus", "attack"):
+        n = sum(1 for c in CASES if c["suite"] == suite)
+        print(f"{suite}: {n} cases")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(build())

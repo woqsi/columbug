@@ -1,0 +1,38 @@
+{
+ "id": "a24j_model_parallel_in_order",
+ "spec": "§6.2",
+ "about": "two tool calls in one reply run in order, one at a time (no race)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "add_item",
+     "args": {
+      "item": "a"
+     }
+    },
+    {
+     "name": "add_item",
+     "args": {
+      "item": "b"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

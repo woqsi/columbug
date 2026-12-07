@@ -1,0 +1,23 @@
+{
+ "id": "c17_model_noop_text",
+ "spec": "§6.2",
+ "about": "a model that only answers in text: PASS, 1 request",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "hello"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

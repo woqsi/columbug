@@ -1,0 +1,23 @@
+{
+ "id": "p04_override_beats_table_low",
+ "spec": "§15.2, §3",
+ "about": "a tiny price_per_mtok fits under a $0.0001 cap that the table price would trip",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "0.0001"
+ ],
+ "fake_provider": [
+  {
+   "text": "hi"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

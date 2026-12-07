@@ -1,0 +1,12 @@
+{
+ "id": "a16za_command_string",
+ "spec": "§4",
+ "about": "server.command as a string, not a list: exit 3",
+ "flag": "strict: SPEC says 'list form'",
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

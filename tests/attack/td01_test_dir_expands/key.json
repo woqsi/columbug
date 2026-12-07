@@ -1,0 +1,13 @@
+{
+ "id": "td01_test_dir_expands",
+ "spec": "§15.7",
+ "about": "{test_dir} expands in server.command, server.env and script args to the test file's folder",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

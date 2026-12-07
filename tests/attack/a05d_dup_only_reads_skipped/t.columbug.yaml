@@ -1,0 +1,19 @@
+name: dup only reads
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+- call: read_file
+  args:
+    name: a.txt
+faults:
+- duplicate_call

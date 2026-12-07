@@ -1,0 +1,20 @@
+name: upsert script repeat
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: upsert
+  args:
+    key: k
+    value: v
+- call: upsert
+  args:
+    key: k
+    value: v

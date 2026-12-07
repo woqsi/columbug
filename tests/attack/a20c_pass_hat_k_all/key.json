@@ -1,0 +1,22 @@
+{
+ "id": "a20c_pass_hat_k_all",
+ "spec": "§6.4",
+ "about": "5 of 5: pass_hat_k 1.0",
+ "flag": null,
+ "runs": {
+  "baseline": [
+   5,
+   5
+  ]
+ },
+ "pass_hat_k": {
+  "baseline": 1.0
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

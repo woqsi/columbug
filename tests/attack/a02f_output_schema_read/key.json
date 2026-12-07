@@ -1,0 +1,31 @@
+{
+ "id": "a02f_output_schema_read",
+ "spec": "§6.1",
+ "about": "read-only tool with bad structured content: outputSchema FAIL, no H3",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "result doesn't match outputSchema",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "id": "a01c_h1_expect_writes",
+ "spec": "§13.1, §8.1",
+ "about": "unannotated tool listed in expect.writes: H1 FAIL",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

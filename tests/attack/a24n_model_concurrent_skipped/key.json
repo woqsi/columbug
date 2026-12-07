@@ -1,0 +1,37 @@
+{
+ "id": "a24n_model_concurrent_skipped",
+ "spec": "§6.2, §7",
+ "about": "concurrent is skipped under the model driver",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "SKIPPED"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

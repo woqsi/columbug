@@ -1,0 +1,13 @@
+{
+ "id": "a18c_hook_named_json",
+ "spec": "§5.3",
+ "about": "a hook file named json.py doesn't shadow columbug's imports",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

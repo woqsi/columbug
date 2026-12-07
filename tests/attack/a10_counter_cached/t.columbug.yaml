@@ -1,0 +1,21 @@
+name: counter cached
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: incr
+  args: {}
+- call: incr
+  args: {}
+- call: read_count
+  args: {}
+faults:
+- second_process
+- session_per_call

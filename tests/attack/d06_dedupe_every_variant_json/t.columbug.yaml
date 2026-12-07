@@ -1,0 +1,24 @@
+name: dedupe all variants
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_write
+  args:
+    text: x
+- call: peek
+  args: {}
+- call: peek
+  args: {}
+faults:
+- duplicate_call
+- session_per_call
+- second_process
+repeat: 2

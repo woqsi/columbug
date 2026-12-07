@@ -1,0 +1,29 @@
+{
+ "id": "a02h_rpc_error_run_continues",
+ "spec": "§6.1",
+ "about": "a JSON-RPC error still counts as made, and the run goes on",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "11 == 11",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "calls": {
+  "baseline": [
+   {
+    "count": 2
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

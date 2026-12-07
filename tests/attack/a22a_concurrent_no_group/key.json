@@ -1,0 +1,24 @@
+{
+ "id": "a22a_concurrent_no_group",
+ "spec": "§13.22",
+ "about": "concurrent with no group: skipped, exit 0",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "SKIPPED"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "skipped:",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

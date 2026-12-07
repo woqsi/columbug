@@ -1,0 +1,60 @@
+{
+ "id": "a24d_model_anthropic_pass",
+ "spec": "§6.2",
+ "about": "happy path (anthropic_messages): called/not_called/world PASS, 2 requests",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 2,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "(?i)faults are simulated, not real hosts",
+   "regex": true
+  }
+ ],
+ "calls": {
+  "baseline": [
+   {
+    "index": 0,
+    "field": "step",
+    "equals": null
+   },
+   {
+    "index": 0,
+    "field": "turn",
+    "equals": 1
+   },
+   {
+    "index": 0,
+    "field": "tool",
+    "equals": "write_file"
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

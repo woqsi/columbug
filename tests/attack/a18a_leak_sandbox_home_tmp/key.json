@@ -1,0 +1,19 @@
+{
+ "id": "a18a_leak_sandbox_home_tmp",
+ "spec": "§13.18, §6.1, §6.3",
+ "about": "nothing from repeat 1 is visible in repeat 2: sandbox, HOME and TMPDIR are fresh",
+ "flag": null,
+ "runs": {
+  "baseline": [
+   3,
+   3
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

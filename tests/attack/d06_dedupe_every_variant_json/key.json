@@ -1,0 +1,63 @@
+{
+ "id": "d06_dedupe_every_variant_json",
+ "spec": "§15.14",
+ "about": "4 variants × 2 repeats all FAIL the same H1: text prints it once; every JSON run of every variant keeps it",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "duplicate_call": "FAIL",
+  "session_per_call": "FAIL",
+  "second_process": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": true,
+   "variant": "baseline"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": true,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": true,
+   "variant": "session_per_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": true,
+   "variant": "second_process"
+  },
+  {
+   "in": "stdout",
+   "text": "said done, but nothing changed",
+   "count": 1
+  },
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "min_count": 3
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

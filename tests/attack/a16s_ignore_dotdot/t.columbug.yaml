@@ -1,0 +1,16 @@
+name: a16s_ignore_dotdot
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  ignore:
+  - files/../x
+script:
+- call: peek
+  args: {}

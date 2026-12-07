@@ -1,0 +1,23 @@
+{
+ "id": "a13l_case_trailing_dot",
+ "spec": "§9 matching",
+ "about": "allow 'localhost'; request LOCALHOST. (case, trailing dot): allowed",
+ "flag": null,
+ "upstream": true,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

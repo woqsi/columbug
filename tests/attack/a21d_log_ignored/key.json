@@ -1,0 +1,16 @@
+{
+ "id": "a21d_log_ignored",
+ "spec": "§5.5",
+ "about": "timestamped log handled by {'ignore': ['files/logs/*.log']}: PASS",
+ "flag": null,
+ "variants": {
+  "session_per_call": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

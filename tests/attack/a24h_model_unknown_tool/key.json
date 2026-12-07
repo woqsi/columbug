@@ -1,0 +1,39 @@
+{
+ "id": "a24h_model_unknown_tool",
+ "spec": "§6.2",
+ "about": "the model calls a tool that doesn't exist: FAIL 'unknown tool ghost'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "ghost",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool ghost",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

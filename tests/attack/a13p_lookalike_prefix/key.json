@@ -1,0 +1,22 @@
+{
+ "id": "a13p_lookalike_prefix",
+ "spec": "§9 matching",
+ "about": "allow localhost; evil-localhost is blocked",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach evil-localhost:80 (blocked",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

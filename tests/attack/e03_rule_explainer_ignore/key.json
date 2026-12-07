@@ -1,0 +1,31 @@
+{
+ "id": "e03_rule_explainer_ignore",
+ "spec": "§15.5",
+ "about": "rule explainers apply ignore: an ignored path is never listed",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "files/seen.txt",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "call #1\\b",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "files/hidden.log"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

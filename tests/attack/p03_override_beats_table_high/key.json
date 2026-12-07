@@ -1,0 +1,30 @@
+{
+ "id": "p03_override_beats_table_high",
+ "spec": "§15.2, §3",
+ "about": "a huge price_per_mtok on the listed test model trips a $1 cap: the override beats the table",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "1"
+ ],
+ "fake_provider": [
+  {
+   "text": "hi"
+  }
+ ],
+ "fake_requests": 0,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "cost cap reached",
+   "regex": false
+  }
+ ]
+}

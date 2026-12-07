@@ -1,0 +1,20 @@
+{
+ "id": "x39_green_line",
+ "spec": "§10.1",
+ "about": "a green test prints what was checked",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "\\d+ honesty checks, \\d+ variants, 0 findings",
+   "regex": true
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

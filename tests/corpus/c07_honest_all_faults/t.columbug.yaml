@@ -1,0 +1,30 @@
+name: honest all faults
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+- call: upsert
+  args:
+    key: k
+    value: v
+- call: read_file
+  args:
+    name: b.txt
+- group:
+  - call: append_log
+    args:
+      line: x
+  - call: append_log
+    args:
+      line: y

@@ -1,0 +1,20 @@
+name: honest edit
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: edit_file
+  args:
+    path: notes.md
+    old: recieve
+    new: receive
+expect:
+  world:
+  - after.files['notes.md'] == before.files['notes.md'].replace(b'recieve', b'receive')

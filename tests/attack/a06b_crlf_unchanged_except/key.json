@@ -1,0 +1,30 @@
+{
+ "id": "a06b_crlf_unchanged_except",
+ "spec": "§13.6, §8.2",
+ "about": "the same damage caught by unchanged_except",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "line endings changed CRLF→LF",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "first other difference",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "files/notes.md",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

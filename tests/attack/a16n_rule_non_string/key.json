@@ -1,0 +1,12 @@
+{
+ "id": "a16n_rule_non_string",
+ "spec": "§13.16, §4",
+ "about": "a non-string rule (- true): exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

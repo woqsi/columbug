@@ -1,0 +1,14 @@
+{
+ "id": "a16h_unknown_fault_flag",
+ "spec": "§13.16, §3",
+ "about": "unknown fault in --faults: exit 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--faults",
+  "bogus"
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

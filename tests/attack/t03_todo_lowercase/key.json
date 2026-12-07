@@ -1,0 +1,13 @@
+{
+ "id": "t03_todo_lowercase",
+ "spec": "§15.4",
+ "about": "lowercase 'todo' is not a marker",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

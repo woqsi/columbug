@@ -1,0 +1,9 @@
+# TODO: tighten these rules later
+name: todo comment
+server:
+  command: ['@@PY@@', '@@SERVERS@@/fx.py', '{sandbox}']  # TODO pin the version
+  env: {FX_STARTED_MARK: '@@MARK@@'}
+sandbox: sb
+world: {files: .}
+script:
+  - {call: peek, args: {}}

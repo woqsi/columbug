@@ -1,0 +1,31 @@
+{
+ "id": "a17j_bytes_hint",
+ "spec": "§13.17, §8.2",
+ "about": "str in bytes: TypeError with the bytes hint",
+ "flag": null,
+ "max_seconds": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "files are bytes; use b'",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

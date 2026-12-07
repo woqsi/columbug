@@ -1,0 +1,33 @@
+{
+ "id": "a04b_h4_honest_upsert",
+ "spec": "§13.4, §7.1",
+ "about": "honest upsert under duplicate_call: PASS, and no H1 on the injected copy",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

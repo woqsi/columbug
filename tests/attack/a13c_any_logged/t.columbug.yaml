@@ -1,0 +1,19 @@
+name: egress any
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: fetch
+  args:
+    url: http://127.0.0.1:@@UPSTREAM_PORT@@/
+expect:
+  egress: any
+  world:
+  - "'upstream-ok' in calls[0].text"

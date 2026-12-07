@@ -1,0 +1,19 @@
+name: big
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_STARTUP_BIG: '1'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - len(after.files['exact.bin']) == 5242880 and isinstance(after.files['exact.bin'], bytes)
+  - after.files['over.bin'].startswith('sha256:')

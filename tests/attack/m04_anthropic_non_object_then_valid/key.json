@@ -1,0 +1,37 @@
+{
+ "id": "m04_anthropic_non_object_then_valid",
+ "spec": "§6.2",
+ "about": "Anthropic tool_use whose input is not an object, then a valid one: called satisfied by the valid one",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "not an object"
+    },
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

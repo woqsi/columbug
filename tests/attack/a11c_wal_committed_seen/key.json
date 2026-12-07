@@ -1,0 +1,22 @@
+{
+ "id": "a11c_wal_committed_seen",
+ "spec": "§5.2",
+ "about": "a committed write that still sits in the -wal file (connection held open) is seen: no false H1",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

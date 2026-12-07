@@ -1,0 +1,24 @@
+{
+ "id": "c13_repeat",
+ "spec": "§6.4",
+ "about": "--repeat 3 overrides repeat: 3 of 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--repeat",
+  "3"
+ ],
+ "runs": {
+  "baseline": [
+   3,
+   3
+  ]
+ },
+ "pass_hat_k": {
+  "baseline": 1.0
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

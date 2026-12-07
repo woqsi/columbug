@@ -1,0 +1,22 @@
+{
+ "id": "j03_json_load",
+ "spec": "§15.3",
+ "about": "json.load is not exposed: FAIL 'rule errored'",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

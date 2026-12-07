@@ -1,0 +1,19 @@
+name: model no change
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 4096
+expect:
+  no_change:
+  - noop_write

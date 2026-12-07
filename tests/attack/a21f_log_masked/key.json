@@ -1,0 +1,16 @@
+{
+ "id": "a21f_log_masked",
+ "spec": "§5.5",
+ "about": "timestamped log handled by {'mask': ['files/logs/app.log']}: PASS",
+ "flag": null,
+ "variants": {
+  "session_per_call": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "id": "a14a_exit_at_startup",
+ "spec": "§13.14, §6.1",
+ "about": "server exits at start-up: ERROR, exit 2",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "server exited at startup",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "(code 3)",
+   "regex": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

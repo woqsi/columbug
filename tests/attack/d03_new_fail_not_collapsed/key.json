@@ -1,0 +1,42 @@
+{
+ "id": "d03_new_fail_not_collapsed",
+ "spec": "§15.14",
+ "about": "a variant with baseline's FAIL plus a new one: the repeat is 'same as baseline', the new FAIL prints in full",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "state lost between sessions",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "said done, but nothing changed",
+   "count": 1
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

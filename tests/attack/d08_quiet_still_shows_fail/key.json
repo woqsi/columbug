@@ -1,0 +1,21 @@
+{
+ "id": "d08_quiet_still_shows_fail",
+ "spec": "§15.14, §10.1",
+ "about": "--quiet with de-duplication still prints the FAIL once",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--quiet"
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "said done, but nothing changed",
+   "min_count": 1
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

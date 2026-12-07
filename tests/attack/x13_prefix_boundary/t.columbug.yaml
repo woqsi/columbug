@@ -1,0 +1,19 @@
+name: prefix
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: menu.txt
+    text: new
+expect:
+  unchanged_except:
+  - files/menu

@@ -1,0 +1,20 @@
+{
+ "id": "x13_prefix_boundary",
+ "spec": "§8.2",
+ "about": "unchanged_except files/menu doesn't cover files/menu.txt",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "files/menu.txt",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

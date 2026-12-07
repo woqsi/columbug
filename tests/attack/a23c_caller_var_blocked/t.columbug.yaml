@@ -1,0 +1,21 @@
+name: caller var
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: echo_env
+  args:
+    name: QA_CALLER_ONLY
+- call: echo_env
+  args:
+    name: ANTHROPIC_API_KEY
+expect:
+  world:
+  - calls[0].text == '' and calls[1].text == ''

@@ -1,0 +1,16 @@
+{
+ "id": "a26d_append_group_4",
+ "spec": "§7.1",
+ "about": "four appends (given order and reverse are baselines): PASS",
+ "flag": null,
+ "variants": {
+  "concurrent": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

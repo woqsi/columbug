@@ -1,0 +1,21 @@
+{
+ "id": "x22_big_change_hashed",
+ "spec": "§8.3",
+ "about": "a change to a hashed file is explained 'changed (hashed)'",
+ "flag": null,
+ "max_seconds": 120,
+ "must": [
+  {
+   "in": "any",
+   "text": "changed (hashed)",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

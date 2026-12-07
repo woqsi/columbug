@@ -1,0 +1,12 @@
+{
+ "id": "a13d5_proxy_inherit",
+ "spec": "§9, §4",
+ "about": "a proxy variable in inherit_env: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

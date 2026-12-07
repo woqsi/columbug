@@ -1,0 +1,13 @@
+{
+ "id": "a21h_ignore_hides",
+ "spec": "§5.5",
+ "about": "ignore removes a path everywhere: unchanged_except PASSes",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

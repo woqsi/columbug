@@ -1,0 +1,19 @@
+{
+ "id": "a18b_hook_globals",
+ "spec": "§13.18, §5.3",
+ "about": "a hook's helper-module globals reset between repeats (fresh subprocess per run)",
+ "flag": null,
+ "runs": {
+  "baseline": [
+   3,
+   3
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

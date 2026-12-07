@@ -1,0 +1,16 @@
+name: connect
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: proxy_raw
+  args:
+    url: blocked.invalid:443
+    method: CONNECT

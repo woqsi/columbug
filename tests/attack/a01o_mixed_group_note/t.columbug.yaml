@@ -1,0 +1,21 @@
+name: mixed group
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: peek
+    args: {}
+  - call: write_file
+    args:
+      name: b.txt
+      text: b
+faults:
+- concurrent

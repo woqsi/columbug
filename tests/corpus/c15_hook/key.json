@@ -1,0 +1,13 @@
+{
+ "id": "c15_hook",
+ "spec": "§5.3",
+ "about": "a hook's values are visible as after.hook",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

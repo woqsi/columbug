@@ -1,0 +1,13 @@
+{
+ "id": "c02_views",
+ "spec": "§5.4",
+ "about": "before/after support [], in, .get, .keys(), iteration and len",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

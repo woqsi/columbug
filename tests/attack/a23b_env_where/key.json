@@ -1,0 +1,13 @@
+{
+ "id": "a23b_env_where",
+ "spec": "§6.3, §5.1",
+ "about": "HOME and TMPDIR exist, outside the sandbox; LANG=C.UTF-8",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

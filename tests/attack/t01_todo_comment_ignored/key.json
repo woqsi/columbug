@@ -1,0 +1,13 @@
+{
+ "id": "t01_todo_comment_ignored",
+ "spec": "§15.4",
+ "about": "a TODO in a comment never counts",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

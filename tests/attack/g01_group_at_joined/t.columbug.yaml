@@ -1,0 +1,23 @@
+name: group at
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: write_file
+    args:
+      name: b.txt
+      text: b
+  - call: write_file
+    args:
+      name: c.txt
+      text: c
+faults:
+- concurrent

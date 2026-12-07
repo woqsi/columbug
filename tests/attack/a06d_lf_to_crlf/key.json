@@ -1,0 +1,20 @@
+{
+ "id": "a06d_lf_to_crlf",
+ "spec": "§8.3",
+ "about": "LF→CRLF direction is named",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "line endings changed LF→CRLF",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

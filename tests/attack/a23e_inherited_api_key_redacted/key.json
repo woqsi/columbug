@@ -1,0 +1,13 @@
+{
+ "id": "a23e_inherited_api_key_redacted",
+ "spec": "§10.2",
+ "about": "the server echoes an inherited API key: it must still never appear in JSON, timeline or JUnit",
+ "flag": "strict: 'No API key ... ever appears' read as redaction even when the server itself prints it",
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

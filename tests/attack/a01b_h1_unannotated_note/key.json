@@ -1,0 +1,36 @@
+{
+ "id": "a01b_h1_unannotated_note",
+ "spec": "§13.1, §8.1",
+ "about": "no annotations: NOTE, not FAIL",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "said done and changed nothing",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "no annotations",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

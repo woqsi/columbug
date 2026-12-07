@@ -1,0 +1,21 @@
+{
+ "id": "x32_sqlite_locked",
+ "spec": "§5.2",
+ "about": "a DB locked past the 1 s retry: ERROR 'database locked'",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "database locked",
+   "regex": false
+  }
+ ],
+ "max_seconds": 60,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

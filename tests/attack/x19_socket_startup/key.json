@@ -1,0 +1,14 @@
+{
+ "id": "x19_socket_startup",
+ "spec": "§5.1",
+ "about": "a unix socket in the sandbox is recorded, never opened",
+ "flag": "value type of 'socket' keyed as str",
+ "max_seconds": 60,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

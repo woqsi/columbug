@@ -1,0 +1,26 @@
+{
+ "id": "a26b_append_group",
+ "spec": "§13.26",
+ "about": "two log appends in a concurrent group: PASS",
+ "flag": null,
+ "variants": {
+  "concurrent": "PASS",
+  "second_process": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

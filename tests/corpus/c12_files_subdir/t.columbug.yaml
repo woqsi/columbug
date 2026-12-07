@@ -1,0 +1,19 @@
+name: subdir
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: data
+script:
+- call: write_file
+  args:
+    name: data/y.txt
+    text: y
+expect:
+  world:
+  - "'data/y.txt' in after.files and 'a.txt' not in after.files"

@@ -1,0 +1,16 @@
+name: flaky
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_FLAKY_STATE: '@@STATE@@/count.txt'
+sandbox: sb
+world:
+  files: .
+script:
+- call: save_flaky
+  args: {}
+repeat: 5

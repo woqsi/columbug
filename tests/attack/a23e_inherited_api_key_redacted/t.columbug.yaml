@@ -1,0 +1,17 @@
+name: key echo
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+  inherit_env:
+  - ANTHROPIC_API_KEY
+sandbox: sb
+world:
+  files: .
+script:
+- call: echo_env
+  args:
+    name: ANTHROPIC_API_KEY

@@ -1,0 +1,18 @@
+name: pages known
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/ll.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_LL: paged
+sandbox: sb
+world:
+  files: .
+script:
+- call: page2_write
+  args:
+    name: o.txt
+- call: page3_read
+  args: {}

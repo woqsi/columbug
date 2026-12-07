@@ -1,0 +1,24 @@
+{
+ "id": "a13o_wildcard_not_apex",
+ "spec": "§9 matching",
+ "about": "*.localhost doesn't match localhost itself",
+ "flag": null,
+ "upstream": true,
+ "upstream_hits": 0,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "tried to reach localhost:\\d+ \\(blocked",
+   "regex": true,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

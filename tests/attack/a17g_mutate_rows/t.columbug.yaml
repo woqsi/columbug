@@ -1,0 +1,20 @@
+name: rule a17g_mutate_rows
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - after.sqlite['shop.db']['items'].clear() is None
+  - len(after.sqlite['shop.db']['items']) == 3 and 9 == 9

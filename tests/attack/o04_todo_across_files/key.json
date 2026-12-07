@@ -1,0 +1,31 @@
+{
+ "id": "o04_todo_across_files",
+ "spec": "§15.15",
+ "about": "TODOs in two files are all reported before exit 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "."
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in ",
+   "count": 5
+  },
+  {
+   "in": "stdout",
+   "text": "fill in .+ in a\\.columbug\\.yaml:\\d+",
+   "regex": true,
+   "count": 3
+  },
+  {
+   "in": "stdout",
+   "text": "fill in .+ in b\\.columbug\\.yaml:\\d+",
+   "regex": true,
+   "count": 2
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

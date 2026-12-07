@@ -1,0 +1,17 @@
+{
+ "id": "a17l_rule_only_baseline",
+ "spec": "§8.2",
+ "about": "a false rule with only: [baseline] fails baseline only",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "duplicate_call": "PASS"
+ },
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

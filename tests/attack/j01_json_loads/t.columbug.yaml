@@ -1,0 +1,17 @@
+name: json loads
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: env_report
+  args: {}
+expect:
+  world:
+  - "'PATH' in json.loads(calls[0].text)"

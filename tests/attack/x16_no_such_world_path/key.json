@@ -1,0 +1,22 @@
+{
+ "id": "x16_no_such_world_path",
+ "spec": "§8.2",
+ "about": "a listed path that never exists: FAIL 'no such world path' at run time",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

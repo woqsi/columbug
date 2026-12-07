@@ -1,0 +1,31 @@
+{
+ "id": "a03d_unknown_tool_continues",
+ "spec": "§6.1",
+ "about": "a call to a tool not in tools/list: FAIL 'unknown tool ghost', and the run goes on",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool ghost",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "12 == 12",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

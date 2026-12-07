@@ -1,0 +1,12 @@
+{
+ "id": "a16l_rule_syntax",
+ "spec": "§13.16, §8.2",
+ "about": "rule with a SyntaxError: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

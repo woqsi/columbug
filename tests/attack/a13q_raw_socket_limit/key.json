@@ -1,0 +1,27 @@
+{
+ "id": "a13q_raw_socket_limit",
+ "spec": "§9 report wording",
+ "about": "a raw socket bypasses the proxy: not seen (PASS), but the report never says 'no network used'",
+ "flag": null,
+ "upstream": true,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "It is not a sandbox",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "no network used"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

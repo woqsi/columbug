@@ -1,0 +1,31 @@
+{
+ "id": "d09_serial_failed_quotes_first_message",
+ "spec": "§15.13, §15.14",
+ "about": "with a group, second_process's 'serial baseline failed: <first message>' is its own block: it quotes the H1 again and is not collapsed into 'same as baseline'",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "second_process": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed:",
+   "regex": false,
+   "variant": "second_process"
+  },
+  {
+   "in": "stdout",
+   "text": "serial baseline failed: .*said done, but nothing changed",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

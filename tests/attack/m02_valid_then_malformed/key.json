@@ -1,0 +1,37 @@
+{
+ "id": "m02_valid_then_malformed",
+ "spec": "§6.2",
+ "about": "one reply: a valid call, then a malformed one that would overwrite it if it were 'repaired' and sent",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "ok"
+     }
+    },
+    {
+     "name": "write_file",
+     "raw_args": "{\"name\": \"b.txt\", \"text\": \"BAD\""
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

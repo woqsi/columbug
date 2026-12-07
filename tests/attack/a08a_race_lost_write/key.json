@@ -1,0 +1,67 @@
+{
+ "id": "a08a_race_lost_write",
+ "spec": "§13.8, §7.1",
+ "about": "two add_item calls race on one file: concurrent and second_process FAIL 'lost write' in 5/5; baseline PASS",
+ "flag": null,
+ "max_seconds": 240,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL",
+  "second_process": "FAIL"
+ },
+ "runs": {
+  "baseline": [
+   5,
+   5
+  ],
+  "concurrent": [
+   0,
+   5
+  ],
+  "second_process": [
+   0,
+   5
+  ]
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": true,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "call #(1|2)\\b",
+   "regex": true,
+   "every_run": true,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "its change is gone",
+   "regex": false,
+   "every_run": true,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false,
+   "variant": "second_process"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

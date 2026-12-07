@@ -1,0 +1,13 @@
+{
+ "id": "c09_sandbox_expansion",
+ "spec": "§4",
+ "about": "{sandbox} expands inside group args and nested lists",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

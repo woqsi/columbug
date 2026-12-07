@@ -1,0 +1,24 @@
+{
+ "id": "a05d_dup_only_reads_skipped",
+ "spec": "§7, §13.22",
+ "about": "duplicate_call with only read-only calls doesn't apply: skipped, never PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "SKIPPED"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "skipped:",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "id": "a16u_unchanged_dotdot",
+ "spec": "§4",
+ "about": "unchanged_except with ..: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

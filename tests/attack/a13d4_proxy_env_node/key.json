@@ -1,0 +1,12 @@
+{
+ "id": "a13d4_proxy_env_node",
+ "spec": "§13.13, §9, §4",
+ "about": "proxy variable in server.env {'NODE_USE_ENV_PROXY': '0'}: exit 3",
+ "flag": null,
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

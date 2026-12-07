@@ -1,0 +1,31 @@
+{
+ "id": "a17a_keyerror",
+ "spec": "§13.17, §8.2",
+ "about": "KeyError: FAIL",
+ "flag": null,
+ "max_seconds": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "KeyError",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

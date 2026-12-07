@@ -1,0 +1,22 @@
+{
+ "id": "a19a_identical_rewrite",
+ "spec": "§13.19",
+ "about": "byte-identical rewrite with a new mtime: unchanged, no H3",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

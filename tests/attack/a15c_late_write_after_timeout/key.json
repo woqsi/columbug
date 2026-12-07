@@ -1,0 +1,36 @@
+{
+ "id": "a15c_late_write_after_timeout",
+ "spec": "§13.15",
+ "about": "a write that lands after the timeout isn't blamed on a later call",
+ "flag": null,
+ "max_seconds": 60,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "timed out after 1s",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "any",
+   "text": "not run"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "id": "x30_sqlite_corrupt",
+ "spec": "§5.2",
+ "about": "a corrupted DB is an _error value (a change), not None or an ERROR",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

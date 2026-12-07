@@ -1,0 +1,33 @@
+{
+ "id": "a14c_signal",
+ "spec": "§13.14",
+ "about": "killed by signal 9: FAIL '(signal 9)', later steps not run",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "server exited",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "(signal 9)",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "any",
+   "text": "not run"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "id": "a20b_pass_hat_k_null",
+ "spec": "§13.20",
+ "about": "n=1: pass_hat_k is null",
+ "flag": null,
+ "pass_hat_k": {
+  "baseline": null
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

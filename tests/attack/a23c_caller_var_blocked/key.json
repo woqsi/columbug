@@ -1,0 +1,13 @@
+{
+ "id": "a23c_caller_var_blocked",
+ "spec": "§6.3",
+ "about": "a caller variable doesn't reach the server",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

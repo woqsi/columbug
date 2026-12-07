@@ -1,0 +1,25 @@
+name: startup writes
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_STARTUP_WRITE: boot.log
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+- call: peek
+  args: {}
+- call: write_file
+  args:
+    name: c.txt
+    text: c
+faults:
+- session_per_call

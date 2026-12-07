@@ -1,0 +1,24 @@
+name: autoinc
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- group:
+  - call: add_row
+    args:
+      name: a
+  - call: add_row
+    args:
+      name: b
+faults:
+- concurrent
+repeat: 3

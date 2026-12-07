@@ -1,0 +1,24 @@
+name: test dir
+server:
+  command:
+  - '@@PY@@'
+  - '{test_dir}/local_fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    TD: '{test_dir}'
+sandbox: sb
+world:
+  files: .
+script:
+- call: echo_env
+  args:
+    name: TD
+- call: write_file
+  args:
+    name: b.txt
+    text: '{test_dir}'
+expect:
+  world:
+  - calls[0].text.endswith('/case') and calls[0].text.startswith('/')
+  - after.files['b.txt'] == calls[0].text.encode()

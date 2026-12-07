@@ -1,0 +1,32 @@
+{
+ "id": "a08b_race_blocking_server",
+ "spec": "§13.8",
+ "about": "a server that blocks its event loop can't race in one process: concurrent PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "runs": {
+  "concurrent": [
+   3,
+   3
+  ]
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

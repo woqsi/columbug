@@ -1,0 +1,13 @@
+{
+ "id": "a13d6_proxy_env_with_any",
+ "spec": "§9",
+ "about": "proxy variable in server.env with egress: any is allowed",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

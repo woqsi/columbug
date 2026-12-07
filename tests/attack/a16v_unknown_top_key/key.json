@@ -1,0 +1,19 @@
+{
+ "id": "a16v_unknown_top_key",
+ "spec": "§4",
+ "about": "unknown top-level key: exit 3 with 'did you mean'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "(?i)did you mean",
+   "regex": true
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

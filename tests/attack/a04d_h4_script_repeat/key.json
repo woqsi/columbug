@@ -1,0 +1,22 @@
+{
+ "id": "a04d_h4_script_repeat",
+ "spec": "§8.1 H4",
+ "about": "a script repeating an idempotent-claimed appender back to back: H4 FAIL in baseline",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent, but the second call changed:",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

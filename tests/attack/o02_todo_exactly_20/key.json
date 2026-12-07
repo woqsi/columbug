@@ -1,0 +1,26 @@
+{
+ "id": "o02_todo_exactly_20",
+ "spec": "§15.15",
+ "about": "exactly 20 TODOs: 20 lines, no 'and N more'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in ",
+   "count": 20
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "and \\d+ more",
+   "regex": true
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

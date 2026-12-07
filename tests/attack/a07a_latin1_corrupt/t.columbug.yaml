@@ -1,0 +1,21 @@
+name: latin1
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_ENC: utf8
+sandbox: sb
+world:
+  files: .
+script:
+- call: edit_file
+  args:
+    path: menu.txt
+    old: '3.00'
+    new: '3.50'
+expect:
+  world:
+  - after.files['menu.txt'] == before.files['menu.txt'].replace(b'3.00', b'3.50')

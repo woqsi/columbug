@@ -1,0 +1,29 @@
+name: ts masked
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+  mask:
+  - sqlite/shop.db/orders/*/created_at
+script:
+- call: add_order
+  args:
+    item: a
+- call: add_order
+  args:
+    item: b
+- call: list_orders
+  args: {}
+faults:
+- session_per_call
+expect:
+  result_mask:
+  - \d{4}-\d{2}-\d{2}T[0-9:.]+Z?

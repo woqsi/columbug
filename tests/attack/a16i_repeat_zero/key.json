@@ -1,0 +1,14 @@
+{
+ "id": "a16i_repeat_zero",
+ "spec": "§13.16, §3",
+ "about": "--repeat 0: exit 3",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--repeat",
+  "0"
+ ],
+ "exit": 3,
+ "server_never_started": true
+}

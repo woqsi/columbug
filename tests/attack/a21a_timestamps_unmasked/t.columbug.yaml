@@ -1,0 +1,24 @@
+name: ts unmasked
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: add_order
+  args:
+    item: a
+- call: add_order
+  args:
+    item: b
+- call: list_orders
+  args: {}
+faults:
+- session_per_call

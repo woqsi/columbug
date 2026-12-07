@@ -1,0 +1,20 @@
+{
+ "id": "x15_schema_not_covered",
+ "spec": "§8.2",
+ "about": "a table entry doesn't cover its @schema entry",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "@schema",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

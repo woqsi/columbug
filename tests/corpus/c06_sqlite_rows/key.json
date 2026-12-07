@@ -1,0 +1,13 @@
+{
+ "id": "c06_sqlite_rows",
+ "spec": "§5.2",
+ "about": "SQLite rows are read-only mappings in tuples; @schema holds CREATE SQL",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

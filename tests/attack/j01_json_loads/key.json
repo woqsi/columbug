@@ -1,0 +1,13 @@
+{
+ "id": "j01_json_loads",
+ "spec": "§15.3",
+ "about": "rules can use json.loads",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

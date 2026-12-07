@@ -1,0 +1,26 @@
+{
+ "id": "a01o_mixed_group_note",
+ "spec": "§8.1 groups",
+ "about": "a mixed group (read + write) under concurrent gets no H check, only a NOTE",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": ".",
+   "regex": true,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

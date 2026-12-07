@@ -1,0 +1,15 @@
+name: proxy env a13d_proxy_env_https
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    HTTPS_PROXY: ''
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

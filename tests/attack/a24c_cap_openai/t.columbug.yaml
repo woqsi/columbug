@@ -1,0 +1,16 @@
+name: cap a24c_cap_openai
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save b.txt.
+model:
+  provider: openai_responses
+  name: columbug-test-model
+  max_tokens: 4096

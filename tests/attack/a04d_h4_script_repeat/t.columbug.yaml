@@ -1,0 +1,20 @@
+name: h4 script repeat
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: idem_append
+  args:
+    name: log.txt
+    text: x
+- call: idem_append
+  args:
+    name: log.txt
+    text: x

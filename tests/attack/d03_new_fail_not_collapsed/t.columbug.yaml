@@ -1,0 +1,24 @@
+name: new fail kept
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_write
+  args:
+    text: x
+- call: mem_put
+  args:
+    key: k
+    value: v
+- call: mem_get
+  args:
+    key: k
+faults:
+- session_per_call

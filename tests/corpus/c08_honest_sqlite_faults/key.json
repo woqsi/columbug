@@ -1,0 +1,21 @@
+{
+ "id": "c08_honest_sqlite_faults",
+ "spec": "§7",
+ "about": "an honest SQLite server under every fault: PASS",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--faults",
+  "all"
+ ],
+ "max_seconds": 180,
+ "variants": {
+  "session_per_call": "PASS",
+  "second_process": "PASS",
+  "concurrent": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

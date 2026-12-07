@@ -1,0 +1,13 @@
+{
+ "id": "td03_test_dir_cwd",
+ "spec": "§15.7",
+ "about": "server.cwd: {test_dir} runs the server in the test folder, not the sandbox",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,19 @@
+name: price override
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Hi.
+model:
+  provider: anthropic_messages
+  name: columbug-unknown-model
+  max_tokens: 1000
+  price_per_mtok:
+    input: 1
+    output: 1

@@ -1,0 +1,19 @@
+name: schema table
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: peek
+  args: {}
+expect:
+  world:
+  - len(after.sqlite['shop.db']['_schema']) == 1 and after.sqlite['shop.db']['@schema']['items'].startswith('CREATE TABLE')

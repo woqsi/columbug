@@ -1,0 +1,12 @@
+{
+ "id": "a16z_only_unknown_variant",
+ "spec": "§3, §8.2",
+ "about": "rule only: [late_view] names an unknown fault: exit 3",
+ "flag": "strict: an unknown fault name anywhere in the file",
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,21 @@
+name: t25 c
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: x
+    field00: TODO
+    field01: TODO
+    field02: TODO
+    field03: TODO
+    field04: TODO

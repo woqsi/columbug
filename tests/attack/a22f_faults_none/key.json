@@ -1,0 +1,18 @@
+{
+ "id": "a22f_faults_none",
+ "spec": "§3",
+ "about": "--faults none overrides the file: baseline only",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--faults",
+  "none"
+ ],
+ "only_variants": [
+  "baseline"
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

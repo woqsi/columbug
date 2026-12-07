@@ -1,0 +1,19 @@
+name: override high
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Hi.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 4096
+  price_per_mtok:
+    input: 1000000
+    output: 1000000

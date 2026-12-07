@@ -1,0 +1,13 @@
+name: world empty
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world: {}
+script:
+- call: peek
+  args: {}

@@ -1,0 +1,19 @@
+{
+ "id": "a16k_todo",
+ "spec": "§13.16, §4, §11",
+ "about": "an unresolved TODO: exit 3 'fill in'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

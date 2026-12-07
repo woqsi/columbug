@@ -1,0 +1,13 @@
+{
+ "id": "c10_cwd_default",
+ "spec": "§4",
+ "about": "cwd defaults to {sandbox}",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

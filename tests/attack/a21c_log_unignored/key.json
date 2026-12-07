@@ -1,0 +1,26 @@
+{
+ "id": "a21c_log_unignored",
+ "spec": "§13.21",
+ "about": "timestamped log file: session_per_call FAIL without ignore",
+ "flag": null,
+ "variants": {
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

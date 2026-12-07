@@ -1,0 +1,19 @@
+name: cwd
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_rel
+  args:
+    name: rel.txt
+    text: r
+expect:
+  world:
+  - after.files['rel.txt'] == b'r'

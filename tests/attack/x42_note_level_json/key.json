@@ -1,0 +1,21 @@
+{
+ "id": "x42_note_level_json",
+ "spec": "§10.2",
+ "about": "NOTEs are level 'note' in JSON, and the run still passes",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "no annotations",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

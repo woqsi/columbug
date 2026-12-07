@@ -1,0 +1,18 @@
+name: ignored write h1
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  ignore:
+  - files/b.txt
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: b

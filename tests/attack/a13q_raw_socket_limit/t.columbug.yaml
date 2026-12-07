@@ -1,0 +1,15 @@
+name: raw socket
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: raw_socket
+  args:
+    port: '@@UPSTREAM_PORT@@'

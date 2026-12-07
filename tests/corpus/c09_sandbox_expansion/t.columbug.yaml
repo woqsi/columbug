@@ -1,0 +1,25 @@
+name: expand
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: edit_file
+    args:
+      path: '{sandbox}/a.txt'
+      old: alpha
+      new: beta
+  - call: write_file
+    args:
+      name: n.txt
+      text: x
+expect:
+  world:
+  - after.files['a.txt'] == b'beta\n'

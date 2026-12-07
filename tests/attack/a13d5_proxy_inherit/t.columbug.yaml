@@ -1,0 +1,16 @@
+name: proxy inherit
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+  inherit_env:
+  - ALL_PROXY
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

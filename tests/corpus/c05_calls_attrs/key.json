@@ -1,0 +1,13 @@
+{
+ "id": "c05_calls_attrs",
+ "spec": "§5.4",
+ "about": "calls records: .n .step .tool .args .is_error .text .duplicate",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

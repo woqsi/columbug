@@ -1,0 +1,22 @@
+{
+ "id": "a01d_h1_step_no_change",
+ "spec": "§13.1, §8.1",
+ "about": "write tool on a step with no_change: true: PASS",
+ "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}
