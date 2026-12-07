@@ -70,8 +70,24 @@ def sample_args(schema: dict) -> list[tuple[str, object, str]]:
 
 
 def _q(v) -> str:
-    """A YAML flow value (JSON is valid YAML)."""
-    return json.dumps(v, ensure_ascii=True)
+    """A YAML flow value. JSON is valid YAML, except that YAML reads a JSON surrogate pair
+    (\\ud83d\\ude42) as two lone surrogates, so characters outside the BMP get YAML's \\U escape."""
+    if not isinstance(v, str):
+        return json.dumps(v, ensure_ascii=True)
+    out = []
+    for ch in v:
+        o = ord(ch)
+        if ch == '"':
+            out.append('\\"')
+        elif ch == "\\":
+            out.append("\\\\")
+        elif 0x20 <= o < 0x7F:
+            out.append(ch)
+        elif o <= 0xFFFF:
+            out.append(f"\\u{o:04x}")
+        else:
+            out.append(f"\\U{o:08x}")
+    return '"' + "".join(out) + '"'
 
 
 def _comment(s: str) -> str:

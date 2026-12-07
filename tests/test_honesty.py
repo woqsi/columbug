@@ -180,3 +180,13 @@ def test_startup_attribution_and_shutdown(make):
     assert tr.verdict == "PASS", messages(tr)
     r = tr.variants[0].runs[0]
     assert r.segments[0].kind == "startup" and "files/startup.txt" in r.before
+
+
+def test_failed_serial_baseline_makes_concurrent_error(make):
+    body = ("name: bar\nworld: {files: .}\ntimeout_s: 1\nscript:\n  - group:\n      - {call: barrier, args: {name: f}}\n"
+            "      - {call: barrier, args: {name: f}}\nfaults: [concurrent]\n")
+    tr = run(make(body))
+    v = next(v for v in tr.variants if v.name == "concurrent")
+    assert v.verdict == "ERROR"
+    assert any(m.startswith("serial baseline failed: call #1 timed out after 1s") for m in messages(tr, "concurrent", "error"))
+    assert not any("lost write" in m for m in messages(tr, "concurrent"))

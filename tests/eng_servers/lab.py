@@ -186,6 +186,20 @@ def env_keys() -> str:
     return json.dumps(sorted(os.environ))
 
 
+BARRIER = {"n": 0}
+
+
+@app.tool(annotations=RW)
+async def barrier(name: str) -> str:
+    """Waits until 2 calls have arrived; never proceeds alone."""
+    BARRIER["n"] += 1
+    while BARRIER["n"] < 2:
+        await asyncio.sleep(0.01)
+    with open(D / name, "a") as f:
+        f.write("x\n")
+    return "ok"
+
+
 @app.tool(annotations=RW, structured_output=True)
 def bad_schema(name: str) -> dict[str, int]:
     (D / name).write_text("x")

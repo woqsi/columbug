@@ -206,3 +206,17 @@ def test_test_dir_expands_and_init_writes_it(tmp_path, make, capsys, monkeypatch
     text = next(out.glob("write-*.columbug.yaml")).read_text()
     rel = os.path.relpath(os.path.realpath(LAB), os.path.realpath(out))
     assert f'"{{test_dir}}/{rel}"' in text and f'"{LAB}' not in text
+
+
+def test_init_non_bmp_names_round_trip_and_call_todo_is_not_a_marker(tmp_path):
+    from columbug.init_cmd import starter
+    from columbug.server import ToolInfo
+
+    for name in ["\u00e9moji \U0001f642", "nul\x00x", "q\"b\\s", "TODO"]:
+        t = ToolInfo(name, False, None, None, True, {"type": "object"}, None)
+        p = tmp_path / "t.columbug.yaml"
+        p.write_text(starter(t, ["python", "{test_dir}/s.py"], "out").replace("sandbox: TODO", "sandbox: .")
+                     .replace("files: TODO", "files: ."))
+        spec = load(p)
+        assert spec.script[0].calls[0].tool == name
+        assert spec.name == name + " changes only what it should"

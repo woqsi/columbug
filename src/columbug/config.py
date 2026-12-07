@@ -227,7 +227,7 @@ def _find_todo(c: _Ctx, node: Any, keys: tuple) -> None:
     elif isinstance(node, list):
         for i, v in enumerate(node):
             _find_todo(c, v, keys + (i,))
-    elif isinstance(node, str) and node.strip() == "TODO":
+    elif isinstance(node, str) and node.strip() == "TODO" and not (keys and keys[-1] == "call"):  # §15.12
         field_name = _keypath(keys) or "the file"
         raise UsageError(f"fill in {field_name} in {c.where(keys)}")
 

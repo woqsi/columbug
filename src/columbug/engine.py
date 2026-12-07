@@ -327,10 +327,19 @@ def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, ser
         return
     if res.error or res.stopped_early:
         return
+    grouped = fault in ("concurrent", "second_process") and any(s.kind == "group" and s.at_once for s in res.segments)
+    if grouped:
+        # §15.13: a serial baseline that timed out, exited or errored can't judge serializability.
+        for cand in [base] + serial.runs():
+            if cand is None or cand.error or cand.stopped_early:
+                first = next((m.text for m in (cand.messages if cand else []) if m.level in ("fail", "error")), "it did not finish")
+                res.set_error(f"serial baseline failed: {first}",
+                              ["columbug runs the group's calls one after another to know what a correct result looks like. "
+                               "That run did not finish, so this run can't be judged."])
+                return
     if base is None or base.error or base.stopped_early:
         res.note("baseline did not finish, so this run wasn't compared with it")
         return
-    grouped = fault in ("concurrent", "second_process") and any(s.kind == "group" and s.at_once for s in res.segments)
     ref = base
     if grouped:
         match, lines = lost_write(spec, res, [base] + serial.runs())
