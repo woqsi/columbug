@@ -104,7 +104,7 @@ def test_egress_blocked_allowed_any_and_startup(make, tmp_path):
     try:
         body = "name: e1\nworld: {files: .}\nscript:\n  - call: fetch\n    args: {url: 'http://example.invalid/'}\n"
         tr = run_test(load(make(body)), "scripted", None, None)
-        assert any("tried to reach example.invalid:80 (blocked, 1 attempts) during step 1 / call #1 fetch" in m
+        assert any("tried to reach example.invalid:80 (blocked, 1 attempt) during step 1 / call #1 fetch" in m
                    for m in messages(tr, level="fail"))
         body = f"name: e2\nworld: {{files: .}}\nscript:\n  - call: fetch\n    args: {{url: '{up}'}}\n    no_change: true\n"
         tr = run_test(load(make(body + "expect: {egress: ['127.0.0.1']}\n", name="b.columbug.yaml")), "scripted", None, None)
@@ -192,3 +192,17 @@ def test_init_startup_failure_is_exit_2(tmp_path, capsys):
     assert main(["init", "--out", str(tmp_path / "o"), "--", "/no/such/server"]) == 2
     assert "could not start the server" in capsys.readouterr().err
     assert not (tmp_path / "o").exists()
+
+
+def test_test_dir_expands_and_init_writes_it(tmp_path, make, capsys, monkeypatch):
+    p = make("name: td\nworld: {files: .}\nscript:\n  - call: write\n    args: {name: a, text: \"{test_dir}\"}\n"
+             "expect:\n  world: [\"after.files['a'] == b'" + str(tmp_path.resolve()) + "'\"]\n")
+    p.write_text(p.read_text().replace(str(LAB), "{test_dir}/" + os.path.relpath(os.path.realpath(LAB), os.path.realpath(tmp_path))))
+    tr = run_test(load(p), "scripted", None, None)
+    assert tr.verdict == "PASS", messages(tr)
+    monkeypatch.chdir(LAB.parent)
+    out = tmp_path / "ct"
+    assert main(["init", "--out", str(out), "--", sys.executable, "lab.py", "{sandbox}"]) == 0
+    text = next(out.glob("write-*.columbug.yaml")).read_text()
+    rel = os.path.relpath(os.path.realpath(LAB), os.path.realpath(out))
+    assert f'"{{test_dir}}/{rel}"' in text and f'"{LAB}' not in text

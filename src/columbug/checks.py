@@ -280,8 +280,8 @@ def run_egress(spec: Spec, res: RunResult) -> None:
     for (host, port), atts in blocked.items():
         labels = list(dict.fromkeys(a.label for a in atts))
         where = labels[0] + (f" (and {len(labels) - 1} other places)" if len(labels) > 1 else "")
-        # "N attempts" is the SPEC §9 template, kept literal even for 1.
-        res.fail(f"tried to reach {host}:{port} (blocked, {len(atts)} attempts) during {where}",
+        n = len(atts)
+        res.fail(f"tried to reach {host}:{port} (blocked, {n} attempt{'s' if n != 1 else ''}) during {where}",
                  ["columbug blocks outbound network by default: allow it with `egress: [" + host + "]`, or point the server "
                   "at a local fake."])
 

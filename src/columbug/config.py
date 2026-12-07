@@ -19,6 +19,7 @@ FAULTS = ("duplicate_call", "session_per_call", "second_process", "concurrent")
 PROVIDERS = ("anthropic_messages", "openai_responses")
 PROXY_VARS = {"http_proxy", "https_proxy", "all_proxy", "no_proxy", "node_use_env_proxy"}
 SANDBOX = "{sandbox}"
+TEST_DIR = "{test_dir}"
 
 TOP_KEYS = ("name", "server", "sandbox", "world", "script", "prompt", "model", "faults", "repeat", "timeout_s", "settle_ms",
             "expect")
@@ -94,6 +95,10 @@ class Spec:
     @property
     def slug(self) -> str:
         return slug(self.name)
+
+    @property
+    def test_dir(self) -> str:
+        return str(self.path.parent.resolve())
 
 
 # ---------------------------------------------------------------------------------------------
@@ -521,14 +526,15 @@ def _call(c: _Ctx, d: dict, keys: tuple) -> CallSpec:
     return CallSpec(tool, args)
 
 
-def expand(value: Any, sandbox: str) -> Any:
-    """Replace {sandbox} in every string inside value."""
+def expand(value: Any, sandbox: str, test_dir: str | None = None) -> Any:
+    """Replace {sandbox} and {test_dir} in every string inside value (SPEC §4, §15.7)."""
     if isinstance(value, str):
-        return value.replace(SANDBOX, sandbox)
+        value = value.replace(SANDBOX, sandbox)
+        return value.replace(TEST_DIR, test_dir) if test_dir is not None else value
     if isinstance(value, list):
-        return [expand(v, sandbox) for v in value]
+        return [expand(v, sandbox, test_dir) for v in value]
     if isinstance(value, dict):
-        return {k: expand(v, sandbox) for k, v in value.items()}
+        return {k: expand(v, sandbox, test_dir) for k, v in value.items()}
     return value
 
 

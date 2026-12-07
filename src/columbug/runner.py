@@ -225,7 +225,7 @@ def server_env(spec: Spec, home: Path, tmp: Path, proxy_env: dict[str, str], san
     for k, v in spec.env.items():
         if spec.egress != "any" and k.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy", "node_use_env_proxy"):
             continue
-        env[k] = expand(v, sandbox)
+        env[k] = expand(v, sandbox, spec.test_dir)
     if spec.egress != "any":
         env.update(proxy_env)
     env.pop("NO_PROXY", None)
@@ -310,8 +310,8 @@ class Run:
     async def start_conn(self, label: str, tg) -> Connection:
         spec = self.spec
         sb = str(self.sandbox)
-        argv = [expand(a, sb) for a in spec.command]
-        cwd = expand(spec.cwd, sb)
+        argv = [expand(a, sb, spec.test_dir) for a in spec.command]
+        cwd = expand(spec.cwd, sb, spec.test_dir)
         if not os.path.isabs(cwd):
             cwd = str((self.sandbox / cwd).resolve())
         conn = Connection(ServerProcess(argv, self.env, cwd, label, t0=self.t0), spec.startup_timeout_s)
@@ -432,7 +432,7 @@ class Run:
 
     async def run_step(self, step: Step, tg) -> None:
         sb = str(self.sandbox)
-        calls = [(c.tool, expand(c.args, sb)) for c in step.calls]
+        calls = [(c.tool, expand(c.args, sb, self.spec.test_dir)) for c in step.calls]
         if step.group and step.index in self.order:
             calls = [calls[i] for i in self.order[step.index]]
         at_once = step.group and self.variant in ("concurrent", "second_process")

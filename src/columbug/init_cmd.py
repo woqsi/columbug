@@ -13,7 +13,7 @@ from pathlib import Path
 
 import anyio
 
-from columbug.config import SANDBOX, slug
+from columbug.config import SANDBOX, TEST_DIR, slug
 from columbug.proxy import EgressProxy
 from columbug.server import Connection, StartupFailed, ToolInfo
 from columbug.transport import ServerProcess
@@ -121,15 +121,19 @@ def starter(tool: ToolInfo, command: list[str], out_dir: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _absolutise(command: list[str]) -> list[str]:
-    """The tests run with cwd = the sandbox, so relative paths to files that exist now are made absolute."""
-    out = []
+def _portable(command: list[str], out: Path) -> list[str]:
+    """Tests run with cwd = the sandbox, so a path to a file that exists now is written as
+    {test_dir}/<path relative to DIR> (SPEC §15.7). Never an absolute path."""
+    base = os.path.realpath(out)
+    res = []
     for i, c in enumerate(command):
-        if SANDBOX not in c and not os.path.isabs(c) and (i > 0 or os.sep in c) and os.path.exists(c):
-            out.append(os.path.abspath(c))
+        if (SANDBOX not in c and TEST_DIR not in c and not os.path.isabs(c) and (i > 0 or os.sep in c)
+                and os.path.exists(c)):
+            rel = os.path.relpath(os.path.realpath(c), base).replace(os.sep, "/")
+            res.append(f"{TEST_DIR}/{rel}")
         else:
-            out.append(c)
-    return out
+            res.append(c)
+    return res
 
 
 def _write_excl(path: Path, text: str) -> bool:
@@ -145,7 +149,7 @@ def _write_excl(path: Path, text: str) -> bool:
     return True
 
 
-async def _probe(command: list[str]) -> tuple[dict[str, ToolInfo], list, list]:
+async def _probe(command: list[str], out_dir: Path) -> tuple[dict[str, ToolInfo], list, list]:
     rundir = Path(tempfile.mkdtemp(prefix="columbug-init-"))
     sandbox = rundir / "sandbox"
     home, tmp = rundir / "home", rundir / "tmp"
@@ -158,7 +162,10 @@ async def _probe(command: list[str]) -> tuple[dict[str, ToolInfo], list, list]:
     sb = str(sandbox.resolve())
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home.resolve()), "TMPDIR": str(tmp.resolve()),
            "LANG": "C.UTF-8", **proxy.env()}
-    argv = [c.replace(SANDBOX, sb) for c in command]
+    # DIR may not exist yet, so {test_dir}/.. paths are normalised lexically (DIR's resolved path has no symlinks).
+    td = os.path.realpath(out_dir)
+    argv = [os.path.normpath(c.replace(TEST_DIR, td)).replace(SANDBOX, sb) if c.startswith(TEST_DIR + "/")
+            else c.replace(SANDBOX, sb).replace(TEST_DIR, td) for c in command]
     conn = Connection(ServerProcess(argv, env, sb, "A", t0=t0), 30.0)
     failed: StartupFailed | None = None
     try:
@@ -189,7 +196,7 @@ def run_init(command: list[str], out: Path) -> int:
     t0 = time.monotonic()
     print("columbug init\n")
     try:
-        tools, attempts, stderr = anyio.run(_probe, command)
+        tools, attempts, stderr = anyio.run(_probe, _portable(command, out), out)
     except StartupFailed as e:
         head, detail = startup_message(e, [])
         sys.stderr.write(f"columbug: {head}\n" + "".join(f"  {d}\n" for d in detail))
@@ -233,7 +240,7 @@ def run_init(command: list[str], out: Path) -> int:
         sys.stderr.write(f"columbug: {out} is a symlink; not writing there\n")
         return 3
     out.mkdir(parents=True, exist_ok=True)
-    cmd = _absolutise(command)
+    cmd = _portable(command, out)
     written, skipped = [], []
     for n in names:
         t = tools[n]

@@ -104,7 +104,7 @@ npm run build
 uvx columbug init -- node ./dist/index.js "{sandbox}"
 ```
 
-`{sandbox}` is where columbug puts a fresh copy of your starting files for every run. Use it wherever your server wants a data folder.
+`{sandbox}` is where columbug puts a fresh copy of your starting files for every run. Use it wherever your server wants a data folder. The starter tests write your server's path as `{test_dir}/../dist/index.js`, relative to the test file, so they work on any machine.
 
 **3. Fill in the blanks.** Open the files in `columbug-tests/`. Every `TODO` is a line to fill in: a folder of starting files, and the arguments for the call. Your server needs files or a SQLite database to work on. `columbug-tests/README.md` has the details.
 
@@ -250,7 +250,7 @@ columbug demo
 ```yaml
 name: tea price edit keeps every other byte      # required, unique in a run
 server:
-  command: [node, ./dist/index.js, "{sandbox}"]   # required; a list
+  command: [node, "{test_dir}/../dist/index.js", "{sandbox}"]   # required; a list
   env: {DATA_DIR: "{sandbox}/data"}              # optional
   inherit_env: [VOLTA_HOME, NVM_DIR]             # optional: names copied from your environment
   cwd: "{sandbox}"                               # default {sandbox}
@@ -291,7 +291,7 @@ expect:
   not_called: [delete_file]                      # model driver only
 ```
 
-- `{sandbox}` becomes the run's sandbox path in `server.command`, `server.env`, `server.cwd` and every string in script `args`.
+- `{sandbox}` becomes the run's sandbox path, and `{test_dir}` the test file's folder, in `server.command`, `server.env`, `server.cwd` and every string in script `args`. The server runs in the sandbox, so point at your built server with `{test_dir}/...`; relative paths are not resolved for you.
 - Unknown keys, a missing `world`, a test with neither `script` nor `prompt`, and a value that is exactly `TODO` are all exit 3, with the file and line.
 - The server gets only `PATH`, `HOME` and `TMPDIR` (both outside the sandbox), `LANG=C.UTF-8`, the proxy variables, `inherit_env` and `server.env`. API keys never reach it unless you pass them.
 - Model providers: `anthropic_messages` (`ANTHROPIC_API_KEY`) and `openai_responses` (`OPENAI_API_KEY`). `COLUMBUG_ANTHROPIC_BASE_URL` and `COLUMBUG_OPENAI_BASE_URL` override the endpoints. A model with no price in columbug's table needs `model.price_per_mtok: {input: X, output: Y}` (USD per 1M tokens).
