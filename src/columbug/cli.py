@@ -62,15 +62,17 @@ def parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     r = sub.add_parser("run", help="Run test files. Checks what your MCP server did to files and data.", epilog=EXIT_CODES,
                        formatter_class=argparse.RawDescriptionHelpFormatter)
-    r.add_argument("paths", nargs="+", metavar="PATH")
-    r.add_argument("--driver", choices=("scripted", "model"), default="scripted")
-    r.add_argument("--repeat", type=_repeat)
-    r.add_argument("--faults", metavar="all|none|LIST")
-    r.add_argument("--junit", metavar="OUT.xml")
-    r.add_argument("--json", metavar="OUT.json")
-    r.add_argument("--timeline", metavar="DIR")
-    r.add_argument("--max-usd", type=_money, metavar="X")
-    r.add_argument("--quiet", action="store_true")
+    r.add_argument("paths", nargs="+", metavar="PATH", help="a test file, or a folder searched for *.columbug.yaml")
+    r.add_argument("--driver", choices=("scripted", "model"), default="scripted",
+                   help="scripted (the default) sends the script; model lets a real model drive the tools")
+    r.add_argument("--repeat", type=_repeat, help="run every test N times (overrides repeat:)")
+    r.add_argument("--faults", metavar="all|none|LIST",
+                   help="simulated host faults to run next to baseline (overrides faults:); a comma-separated list")
+    r.add_argument("--junit", metavar="OUT.xml", help="write a JUnit report for CI")
+    r.add_argument("--json", metavar="OUT.json", help="write the full results as JSON")
+    r.add_argument("--timeline", metavar="DIR", help="write one JSONL timeline per run into DIR")
+    r.add_argument("--max-usd", type=_money, metavar="X", help="spending cap in dollars; required with --driver model")
+    r.add_argument("--quiet", action="store_true", help="print only FAIL and ERROR blocks, the notes count and the totals")
     c = sub.add_parser("check", help="Check test files for mistakes. Starts no server and calls no model.")
     c.add_argument("paths", nargs="+", metavar="PATH")
     i = sub.add_parser("init", help="Start your server, list its tools, and write starter tests.")
@@ -100,6 +102,13 @@ def load_all(paths: list[str]):
     files = discover(paths)
     if not files:
         raise UsageError(f"no tests found in {', '.join(paths)}. Test files end in .columbug.yaml.")
+    from columbug.config import find_todos, todo_error
+
+    todos: list[str] = []
+    for f in files:
+        todos += find_todos(f)
+    if todos:
+        raise todo_error(todos)
     specs = [load(f) for f in files]
     names: dict[str, Path] = {}
     for s in specs:
@@ -163,14 +172,16 @@ def cmd_run(args) -> int:
     return report.exit_code(results)
 
 
-def cmd_init(args) -> int:
+def cmd_init(args, argv: list[str]) -> int:
     from columbug.init_cmd import run_init
 
-    cmd = list(args.command)
-    if cmd and cmd[0] == "--":
-        cmd = cmd[1:]
+    if "--" not in argv:
+        if args.command:
+            raise UsageError("put `--` before your server command, for example: columbug init -- node dist/index.js")
+        raise UsageError("give the command that starts your server after --, for example: columbug init -- node dist/index.js")
+    cmd = argv[argv.index("--") + 1:]
     if not cmd:
-        raise UsageError("give the command that starts your server after --, e.g. columbug init -- node dist/index.js")
+        raise UsageError("give the command that starts your server after --, for example: columbug init -- node dist/index.js")
     return run_init(cmd, Path(args.out))
 
 
@@ -187,7 +198,9 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
     try:
         args = parser().parse_args(argv)
-        return {"run": cmd_run, "check": cmd_check, "init": cmd_init, "demo": cmd_demo}[args.cmd](args)
+        if args.cmd == "init":
+            return cmd_init(args, argv)
+        return {"run": cmd_run, "check": cmd_check, "demo": cmd_demo}[args.cmd](args)
     except UsageError as e:
         sys.stderr.write(f"columbug: {e}\n")
         return EXIT_USAGE

@@ -229,3 +229,58 @@ def test_init_absolute_server_path_becomes_test_dir(tmp_path, capsys):
     rel = os.path.relpath(os.path.realpath(LAB), os.path.realpath(out))
     assert f'"{{test_dir}}/{rel}"' in text and f'"{LAB}"' not in text
     assert f'"{sys.executable}"' in text  # the program itself stays as typed
+
+
+def test_every_todo_is_reported_across_files(make, capsys, tmp_path):
+    make("name: a\nworld: {files: TODO}\nscript:\n  - call: write\n    args: {name: TODO, text: TODO}\n", name="a.columbug.yaml")
+    make("name: b\nworld: {files: TODO}\nscript:\n  - call: TODO\n", name="b.columbug.yaml")
+    assert main(["check", str(tmp_path)]) == 3
+    err = capsys.readouterr().err
+    assert err.count("fill in ") == 4  # 3 in a, 1 in b; `call: TODO` is not a marker
+    assert "fill in world.files in" in err and "fill in script[0].args.text in" in err
+
+
+def test_todo_list_is_capped_at_20(make, capsys, tmp_path):
+    args = ", ".join(f"a{i}: TODO" for i in range(25))
+    make("name: a\nworld: {files: .}\nscript:\n  - call: write\n    args: {" + args + "}\n")
+    assert main(["check", str(tmp_path)]) == 3
+    err = capsys.readouterr().err
+    assert err.count("fill in ") == 20 and "and 5 more" in err
+
+
+def test_init_without_double_dash_starts_nothing(tmp_path, capsys):
+    assert main(["init", "--out", str(tmp_path / "o"), "python3"]) == 3
+    assert "put `--` before your server command" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_init_startup_failure_prints_stderr_tail(tmp_path, capsys):
+    code = main(["init", "--out", str(tmp_path / "o"), "--", sys.executable, "-c",
+                 "import sys; sys.stderr.write('Cannot find module x\\n'); sys.exit(1)"])
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "Last lines from the server's stderr:" in err and "Cannot find module x" in err
+
+
+def test_text_report_dedupes_and_points_at_baseline(make, capsys):
+    p = make("name: d\nworld: {files: .}\nscript:\n  - call: noop_write\n    args: {name: a}\n"
+             "  - call: write\n    args: {name: b, text: x}\nfaults: [session_per_call]\n"
+             "expect:\n  world: [\"after.files['b'] == b'y'\", \"len(after.files) == 9\"]\n")
+    assert main(["run", str(p)]) == 1
+    out = capsys.readouterr().out
+    assert "same as baseline" in out
+    base = out[out.index("baseline"):out.index("session_per_call")]
+    assert base.count("after step 2 / call #2 write") == 1  # one explainer block for two failing rules
+
+
+def test_init_keeps_a_symlinked_interpreter_a_symlink(tmp_path, monkeypatch, capsys):
+    """A relative venv python (a symlink) must not be resolved to the base interpreter, which lacks `mcp`."""
+    venv = Path(sys.executable).parent.parent
+    os.symlink(venv, tmp_path / "venvish")
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "ct"
+    py = "venvish/bin/" + Path(sys.executable).name
+    assert main(["init", "--out", str(out), "--", py, str(LAB), "{sandbox}"]) == 0, capsys.readouterr()
+    text = next(out.glob("write-*.columbug.yaml")).read_text()
+    first = text.split("command: [", 1)[1].split(",", 1)[0]
+    assert first.startswith('"{test_dir}/') and first.endswith('/bin/' + Path(sys.executable).name + '"'), first

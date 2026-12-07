@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -116,17 +117,19 @@ def starter(tool: ToolInfo, command: list[str], out_dir: str) -> str:
         f"  command: [{', '.join(_q(c) for c in command)}]",
         "sandbox: TODO                      # a folder of starting files, relative to this file. Delete this line to start empty.",
         "world:",
-        "  files: TODO                      # '.' watches every file in the sandbox. For a database add: sqlite: [yourdb.sqlite]",
+        "  files: TODO                      # the folder, inside the sandbox, where your server keeps its data. Use \".\" for "
+        "the whole sandbox. For a database add: sqlite: [yourdb.sqlite]",
         "script:",
-        f"  - call: {_q(tool.name)}",
+        f"  - call: {tool.name if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', tool.name) and tool.name != 'TODO' else _q(tool.name)}",
     ]
     args = sample_args(tool.input_schema)
     if args:
         lines.append("    args:")
         for k, v, desc in args:
             val = "TODO" if v == PLACEHOLDER else _q(v)
-            entry = f"      {_q(k)}: {val}"
-            lines.append(entry.ljust(36) + (f" # {_comment(desc)}" if desc else ""))
+            key = k if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) else _q(k)
+            entry = f"      {key}: {val}"
+            lines.append(entry.ljust(36) + f" # {_comment(desc)}" if desc else entry)
     else:
         lines.append("    args: {}")
     if not annotated_write:
@@ -147,7 +150,10 @@ def _portable(command: list[str], out: Path) -> list[str]:
         # /usr/bin/python3, stays as typed).
         if (SANDBOX not in c and TEST_DIR not in c and os.path.exists(c)
                 and ((not os.path.isabs(c) and (i > 0 or os.sep in c)) or (os.path.isabs(c) and i > 0))):
-            rel = os.path.relpath(os.path.realpath(c), base).replace(os.sep, "/")
+            # Resolve the folder, not the file: a venv's `python` is a symlink that must stay a venv path.
+            full = os.path.abspath(c)
+            target = os.path.join(os.path.realpath(os.path.dirname(full)), os.path.basename(full))
+            rel = os.path.relpath(target, base).replace(os.sep, "/")
             res.append(f"{TEST_DIR}/{rel}")
         else:
             res.append(c)
@@ -192,6 +198,8 @@ async def _probe(command: list[str], out_dir: Path) -> tuple[dict[str, ToolInfo]
                 await conn.start(tg)
             except StartupFailed as e:  # caught here, inside the group, so it isn't wrapped in an ExceptionGroup
                 failed = e
+                await conn.stop()
+                failed.stderr = list(conn.proc.stderr)  # type: ignore[attr-defined]
             finally:
                 await conn.stop()
                 tg.cancel_scope.cancel()
@@ -216,14 +224,18 @@ def run_init(command: list[str], out: Path) -> int:
     try:
         tools, attempts, stderr = anyio.run(_probe, _portable(command, out), out)
     except StartupFailed as e:
-        head, detail = startup_message(e, [])
+        head, detail = startup_message(e, getattr(e, "stderr", []))
         sys.stderr.write(f"columbug: {head}\n" + "".join(f"  {d}\n" for d in detail))
         return 2
     took = time.monotonic() - t0
     print(f"Started: {_esc(' '.join(command))}  ({took:.1f} s)")
+    rewritten = [b for a, b in zip(command, _portable(command, out)) if a != b]
+    if rewritten:
+        print(f"In the starters the server path is written as {_esc(rewritten[0])}.")
     if attempts:
         first = attempts[0]
-        print(f"Network at startup: {len(attempts)} attempts seen through the proxy. The server tried to reach "
+        n_att = len(attempts)
+        print(f"Network at startup: {n_att} attempt{'s' if n_att != 1 else ''} seen through the proxy. The server tried to reach "
               f"{first.host}:{first.port} (blocked).")
         print(f"If your server needs the network, point it at a local fake, or allow the host with egress: [{first.host}] "
               "in your tests.")

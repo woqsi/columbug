@@ -8,9 +8,9 @@ Open a test file. Every value that says `TODO` needs a real value:
 
 - **`sandbox:`** a folder of starting files for your server, such as `fixtures/menu`. It is relative to the test file. columbug copies it fresh for every run. Delete the line to start with an empty folder.
 - **`args:`** the arguments for the call. columbug filled in what it could from the tool's schema. Change the sample values to ones your server can use.
-- **`world:`** what columbug should watch. `files: .` watches every file in the sandbox. For a SQLite database add `sqlite: [yourdb.sqlite]` (a path inside the sandbox).
+- **`world: files:`** the folder where your server keeps its data, inside the sandbox. columbug watches every file under it, and a call that changes nothing there is called out. Point it at the right place: if it watches a folder your server never writes to, every write will look like it did nothing. Use `.` to watch the whole sandbox. For a SQLite database add `sqlite: [yourdb.sqlite]` (a path inside the sandbox).
 
-Your server must keep its data inside `{sandbox}`. Pass `{sandbox}` in the command, or set an environment variable in the test with `server.env`, for example `env: {DATA_DIR: "{sandbox}/data"}`.
+`{test_dir}` is the folder of the test file, so the path to your built server keeps working wherever you run columbug from. `{sandbox}` is the fresh copy of your starting files. Your server must keep its data inside `{sandbox}`. Pass `{sandbox}` in the command, or set an environment variable in the test with `server.env`, for example `env: {DATA_DIR: "{sandbox}/data"}`.
 
 ## 2. Run
 

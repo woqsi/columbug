@@ -135,15 +135,20 @@ def _test_text(tr: TestResult, quiet: bool, st: Style) -> list[str]:
         out.append(f"  {NODE_HINT}")
     shown = [v for v in tr.variants if not quiet or v.verdict in ("FAIL", "ERROR")]
     width = max((len(v.name) for v in shown), default=0)
+    base = next((v for v in tr.variants if v.name == "baseline"), None)
+    base_fails = set()
+    if base is not None and base in shown:
+        order, _ = _collect(base, quiet)
+        base_fails = {k for k in order if k[0] == "fail"}
     for v in shown:
         pad = "  "
         if v.verdict == "SKIPPED":
             out.append(f"  {st.verdict('SKIPPED')}{pad}{v.name.ljust(width)}  skipped: {v.skip_reason}")
             continue
         out.append(f"  {st.verdict(v.verdict)}{pad}{v.name.ljust(width)}  {v.description}  ({v.c} of {v.n} runs passed)")
-        out += _variant_messages(v, quiet, st)
+        out += _variant_messages(v, quiet, st, None if v.name == "baseline" else base_fails)
     eg = sum(len(r.egress) for v in tr.variants for r in v.runs)
-    out.append(f"  egress: {eg} attempts seen through the proxy")
+    out.append(f"  egress: {eg} attempt{'s' if eg != 1 else ''} seen through the proxy")
     if tr.verdict == "PASS" and not quiet:
         n_vars = sum(1 for v in tr.variants if v.verdict != "SKIPPED")
         notes = sum(1 for v in tr.variants for r in v.runs for m in r.messages if m.level == "note")
@@ -153,9 +158,32 @@ def _test_text(tr: TestResult, quiet: bool, st: Style) -> list[str]:
     return out
 
 
-def _variant_messages(v: VariantResult, quiet: bool, st: Style) -> list[str]:
-    """Messages, with identical ones across repeats printed once and marked with their runs."""
-    out: list[str] = []
+def _blocks(detail: tuple) -> list[tuple[str, tuple]]:
+    """Split detail lines into blocks: ("line", (text,)), ("explain", (header, lines...)), ("whyfix", (why, fix))."""
+    out: list[tuple[str, tuple]] = []
+    i = 0
+    lines = list(detail)
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("Why:") and i + 1 < len(lines) and lines[i + 1].startswith("Fix:"):
+            out.append(("whyfix", (line, lines[i + 1])))
+            i += 2
+            continue
+        if not line.startswith("  ") and line.endswith(":") and i + 1 < len(lines) and lines[i + 1].startswith("  "):
+            j = i + 1
+            while j < len(lines) and lines[j].startswith("  "):
+                j += 1
+            if j < len(lines) and lines[j].startswith("and ") and lines[j].endswith(" more"):
+                j += 1
+            out.append(("explain", tuple(lines[i:j])))
+            i = j
+            continue
+        out.append(("line", (line,)))
+        i += 1
+    return out
+
+
+def _collect(v: VariantResult, quiet: bool) -> tuple[list[tuple], dict[tuple, list[int]]]:
     seen: dict[tuple, list[int]] = {}
     order: list[tuple] = []
     for r in v.runs:
@@ -167,16 +195,46 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style) -> list[str]:
                 seen[key] = []
                 order.append(key)
             seen[key].append(r.repeat)
+    return order, seen
+
+
+def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: set | None = None) -> list[str]:
+    """Messages for one variant (SPEC §15.14, text only).
+
+    - Identical messages across repeats print once, marked with their runs.
+    - An explainer block or a Why:/Fix: pair repeated across messages prints once, with the last message that has it.
+    - A FAIL that baseline already printed, word for word, becomes `same as baseline`.
+    """
+    order, seen = _collect(v, quiet)
+    same: list[tuple] = []
+    keep: list[tuple] = []
     for key in order:
-        level, text, detail = key
+        if baseline_fails is not None and key[0] == "fail" and key in baseline_fails:
+            same.append(key)
+        else:
+            keep.append(key)
+    split = {key: _blocks(key[2]) for key in keep}
+    last_at: dict[tuple, int] = {}
+    for idx, key in enumerate(keep):
+        for kind, body in split[key]:
+            if kind != "line":
+                last_at[(kind, body)] = idx
+    out: list[str] = []
+    if same:
+        out.append("    same as baseline" + (f" ({len(same)} messages)" if len(same) > 1 else ""))
+    for idx, key in enumerate(keep):
+        level, text, _ = key
         reps = seen[key]
         where = ""
         if v.n > 1:
             where = f" (run {reps[0]})" if len(reps) == 1 else f" (runs {', '.join(map(str, reps))})"
         tag = {"fail": "", "error": "", "note": st.verdict("NOTE") + " "}[level]
         out.append(f"    {tag}{safe(text)}{where}")
-        for d in detail:
-            out.append(f"    {safe(d)}")
+        for kind, body in split[key]:
+            if kind != "line" and last_at.get((kind, body)) != idx:
+                continue
+            for d in body:
+                out.append(f"    {safe(d)}")
     return out
 
 

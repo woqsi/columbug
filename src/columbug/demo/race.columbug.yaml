@@ -9,6 +9,3 @@ script:
       - {call: replace_text, args: {path: todo.md, old: tea, new: coffee}}
       - {call: replace_text, args: {path: todo.md, old: room, new: hall}}
 faults: [concurrent]
-expect:
-  world:
-    - "b'coffee' in after.files['todo.md'] and b'hall' in after.files['todo.md']"

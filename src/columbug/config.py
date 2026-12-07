@@ -220,16 +220,38 @@ def _number(c: _Ctx, v: Any, keys: tuple, default: float, positive: bool = True)
     return float(v)
 
 
-def _find_todo(c: _Ctx, node: Any, keys: tuple) -> None:
+def _todos(c: _Ctx, node: Any, keys: tuple, out: list[str]) -> list[str]:
+    """Every unresolved TODO value, as `fill in <field> in <file>:<line>` (SPEC §15.4, §15.12, §15.15)."""
     if isinstance(node, dict):
         for k, v in node.items():
-            _find_todo(c, v, keys + (k,))
+            _todos(c, v, keys + (k,), out)
     elif isinstance(node, list):
         for i, v in enumerate(node):
-            _find_todo(c, v, keys + (i,))
-    elif isinstance(node, str) and node.strip() == "TODO" and not (keys and keys[-1] == "call"):  # §15.12
-        field_name = _keypath(keys) or "the file"
-        raise UsageError(f"fill in {field_name} in {c.where(keys)}")
+            _todos(c, v, keys + (i,), out)
+    elif isinstance(node, str) and node.strip() == "TODO" and not (keys and keys[-1] == "call"):
+        out.append(f"fill in {_keypath(keys) or 'the file'} in {c.where(keys)}")
+    return out
+
+
+def find_todos(path: Path) -> list[str]:
+    data, lines = _load_yaml(Path(path))
+    return _todos(_Ctx(Path(path), lines), data, (), [])
+
+
+MAX_TODO_LINES = 20
+
+
+def todo_error(todos: list[str]) -> UsageError:
+    shown = todos[:MAX_TODO_LINES]
+    if len(todos) > MAX_TODO_LINES:
+        shown.append(f"and {len(todos) - MAX_TODO_LINES} more")
+    return UsageError("\ncolumbug: ".join(shown))
+
+
+def _find_todo(c: _Ctx, node: Any, keys: tuple) -> None:
+    found = _todos(c, node, keys, [])
+    if found:
+        raise todo_error(found)
 
 
 def _has_dotdot(p: str) -> bool:
@@ -280,7 +302,7 @@ def load(path: Path) -> Spec:
     # world
     world = data.get("world")
     if world is None:
-        raise c.err("missing world. Say what to watch, for example: world: {files: .}", ())
+        raise c.err("missing world. Say what to watch, for example: world: {files: <the folder where your server keeps its data>}", ())
     if not isinstance(world, dict):
         raise c.err("'world' must be a mapping", ("world",))
     _check_keys(c, world, WORLD_KEYS, ("world",))

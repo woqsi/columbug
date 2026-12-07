@@ -30,9 +30,6 @@ FAIL  fixing a typo changes only the typo
 FAIL  two edits to one file both land
   PASS  baseline    your script, one call at a time  (1 of 1 runs passed)
   FAIL  concurrent  calls in a group sent at the same moment  (0 of 1 runs passed)
-    rule is false: b'coffee' in after.files['todo.md'] and b'hall' in after.files['todo.md']
-    after step 1 (a group of 2 calls):
-      files/todo.md: first other difference at line 3: '- book room\n' → '- book hall\n'
     lost write: call #1 reported success, its change is gone
     The closest correct result is the same calls run one after another: call #1, then call #2.
     This run, compared with that result:
@@ -80,12 +77,9 @@ script:
       - {call: replace_text, args: {path: todo.md, old: tea, new: coffee}}
       - {call: replace_text, args: {path: todo.md, old: room, new: hall}}
 faults: [concurrent]
-expect:
-  world:
-    - "b'coffee' in after.files['todo.md'] and b'hall' in after.files['todo.md']"
 ```
 
-`world:` says what to watch. Here it is every file in the sandbox, which is a fresh copy of the `fixtures` folder.
+`world:` says what to watch. Here it is every file in the sandbox, which is a fresh copy of the `fixtures` folder. The second test has no rule at all: columbug sees that the concurrent run lost an edit that the one-at-a-time run kept.
 </details>
 
 ## Try it on your server
@@ -104,9 +98,19 @@ npm run build
 uvx columbug init -- node ./dist/index.js "{sandbox}"
 ```
 
-`{sandbox}` is where columbug puts a fresh copy of your starting files for every run. Use it wherever your server wants a data folder. The starter tests write your server's path as `{test_dir}/../dist/index.js`, relative to the test file, so they work on any machine.
+`{sandbox}` is where columbug puts a fresh copy of your starting files for every run. Use it wherever your server wants a data folder.
 
-**3. Fill in the blanks.** Open the files in `columbug-tests/`. Every `TODO` is a line to fill in: a folder of starting files, and the arguments for the call. Your server needs files or a SQLite database to work on. `columbug-tests/README.md` has the details.
+**3. Fill in the blanks.** Open the files in `columbug-tests/`. Every `TODO` is a line to fill in: a folder of starting files, the folder where your server keeps its data, and the arguments for the call. Your server needs files or a SQLite database to work on. A starter looks like this:
+
+```yaml
+server:
+  command: [node, "{test_dir}/../dist/index.js", "{sandbox}"]
+sandbox: fixtures/notes        # TODO: a folder of starting files, relative to this file
+world:
+  files: data                  # TODO: the folder, inside the sandbox, where your server keeps its data
+```
+
+`{test_dir}` is the folder of the test file, so the command works wherever you run columbug from. `columbug-tests/README.md` has the details.
 
 **4. Run it.**
 
@@ -233,7 +237,7 @@ columbug demo
 - `--faults` overrides the file's `faults:`. `all` is every fault; `none` is baseline only; otherwise a comma-separated list. With neither the flag nor `faults:` in the file, only baseline runs.
 - `--repeat N` overrides `repeat:`. N is 1 or more.
 - `--max-usd X` is required with `--driver model`. Before each model request columbug estimates the spend so far plus this request at `max_tokens`. If that would pass X, the request is not sent, and that run and every later model run are ERROR.
-- `--timeline DIR` writes one JSONL file per run: `<test-slug>.<run>.<repeat>.jsonl`.
+- `--timeline DIR` writes one JSONL file per run: `<test-slug>.<variant>.<repeat>.jsonl`, for example `slowcall-56b180.baseline.1.jsonl`.
 - `--quiet` prints only FAIL and ERROR blocks, the notes count and the totals.
 
 ### Exit codes
