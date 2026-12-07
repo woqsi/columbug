@@ -1,0 +1,18 @@
+name: an order change touches only that order
+server:
+  command: [python, server.py, "{sandbox}"]
+sandbox: fixtures
+world:
+  sqlite: [shop.db]
+script:
+  - call: add_order
+    args: {item: coffee, qty: 3}
+  - call: set_qty
+    args: {order_id: 7, qty: 2}
+  - call: list_orders
+    args: {}
+faults: [duplicate_call, session_per_call, second_process]
+expect:
+  world:
+    - "len(after.sqlite['shop.db']['orders']) == len(before.sqlite['shop.db']['orders']) + 1"
+    - "[dict(r) for r in after.sqlite['shop.db']['orders'] if r['id'] == 1] == [{'id': 1, 'item': 'tea', 'qty': 2}]"

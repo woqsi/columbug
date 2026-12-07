@@ -1,0 +1,41 @@
+# MIT License. Copyright (c) 2026 Woq. See LICENSE.
+name: columbug
+description: See what your MCP server actually did to files and data. Fails the step when a test fails.
+author: Woq
+branding:
+  icon: search
+  color: red
+inputs:
+  args:
+    description: >
+      Arguments for columbug, e.g. "run columbug-tests/ --junit columbug.xml".
+      Split like a shell would (quotes work); never evaluated by a shell. Don't build it from untrusted input.
+      API keys never go here: set ANTHROPIC_API_KEY or OPENAI_API_KEY under `env:` on the step.
+    required: true
+  python-version:
+    description: Python version to run columbug on.
+    default: "3.12"
+outputs:
+  exit-code:
+    description: columbug's exit code (0 passed, 1 a test failed, 2 a test hit an error, 3 bad usage or nothing ran).
+    value: ${{ steps.run.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install columbug (the version this action is pinned to)
+      shell: bash
+      run: python -m pip install --disable-pip-version-check --quiet "$GITHUB_ACTION_PATH"
+    - name: Run columbug
+      id: run
+      shell: bash
+      env:
+        COLUMBUG_ARGS: ${{ inputs.args }}
+      run: |
+        set +e
+        python -c 'import os, shlex, sys; from columbug.cli import main; sys.exit(main(shlex.split(os.environ["COLUMBUG_ARGS"])))'
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit $code

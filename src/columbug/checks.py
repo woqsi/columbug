@@ -68,24 +68,27 @@ def path_lines(a: dict, b: dict, p: str) -> list[str]:
 
 
 def explain_attributed(res: RunResult, a: dict, b: dict, paths: list[str]) -> list[str]:
-    """Explainer blocks, one `after <where>:` header per call, in run order."""
-    groups: dict[int, list[str]] = {}
-    order: list[int] = []
-    segs: dict[int, Segment | None] = {}
+    """Explainer blocks for paths, split by the call that made each change, in run order.
+
+    A path that changed in several calls (a table, a file edited twice) shows each call's own change.
+    """
+    blocks: list[tuple[int, Segment | None, list[str]]] = []
+    by_seg: dict[int, list[str]] = {}
     for p in paths:
-        seg = attribution(res, p)
-        k = res.segments.index(seg) if seg is not None else -1
-        if k not in groups:
-            groups[k] = []
-            order.append(k)
-            segs[k] = seg
-        groups[k] += path_lines(a, b, p)
+        hits = [(k, s) for k, s in enumerate(res.segments) if p in changed_paths_cached(s)]
+        if not hits:
+            by_seg.setdefault(-1, []).extend(path_lines(a, b, p))
+            continue
+        for k, s in hits:
+            by_seg.setdefault(k, []).extend(path_lines(s.before, s.after, p))
+    for k in sorted(by_seg):
+        blocks.append((k, res.segments[k] if k >= 0 else None, by_seg[k]))
     lines: list[str] = []
     total = 0
-    for k in sorted(order):
-        lines.append(_header(segs[k]))
-        lines += groups[k]
-        total += sum(1 for x in groups[k] if x.startswith("  "))
+    for _, seg, pl in blocks:
+        lines.append(_header(seg))
+        lines += pl
+        total += len(pl)
     return _cap(lines, total)
 
 
