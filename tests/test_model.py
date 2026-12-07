@@ -109,3 +109,21 @@ def test_price_per_mtok_overrides_the_table(make, monkeypatch):
     assert tr.verdict == "PASS", messages(tr)
     assert cost.spent == pytest.approx((22 * 2 + 8 * 10) / 1e6)
     fake.srv.shutdown()
+
+
+def test_malformed_args_never_satisfy_called(make, monkeypatch):
+    fake = Fake("openai")
+    fake.reply = lambda body: ({"output": [{"type": "function_call", "call_id": "c1", "name": "write", "arguments": "{not json"}],
+                                "usage": {"input_tokens": 1, "output_tokens": 1}} if len(fake.requests) == 1 else
+                               {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Done."}]}],
+                                "usage": {"input_tokens": 1, "output_tokens": 1}})
+    monkeypatch.setenv("COLUMBUG_OPENAI_BASE_URL", fake.url)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-123")
+    body = ("name: m\nworld: {files: .}\nprompt: write\nmodel: {provider: openai_responses, name: columbug-test-model}\n"
+            "expect: {called: [write], not_called: [write]}\n")
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    fails = messages(tr, level="fail")
+    assert any("expect.called wanted write" in m for m in fails), fails
+    assert any("which expect.not_called forbids" in m for m in fails), fails
+    assert tr.variants[0].runs[0].calls == []
+    fake.srv.shutdown()

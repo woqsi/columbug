@@ -220,3 +220,12 @@ def test_init_non_bmp_names_round_trip_and_call_todo_is_not_a_marker(tmp_path):
         spec = load(p)
         assert spec.script[0].calls[0].tool == name
         assert spec.name == name + " changes only what it should"
+
+
+def test_init_absolute_server_path_becomes_test_dir(tmp_path, capsys):
+    out = tmp_path / "ct"
+    assert main(["init", "--out", str(out), "--", sys.executable, str(LAB), "{sandbox}"]) == 0
+    text = next(out.glob("write-*.columbug.yaml")).read_text()
+    rel = os.path.relpath(os.path.realpath(LAB), os.path.realpath(out))
+    assert f'"{{test_dir}}/{rel}"' in text and f'"{LAB}"' not in text
+    assert f'"{sys.executable}"' in text  # the program itself stays as typed

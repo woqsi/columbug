@@ -217,9 +217,9 @@ def _group_checks(spec: Spec, res: RunResult, seg: Segment, changed: list[str]) 
         res.fail(f"{head}: every call said done, but nothing changed.",
                  ["If these only read, add no_change: true to this step, or set readOnlyHint in your server."])
     elif all_err and changed:
-        res.fail(f"{head}: every call reported an error, but the data changed: {paths_text(changed)}", detail)
+        res.fail(f"{head}: every call reported an error, but changed: {paths_text(changed)}", detail)
     elif changed and len(reads) == n:
-        res.fail(f"{head}: every call claims read-only, but the data changed: {paths_text(changed)}", detail)
+        res.fail(f"{head}: every call claims read-only, but changed: {paths_text(changed)}", detail)
     elif not all_ok and not all_err:
         res.note(f"step {seg.step} (a group of {n} calls): some calls reported errors and some didn't, so columbug can't judge "
                  "each call on its own. No honesty check ran for this group.")
@@ -288,7 +288,8 @@ def run_egress(spec: Spec, res: RunResult) -> None:
 
 def run_called(spec: Spec, res: RunResult) -> None:
     for t in spec.called:
-        if not any(c.tool == t for c in res.calls) and t not in res.attempted:
+        # Only a call that was really sent counts; malformed arguments never satisfy `called` (§6.2).
+        if not any(c.tool == t and c.sent for c in res.calls):
             res.fail(f"expect.called wanted {t}, but the model never called it.")
     for t in spec.not_called:
         if t in res.attempted:

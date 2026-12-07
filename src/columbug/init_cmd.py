@@ -143,8 +143,10 @@ def _portable(command: list[str], out: Path) -> list[str]:
     base = os.path.realpath(out)
     res = []
     for i, c in enumerate(command):
-        if (SANDBOX not in c and TEST_DIR not in c and not os.path.isabs(c) and (i > 0 or os.sep in c)
-                and os.path.exists(c)):
+        # Relative paths that exist, and absolute ones after the program name (the program itself, such as
+        # /usr/bin/python3, stays as typed).
+        if (SANDBOX not in c and TEST_DIR not in c and os.path.exists(c)
+                and ((not os.path.isabs(c) and (i > 0 or os.sep in c)) or (os.path.isabs(c) and i > 0))):
             rel = os.path.relpath(os.path.realpath(c), base).replace(os.sep, "/")
             res.append(f"{TEST_DIR}/{rel}")
         else:

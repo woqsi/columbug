@@ -190,3 +190,12 @@ def test_failed_serial_baseline_makes_concurrent_error(make):
     assert v.verdict == "ERROR"
     assert any(m.startswith("serial baseline failed: call #1 timed out after 1s") for m in messages(tr, "concurrent", "error"))
     assert not any("lost write" in m for m in messages(tr, "concurrent"))
+
+
+def test_group_where_every_call_errors_is_h2_not_lost_write(make):
+    body = ("name: ge\nworld: {files: .}\nscript:\n  - group:\n      - {call: write_then_error, args: {name: x}}\n"
+            "      - {call: write_then_error, args: {name: y}}\nfaults: [concurrent]\n")
+    tr = run(make(body))
+    conc = messages(tr, "concurrent")
+    assert any("every call reported an error, but changed:" in m for m in conc), conc
+    assert not any("lost write" in m for m in conc), conc

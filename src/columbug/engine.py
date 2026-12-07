@@ -212,6 +212,7 @@ class SerialBaselines:
             self._runs = []
             for order in _orders(self.spec):
                 r = _do(self.spec, "baseline", 0, order)
+                check_run(self.spec, r)  # §15.13: a serial run that FAILs or ERRORs can't judge serializability
                 self._runs.append(r)
         return self._runs
 
@@ -230,6 +231,10 @@ def lost_write(spec: Spec, res: RunResult, candidates: list[RunResult]) -> tuple
             best, best_diff = cand, d
     if best is None:
         return None, None
+    # A call that returned isError may lose (§7.1): a group where every call errored has nothing to lose.
+    at_once = [s for s in res.segments if s.kind == "group" and s.at_once]
+    if at_once and all(c.is_error for s in at_once for c in s.calls):
+        return best, None
     # Which call's effect is missing? Look in the closest serial run for a group call that changed a differing path.
     missing = None
     for seg in res.segments:
@@ -331,11 +336,11 @@ def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, ser
     if grouped:
         # §15.13: a serial baseline that timed out, exited or errored can't judge serializability.
         for cand in [base] + serial.runs():
-            if cand is None or cand.error or cand.stopped_early:
+            if cand is None or cand.error or cand.stopped_early or cand.verdict in ("FAIL", "ERROR"):
                 first = next((m.text for m in (cand.messages if cand else []) if m.level in ("fail", "error")), "it did not finish")
                 res.set_error(f"serial baseline failed: {first}",
                               ["columbug runs the group's calls one after another to know what a correct result looks like. "
-                               "That run did not finish, so this run can't be judged."])
+                               "That run did not pass, so this run can't be judged."])
                 return
     if base is None or base.error or base.stopped_early:
         res.note("baseline did not finish, so this run wasn't compared with it")
