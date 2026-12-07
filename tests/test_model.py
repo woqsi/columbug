@@ -96,3 +96,16 @@ def test_unknown_model_price_is_error(make, monkeypatch):
     tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
     assert tr.verdict == "ERROR"
     assert any("no price known for some-new-model" in m for m in messages(tr, level="error"))
+
+
+def test_price_per_mtok_overrides_the_table(make, monkeypatch):
+    fake = Fake("anthropic")
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-key-123")
+    body = ("name: m\nworld: {files: .}\nprompt: write x to a\n"
+            "model: {provider: anthropic_messages, name: some-new-model, price_per_mtok: {input: 2, output: 10}}\n")
+    cost = CostTracker(1.0)
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(cost))
+    assert tr.verdict == "PASS", messages(tr)
+    assert cost.spent == pytest.approx((22 * 2 + 8 * 10) / 1e6)
+    fake.srv.shutdown()
