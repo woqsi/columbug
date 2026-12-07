@@ -31,6 +31,8 @@ OBJ = {"type": "object", "properties": {"name": {"type": "string"}}, "required":
 RO = types.ToolAnnotations(readOnlyHint=True)
 W = types.ToolAnnotations(readOnlyHint=False)
 
+# init2: non-BMP names that collide after slugging (all slug to "" or "a-b").
+NONBMP = ["\U0001F389", "\U0001F389\U0001F389", "\U0001F600", "a\U0001F389b", "a\U0001F600b", "A\U0001F389B"]
 HOSTILE = ["../escape", "a/b", "nul\u0000name", "Same Name", "same-name", "SAME_NAME", "x" * 120, "ünïcødé tool",
            "party \U0001F389 tool"]
 
@@ -51,7 +53,7 @@ def tools_for_mode() -> list[list[types.Tool]]:
         out = {"type": "object", "properties": {"count": {"type": "integer"}}, "required": ["count"]}
         return [[_tool("bad_schema_write", W, out=out), _tool("bad_schema_read", RO, out=out),
                  _tool("good_schema_write", W, out=out)]]
-    if MODE == "init":
+    if MODE in ("init", "init2"):
         full = {
             "type": "object",
             "properties": {
@@ -64,7 +66,7 @@ def tools_for_mode() -> list[list[types.Tool]]:
             },
             "required": ["path", "count", "ratio", "force", "mode", "meta"],
         }
-        names = json.loads(os.environ["FX_NAMES"]) if "FX_NAMES" in os.environ else HOSTILE
+        names = json.loads(os.environ["FX_NAMES"]) if "FX_NAMES" in os.environ else (NONBMP if MODE == "init2" else HOSTILE)
         page = [
             _tool("read_thing", RO),
             _tool("write_thing", W, schema=full),
@@ -111,7 +113,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    if MODE == "init" and not (os.path.isabs(sys.argv[1]) and os.path.isdir(sys.argv[1])):
+    if MODE in ("init", "init2") and not (os.path.isabs(sys.argv[1]) and os.path.isdir(sys.argv[1])):
         sys.exit(5)  # `{sandbox}` was not expanded in init's CMD (SPEC §4)
     if STARTUP_FETCH:
         import urllib.request

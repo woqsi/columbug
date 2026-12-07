@@ -204,3 +204,12 @@ def test_schema_check_catches_drift():
     bad = copy.deepcopy(good)
     del bad["pricing"]
     assert any("pricing" in m for m in qa_lib.schema_misses(bad))
+
+
+def test_builder_keeps_falsy_values():
+    """Phase 2 lesson: `world or {...}` turned world: {} into files: . and made a16p a false miss."""
+    import qa_cases
+    assert qa_cases.test("x", [], world={})["world"] == {}
+    y = YAML(typ="safe")
+    doc = y.load((Path(__file__).resolve().parent / "attack" / "a16p_world_empty" / "t.columbug.yaml").read_text())
+    assert doc["world"] == {}, doc["world"]

@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 251 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12); egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 258 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones; egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -124,6 +124,9 @@ Keys also check content in `world_diffs` (`world_diffs`: a path at a given `at`,
 - **H1 judges the world after `ignore`, and only inside the sandbox.** A write that lands only in an ignored path, or outside the sandbox (`cwd: {test_dir}`), is "nothing changed". Keys that write there carry `no_change: true`, and `a21i` keys the H1 itself.
 - **The group H-checks (§8.1) are only reachable when the serial baselines pass (§15.13).** The `contend`/`contend_err` tools are honest when run serially, and drop writes or error only while another call is in flight.
 - **Barrier (§13.27, §15.13):** the barrier waits at most 1.5 s, which is under `timeout_s: 5`, then proceeds. It records "alone"/"met" in its **result text**, not in the world, because a world marker would make every serial baseline differ from the concurrent run (a false "lost write"). The rule `all(c.text == 'met' for c in calls)` is `only: [concurrent]`.
+
+- **Builder defaults must keep falsy values.** `world or {...}` once turned `world: {}` into `files: .`, which made a16p a false miss in round 1. A self-check now guards this.
+- **A relative path can contain the absolute string.** `{test_dir}/../../../Users/…` climbs to `/` and back down when DIR and the server share no parent. So `init` checks resolve the path; they don't search for substrings.
 
 ## Not covered, and why
 

@@ -1,0 +1,41 @@
+{
+ "id": "m05_malformed_turns_apart",
+ "spec": "§6.2",
+ "about": "malformed in model step 1, valid in step 2: called PASS",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "{\"name\": \"b.txt\", \"text\": \"BAD\""
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

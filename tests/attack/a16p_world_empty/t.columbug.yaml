@@ -7,8 +7,7 @@ server:
   env:
     FX_STARTED_MARK: '@@MARK@@'
 sandbox: sb
-world:
-  files: .
+world: {}
 script:
 - call: peek
   args: {}

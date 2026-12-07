@@ -81,7 +81,9 @@ def test_init_starter_shape(work):
         assert doc["world"]["files"] == "TODO", (f.name, doc.get("world"))
         cmd = doc["server"]["command"]
         assert any(isinstance(a, str) and a.startswith("{test_dir}/") and a.endswith("servers/ll.py") for a in cmd), cmd
-        assert str(SERVERS_DIR / "ll.py") not in text, f"{f.name}: absolute server path written"
+        assert not any(isinstance(a, str) and os.path.isabs(a) and a.endswith("servers/ll.py") for a in cmd), \
+            f"{f.name}: absolute server path written"
+        assert text  # (a relative path that climbs to / and back down may contain the absolute string; that is fine)
         assert "{sandbox}" in cmd, cmd
         # the relative path really points at the server from DIR
         rel = next(a for a in cmd if isinstance(a, str) and a.endswith("servers/ll.py"))[len("{test_dir}/"):]
@@ -270,3 +272,66 @@ def test_proxy_upstream_helper_is_local():
         assert u.port > 0
     finally:
         u.close()
+
+
+# --------------------------------------------------------------------------- Phase 2 round 2: attacks on Eng's fixes
+
+NONBMP_NAMES = {"\U0001F389", "\U0001F389\U0001F389", "\U0001F600", "a\U0001F389b", "a\U0001F600b", "A\U0001F389B"}
+
+
+def test_init_nonbmp_names_with_slug_collisions(work):
+    """Fix for §11 emoji names, attacked: non-BMP names that all slug to "" or "a-b" each get their own
+    starter file, every file name is slug-hash shaped, and each starter calls its real name."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init2"], work)
+    assert r.exit == 0, r.output[-2000:]
+    files = sorted(p.name for p in (work / "ct").glob("*.columbug.yaml"))
+    assert all(SLUG_FILE.fullmatch(f) for f in files), files
+    y = YAML(typ="safe")
+    called = [st["call"] for f in files for st in y.load((work / "ct" / f).read_text())["script"]]
+    want = {"write_thing", "mystery", "plain_untagged"} | NONBMP_NAMES
+    assert sorted(called) == sorted(want), sorted(set(called) ^ want)
+    assert len(files) == len(want)
+    for f in files:
+        raw = (work / "ct" / f).read_bytes()
+        assert b"\\ud8" not in raw.lower() and b"\\ud83" not in raw.lower(), f"{f}: surrogate escape written"
+
+
+def _run_filled_starters(work: Path, ct: str, cwd: Path):
+    _fill_todos(work / ct)
+    return run_cli(["run", str(work / ct), "--faults", "none"], cwd)
+
+
+def test_init_absolute_path_outside_dir_tree_runs_from_anywhere(tmp_path):
+    """Fix for §15.7, attacked: DIR lives in a tree that shares no parent with the server
+    (tmp vs the repo), the server path was given absolute, and the filled starters are then
+    run from an unrelated cwd. {test_dir}/<relative> must still reach the server."""
+    out = tmp_path / "deep" / "a" / "b" / "ct"
+    r = run_cli(["init", "--out", str(out), "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init"],
+                tmp_path)
+    assert r.exit == 0, r.output[-2000:]
+    y = YAML(typ="safe")
+    for f in sorted(out.glob("*.columbug.yaml")):
+        cmd = y.load(f.read_text())["server"]["command"]
+        arg = next(a for a in cmd if isinstance(a, str) and a.endswith("servers/ll.py"))
+        assert arg.startswith("{test_dir}/"), cmd
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _fill_todos(out)
+    res = run_cli(["run", str(out), "--faults", "none"], elsewhere)
+    assert res.exit in (0, 1), res.output[-3000:]  # FAIL is fine (unfilled rules); a server that can't start is not
+    assert "server exited at startup" not in res.output
+
+
+def test_init_through_symlinked_dir(tmp_path):
+    """Fix for §15.7, attacked: --out goes through a symlinked parent. The written relative path must
+    resolve from the test file's real folder."""
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    os.symlink(real, link)
+    r = run_cli(["init", "--out", str(link / "ct"), "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init"],
+                tmp_path)
+    assert r.exit == 0, r.output[-2000:]
+    _fill_todos(real / "ct")
+    res = run_cli(["run", str(real / "ct"), "--faults", "none"], tmp_path)
+    assert res.exit in (0, 1) and "server exited at startup" not in res.output, res.output[-3000:]

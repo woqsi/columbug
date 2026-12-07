@@ -50,7 +50,7 @@ def test(name: str, script=None, *, world=None, env=None, ll=None, expect=None, 
     if ll:
         server["env"]["FX_LL"] = ll
     server.update(server_extra or {})
-    t: dict = {"name": name, "server": server, "sandbox": "sb", "world": world or {"files": "."}}
+    t: dict = {"name": name, "server": server, "sandbox": "sb", "world": {"files": "."} if world is None else world}
     if script is not None:
         t["script"] = script
     if prompt is not None:
@@ -1121,6 +1121,51 @@ case("g01_group_at_joined", "attack", "§15.10",
               world_diffs={"concurrent": [{"at": "call #1, call #2", "path": "files/b.txt"},
                                           {"at": "call #1, call #2", "path": "files/c.txt"}],
                            "baseline": [{"at": "call #1", "path": "files/b.txt"}, {"at": "call #2", "path": "files/c.txt"}]}))
+
+
+# ---- Phase 2 round 2: attacks on Eng's fix for §6.2 malformed calls ---------------------------
+BAD_ARGS = '{"name": "b.txt", "text": "BAD"'  # truncated JSON: must never be "repaired" and sent
+OK_CALL = {"name": "write_file", "args": {"name": "b.txt", "text": "ok"}}
+case("m01_malformed_then_valid", "attack", "§6.2",
+     "one reply: a malformed call, then a valid call to the same tool. called is satisfied by the valid one; "
+     "the malformed one is never sent",
+     test("malformed then valid", None, prompt="Save.", model=MODEL_O,
+          expect={"called": ["write_file"], "world": ["after.files['b.txt'] == b'ok'"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS}, OK_CALL]}, {"text": "done"}],
+     **passed())
+case("m02_valid_then_malformed", "attack", "§6.2",
+     "one reply: a valid call, then a malformed one that would overwrite it if it were 'repaired' and sent",
+     test("valid then malformed", None, prompt="Save.", model=MODEL_O,
+          expect={"called": ["write_file"], "world": ["after.files['b.txt'] == b'ok'"]}),
+     argv=MRUN, fake_provider=[{"calls": [OK_CALL, {"name": "write_file", "raw_args": BAD_ARGS}]}, {"text": "done"}],
+     **passed())
+case("m03_malformed_and_valid_not_called", "attack", "§6.2, §8.2",
+     "a malformed and a valid call to the same tool: not_called fails",
+     test("malformed not called", None, prompt="Save.", model=MODEL_O, expect={"not_called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS}, OK_CALL]}, {"text": "done"}],
+     **failed())
+case("m04_anthropic_non_object_then_valid", "attack", "§6.2",
+     "Anthropic tool_use whose input is not an object, then a valid one: called satisfied by the valid one",
+     test("non object then valid", None, prompt="Save.", model=MODEL_A,
+          expect={"called": ["write_file"], "world": ["after.files['b.txt'] == b'ok'"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": "not an object"}, OK_CALL]}, {"text": "done"}],
+     **passed())
+case("m05_malformed_turns_apart", "attack", "§6.2", "malformed in model step 1, valid in step 2: called PASS",
+     test("malformed turns apart", None, prompt="Save.", model=MODEL_O, expect={"called": ["write_file"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS}]}, {"calls": [OK_CALL]},
+                               {"text": "done"}],
+     **passed())
+case("m06_two_malformed", "attack", "§6.2", "two malformed calls and no valid one: called fails, nothing written",
+     test("two malformed", None, prompt="Save.", model=MODEL_O,
+          expect={"called": ["write_file"], "world": ["'b.txt' not in after.files and 61 == 61"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "write_file", "raw_args": BAD_ARGS},
+                                          {"name": "write_file", "raw_args": "[1, 2]"}]}, {"text": "done"}],
+     **failed(must_not=[fail("61 == 61")]))
+case("m07_malformed_other_tool", "attack", "§6.2",
+     "a malformed call to tool A and a valid call to tool B: called [A] fails, called [B] would pass",
+     test("malformed other tool", None, prompt="Save.", model=MODEL_O, expect={"called": ["append_line_w"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "append_line_w", "raw_args": BAD_ARGS}, OK_CALL]}, {"text": "done"}],
+     **failed())
 
 
 # =========================================================================== corpus (normal behaviour)

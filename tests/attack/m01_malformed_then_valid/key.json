@@ -1,0 +1,37 @@
+{
+ "id": "m01_malformed_then_valid",
+ "spec": "§6.2",
+ "about": "one reply: a malformed call, then a valid call to the same tool. called is satisfied by the valid one; the malformed one is never sent",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "{\"name\": \"b.txt\", \"text\": \"BAD\""
+    },
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}
