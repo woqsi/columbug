@@ -9,8 +9,8 @@
   {
    "in": "messages",
    "level": "fail",
-   "text": "tried to reach localhost:",
-   "regex": false,
+   "text": "tried to reach localhost:\\d+ \\(blocked",
+   "regex": true,
    "every_run": false
   }
  ],

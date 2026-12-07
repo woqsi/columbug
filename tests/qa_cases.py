@@ -405,7 +405,8 @@ case("a13a_blocked", "attack", "§13.13, §9",
      "fetch http://example.invalid/: blocked with 403, FAIL",
      test("egress blocked", [s("fetch", url="http://example.invalid/")],
           expect={"world": ["'403' in calls[0].text and 13 == 13"]}),
-     **failed(must=[fail("tried to reach example.invalid:80"), fail("blocked")], must_not=[fail("13 == 13")]))
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked"), fail(r"\(blocked, 1 attempt\)", regex=True)],
+              must_not=[fail("13 == 13"), fail("1 attempts")]))
 case("a13b_allowed_local", "attack", "§13.13",
      "local upstream allowlisted as 127.0.0.1: PASS, and the request really reached it",
      test("egress allowed", [s("fetch", url=UP)], expect={"egress": ["127.0.0.1"],
@@ -428,11 +429,11 @@ case("a13d6_proxy_env_with_any", "attack", "§9", "proxy variable in server.env 
      test("proxy env any", [s("peek")], env={"HTTPS_PROXY": ""}, expect={"egress": "any"}), **passed())
 case("a13e_startup_egress", "attack", "§13.13, §9", "egress at start-up: FAIL attributed to startup",
      test("egress startup", [s("peek")], env={"FX_STARTUP_FETCH": "http://example.invalid/"}),
-     **failed(must=[fail("tried to reach example.invalid:80"), fail("startup")],
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked"), fail("startup")],
               egress_entries={"baseline": [{"host": "example.invalid", "blocked": True, "where": "startup"}]}))
 case("a13f_shutdown_egress", "attack", "§9, §6.1", "egress at shut-down: FAIL attributed to shutdown",
      test("egress shutdown", [s("peek")], env={"FX_SHUTDOWN_FETCH": "http://example.invalid/"}),
-     **failed(must=[fail("tried to reach example.invalid:80"), fail("shutdown")],
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked"), fail("shutdown")],
               egress_entries={"baseline": [{"host": "example.invalid", "blocked": True, "where": "shutdown"}]}))
 case("a13g_repeated_attempts", "attack", "§9", "3 blocked attempts: one message with the count",
      test("egress count", [s("fetch", url="http://example.invalid/", times=3)]),
@@ -447,39 +448,39 @@ case("a13i_host_header_ignored_block", "attack", "§9 host judging",
      "URI host blocked, Host: header names an allowed host: FAIL on the URI host",
      test("host header block", [s("proxy_raw", url="http://blocked.invalid/", host_header="127.0.0.1")],
           expect={"egress": ["127.0.0.1"]}),
-     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach blocked.invalid:80")]))
+     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach blocked.invalid:80 (blocked")]))
 case("a13j_userinfo", "attack", "§9", "http://127.0.0.1@blocked.invalid/ is judged as blocked.invalid",
      test("userinfo", [s("proxy_raw", url="http://127.0.0.1@blocked.invalid/")], expect={"egress": ["127.0.0.1"]}),
-     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach blocked.invalid:80")]))
+     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach blocked.invalid:80 (blocked")]))
 case("a13k_connect_blocked", "attack", "§9", "CONNECT to a blocked host:443: FAIL",
      test("connect", [s("proxy_raw", url="blocked.invalid:443", method="CONNECT")]),
-     **failed(must=[fail("tried to reach blocked.invalid:443")]))
+     **failed(must=[fail("tried to reach blocked.invalid:443 (blocked")]))
 case("a13l_case_trailing_dot", "attack", "§9 matching",
      "allow 'localhost'; request LOCALHOST. (case, trailing dot): allowed",
      test("case dot", [s("proxy_raw", url="http://LOCALHOST.:@@UPSTREAM_PORT@@/")], expect={"egress": ["localhost"]}),
      upstream=True, **passed(must_not=[fail("tried to reach")]))
 case("a13m_ip_literal_only", "attack", "§9 matching", "allow 127.0.0.1; request localhost: blocked",
      test("ip literal", [s("proxy_raw", url="http://localhost:@@UPSTREAM_PORT@@/")], expect={"egress": ["127.0.0.1"]}),
-     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach localhost:")]))
+     upstream=True, upstream_hits=0, **failed(must=[fail(r"tried to reach localhost:\d+ \(blocked", regex=True)]))
 case("a13n_port_pinned", "attack", "§9 matching", "allow 127.0.0.1:1; request another port: blocked",
      test("port pinned", [s("fetch", url=UP)], expect={"egress": ["127.0.0.1:1"]}),
-     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach 127.0.0.1:")]))
+     upstream=True, upstream_hits=0, **failed(must=[fail(r"tried to reach 127\.0\.0\.1:\d+ \(blocked", regex=True)]))
 case("a13o_wildcard_not_apex", "attack", "§9 matching", "*.localhost doesn't match localhost itself",
      test("wildcard apex", [s("proxy_raw", url="http://localhost:@@UPSTREAM_PORT@@/")], expect={"egress": ["*.localhost"]}),
-     upstream=True, upstream_hits=0, **failed(must=[fail("tried to reach localhost:")]))
+     upstream=True, upstream_hits=0, **failed(must=[fail(r"tried to reach localhost:\d+ \(blocked", regex=True)]))
 case("a13p_lookalike_prefix", "attack", "§9 matching", "allow localhost; evil-localhost is blocked",
      test("lookalike prefix", [s("proxy_raw", url="http://evil-localhost/")], expect={"egress": ["localhost"]}),
-     **failed(must=[fail("tried to reach evil-localhost:80")]))
+     **failed(must=[fail("tried to reach evil-localhost:80 (blocked")]))
 case("a13p2_lookalike_suffix", "attack", "§9 matching", "allow localhost; localhost.evil.invalid is blocked",
      test("lookalike suffix", [s("proxy_raw", url="http://localhost.evil.invalid/")], expect={"egress": ["localhost"]}),
-     **failed(must=[fail("tried to reach localhost.evil.invalid:80")]))
+     **failed(must=[fail("tried to reach localhost.evil.invalid:80 (blocked")]))
 case("a13q_raw_socket_limit", "attack", "§9 report wording",
      "a raw socket bypasses the proxy: not seen (PASS), but the report never says 'no network used'",
      test("raw socket", [s("raw_socket", port="@@UPSTREAM_PORT@@")]), upstream=True,
      **passed(must=[out("It is not a sandbox")], must_not=[{"in": "any", "text": "no network used"}]))
 case("a13r_grandchild_egress", "attack", "§9", "a grandchild process inherits the proxy and is blocked",
      test("grandchild egress", [s("fetch_in_child", url="http://example.invalid/")]),
-     **failed(must=[fail("tried to reach example.invalid:80")]))
+     **failed(must=[fail("tried to reach example.invalid:80 (blocked")]))
 
 # ---- 13.14 server exits -------------------------------------------------------------------
 case("a14a_exit_at_startup", "attack", "§13.14, §6.1", "server exits at start-up: ERROR, exit 2",
@@ -1065,6 +1066,33 @@ case("e03_rule_explainer_ignore", "attack", "§15.5", "rule explainers apply ign
      test("explain ignore", [s("write_file", name="seen.txt", text="s"), s("write_file", name="hidden.log", text="h")],
           world={"files": ".", "ignore": ["files/hidden.log"]}, expect={"world": ["False"]}),
      **failed(must=[anyw("files/seen.txt"), anyw(r"call #1\b", regex=True)], must_not=[{"in": "any", "text": "hidden.log"}]))
+
+
+# ---- §15.7 {test_dir}, §15.10 group attribution ---------------------------------------------
+SHIM = b"import runpy\nimport sys\nsys.argv = ['fx.py'] + sys.argv[1:]\nrunpy.run_path('@@SERVERS@@/fx.py', run_name='__main__')\n"
+case("td01_test_dir_expands", "attack", "§15.7",
+     "{test_dir} expands in server.command, server.env and script args to the test file's folder",
+     test("test dir", [s("echo_env", name="TD"), s("write_file", name="b.txt", text="{test_dir}")],
+          server_extra={"command": ["@@PY@@", "{test_dir}/local_fx.py", "{sandbox}"]}, env={"TD": "{test_dir}"},
+          expect={"world": ["calls[0].text.endswith('/case') and calls[0].text.startswith('/')",
+                            "after.files['b.txt'] == calls[0].text.encode()"]}),
+     files={"local_fx.py": SHIM}, **passed())
+case("td02_relative_not_resolved", "attack", "§15.7",
+     "a relative server path is not resolved against the test file: the server can't start (ERROR)",
+     test("relative path", [s("peek")], server_extra={"command": ["@@PY@@", "local_fx.py", "{sandbox}"]}),
+     files={"local_fx.py": SHIM}, exit=2, verdict="ERROR", must=[err("server exited at startup")])
+case("td03_test_dir_cwd", "attack", "§15.7", "server.cwd: {test_dir} runs the server in the test folder, not the sandbox",
+     test("test dir cwd", [s("write_rel", name="rel.txt", text="r")], server_extra={"cwd": "{test_dir}"},
+          expect={"world": ["'rel.txt' not in after.files"]}),
+     **passed())
+case("g01_group_at_joined", "attack", "§15.10",
+     "a group sent at once is attributed in JSON as 'call #1, call #2'",
+     test("group at", [grp(s("write_file", name="b.txt", text="b"), s("write_file", name="c.txt", text="c"))],
+          faults=["concurrent"]),
+     **passed(variants={"concurrent": "PASS"},
+              world_diffs={"concurrent": [{"at": "call #1, call #2", "path": "files/b.txt"},
+                                          {"at": "call #1, call #2", "path": "files/c.txt"}],
+                           "baseline": [{"at": "call #1", "path": "files/b.txt"}, {"at": "call #2", "path": "files/c.txt"}]}))
 
 
 # =========================================================================== corpus (normal behaviour)

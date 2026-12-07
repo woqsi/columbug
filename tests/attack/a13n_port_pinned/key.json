@@ -9,8 +9,8 @@
   {
    "in": "messages",
    "level": "fail",
-   "text": "tried to reach 127.0.0.1:",
-   "regex": false,
+   "text": "tried to reach 127\\.0\\.0\\.1:\\d+ \\(blocked",
+   "regex": true,
    "every_run": false
   }
  ],

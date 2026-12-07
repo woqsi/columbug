@@ -7,7 +7,7 @@
   {
    "in": "messages",
    "level": "fail",
-   "text": "tried to reach evil-localhost:80",
+   "text": "tried to reach evil-localhost:80 (blocked",
    "regex": false,
    "every_run": false
   }

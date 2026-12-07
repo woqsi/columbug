@@ -126,7 +126,8 @@ def _fake_obj(key, verdict: str, messages: list[dict]) -> dict:
                            "egress": [], "usage": None, "cost_usd": None}]} for v in order]
     return {"columbug": "0.1.0", "driver": "scripted", "limits": [qa_lib.LIMITS_EGRESS, qa_lib.LIMITS_SANDBOX],
             "tests": [{"name": "t", "file": "t.columbug.yaml", "verdict": lv, "variants": variants}],
-            "totals": {"pass": 0, "fail": 0, "error": 0, "skipped": 0, "notes": 0}, "spend_usd": None}
+            "totals": {"pass": 0, "fail": 0, "error": 0, "skipped": 0, "notes": 0}, "spend_usd": None,
+            "pricing": {"checked": "2026-12-08", "models": {}}}
 
 
 def _fake(key, verdict: str, exit_code: int, messages: list[dict], stdout: str):
@@ -197,3 +198,9 @@ def test_schema_check_catches_drift():
     bad = copy.deepcopy(good)
     bad["tests"][0]["variants"][0]["runs"][0]["world_diffs"] = [{"at": "call 1", "paths": []}]
     assert any("world_diffs" in m for m in qa_lib.schema_misses(bad))
+    ok = copy.deepcopy(good)
+    ok["tests"][0]["variants"][0]["runs"][0]["world_diffs"] = [{"at": "call #4, call #5", "paths": ["files/a"]}]
+    assert qa_lib.schema_misses(ok) == []
+    bad = copy.deepcopy(good)
+    del bad["pricing"]
+    assert any("pricing" in m for m in qa_lib.schema_misses(bad))

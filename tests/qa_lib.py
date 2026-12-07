@@ -250,7 +250,7 @@ def closed_port() -> int:
 # --------------------------------------------------------------------------- report (SPEC §15.6, pinned)
 
 FAULT_ORDER = ["baseline", "duplicate_call", "session_per_call", "second_process", "concurrent"]
-TOP_KEYS = {"columbug", "driver", "limits", "tests", "totals", "spend_usd"}
+TOP_KEYS = {"columbug", "driver", "limits", "tests", "totals", "spend_usd", "pricing"}
 TEST_KEYS = {"name", "file", "verdict", "variants"}
 VARIANT_KEYS = {"name", "description", "verdict", "skipped_reason", "passed", "runs_total", "pass_hat_k", "runs"}
 RUN_KEYS = {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd"}
@@ -315,8 +315,8 @@ def schema_misses(obj: Any) -> list[str]:
                         out.append(f"{wr}.calls[{ci}].process {c.get('process')!r}")
                 for di, d in enumerate(r.get("world_diffs") or []):
                     if not (isinstance(d, dict) and isinstance(d.get("paths"), list) and
-                            re.fullmatch(r"call #\d+|startup|shutdown", str(d.get("at")))):
-                        out.append(f"{wr}.world_diffs[{di}]: want {{at: 'call #n'|startup|shutdown, paths: [...]}}")
+                            re.fullmatch(r"call #\d+(, call #\d+)*|startup|shutdown", str(d.get("at")))):
+                        out.append(f"{wr}.world_diffs[{di}]: want {{at: 'call #n[, call #m…]'|startup|shutdown, paths: [...]}}")
                 for ei, e in enumerate(r.get("egress") or []):
                     keys(e, EGRESS_KEYS, f"{wr}.egress[{ei}]")
     return out

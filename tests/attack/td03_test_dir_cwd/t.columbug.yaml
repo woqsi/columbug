@@ -1,0 +1,20 @@
+name: test dir cwd
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+  cwd: '{test_dir}'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_rel
+  args:
+    name: rel.txt
+    text: r
+expect:
+  world:
+  - "'rel.txt' not in after.files"

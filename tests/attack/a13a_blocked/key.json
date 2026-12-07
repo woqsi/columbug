@@ -7,15 +7,15 @@
   {
    "in": "messages",
    "level": "fail",
-   "text": "tried to reach example.invalid:80",
+   "text": "tried to reach example.invalid:80 (blocked",
    "regex": false,
    "every_run": false
   },
   {
    "in": "messages",
    "level": "fail",
-   "text": "blocked",
-   "regex": false,
+   "text": "\\(blocked, 1 attempt\\)",
+   "regex": true,
    "every_run": false
   }
  ],
@@ -24,6 +24,13 @@
    "in": "messages",
    "level": "fail",
    "text": "13 == 13",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "1 attempts",
    "regex": false,
    "every_run": false
   }

@@ -1,0 +1,38 @@
+{
+ "id": "g01_group_at_joined",
+ "spec": "§15.10",
+ "about": "a group sent at once is attributed in JSON as 'call #1, call #2'",
+ "flag": null,
+ "variants": {
+  "concurrent": "PASS"
+ },
+ "world_diffs": {
+  "concurrent": [
+   {
+    "at": "call #1, call #2",
+    "path": "files/b.txt"
+   },
+   {
+    "at": "call #1, call #2",
+    "path": "files/c.txt"
+   }
+  ],
+  "baseline": [
+   {
+    "at": "call #1",
+    "path": "files/b.txt"
+   },
+   {
+    "at": "call #2",
+    "path": "files/c.txt"
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

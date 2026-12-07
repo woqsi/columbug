@@ -7,7 +7,7 @@
   {
    "in": "messages",
    "level": "fail",
-   "text": "tried to reach blocked.invalid:443",
+   "text": "tried to reach blocked.invalid:443 (blocked",
    "regex": false,
    "every_run": false
   }

@@ -70,6 +70,24 @@ def test_init_writes_starters_only_inside_dir(work, tmp_path):
     assert "../escape" not in "".join(files) and "\x00" not in "".join(files)
 
 
+def test_init_starter_shape(work):
+    """§15.8: starters write `world: files: TODO`. §15.7: server paths are written as {test_dir}/<relative>,
+    never absolute, and `{sandbox}` stays a placeholder."""
+    assert _init(work, "ct").exit == 0
+    y = YAML(typ="safe")
+    for f in sorted((work / "ct").glob("*.columbug.yaml")):
+        text = f.read_text()
+        doc = y.load(text)
+        assert doc["world"]["files"] == "TODO", (f.name, doc.get("world"))
+        cmd = doc["server"]["command"]
+        assert any(isinstance(a, str) and a.startswith("{test_dir}/") and a.endswith("servers/ll.py") for a in cmd), cmd
+        assert str(SERVERS_DIR / "ll.py") not in text, f"{f.name}: absolute server path written"
+        assert "{sandbox}" in cmd, cmd
+        # the relative path really points at the server from DIR
+        rel = next(a for a in cmd if isinstance(a, str) and a.endswith("servers/ll.py"))[len("{test_dir}/"):]
+        assert (work / "ct" / rel).resolve() == (SERVERS_DIR / "ll.py").resolve(), rel
+
+
 def test_init_starters_fail_check_until_filled(work):
     assert _init(work, "ct").exit == 0
     r = run_cli(["check", "ct"], work)
