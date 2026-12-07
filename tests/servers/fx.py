@@ -225,6 +225,14 @@ def flip_last_byte(name: str) -> str:
 
 
 @app.tool(annotations=W)
+def write_many(prefix: str, n: int) -> str:
+    """Creates n files <prefix>0.txt … (for the explainer 10-line cap)."""
+    for i in range(n):
+        p(f"{prefix}{i}.txt").write_text(f"{i}\n")
+    return f"wrote {n}"
+
+
+@app.tool(annotations=W)
 def make_empty_dir(name: str) -> str:
     p(name).mkdir(parents=True, exist_ok=True)
     return "made"

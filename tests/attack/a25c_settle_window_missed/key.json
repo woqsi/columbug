@@ -1,0 +1,37 @@
+{
+ "id": "a25c_settle_window_missed",
+ "spec": "§15.1",
+ "about": "settle_ms 250 and a write at 400 ms: it lands in the next call's window, so the read-only call gets H3",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only, but changed:",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "files/late.txt",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "world_diffs": {
+  "baseline": [
+   {
+    "at": "call #2",
+    "path": "files/late.txt"
+   }
+  ]
+ },
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

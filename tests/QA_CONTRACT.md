@@ -1,6 +1,6 @@
 # columbug QA contract suite (SPEC v2)
 
-QA owns everything here except Eng's unit tests. It was written from SPEC v2 alone (frozen 2026-12-08), together with the coordinator's rulings on woqsi/ops#75, without reading Eng's code.
+QA owns everything here except Eng's unit tests. It was written from SPEC v2 alone (frozen 2026-12-08), together with the coordinator's rulings on woqsi/ops#75 and SPEC §15 (rulings after the freeze), without reading Eng's code.
 
 **The gate is 0 FALSE_PASS and 0 FALSE_FAIL.** Every MISMATCH is also a contract miss, and goes in the Phase 2 report.
 
@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 225 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), plus the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 243 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -85,17 +85,21 @@ Nothing can reach a real model or the network. Blocked hosts are `.invalid`, and
 
 Messages are keyed on SPEC's quoted substrings only, per the coordinator. Where SPEC doesn't pin where an explainer line goes, the key searches JSON messages plus stdout (`in: any`).
 
-## The JSON report adapter
+## The JSON report (SPEC §15.6, pinned)
 
-§10.2 pins the tree (test → variant → run) and the per-run `messages[]` with `level` and `text`, but not the container field names. `qa_lib.parse_report` accepts:
-- `tests` as a list or a name-keyed dict;
-- `variants` the same way;
-- `runs` as a list;
-- the verdict under `verdict` / `status` / `result`;
-- `c`/`n` (or `passed`/`total`, or derived from runs);
-- `pass_hat_k` on the variant.
+`qa_lib.parse_report` reads the §15.6 field names directly. `qa_lib.schema_misses` checks every `--json` report against them, and each deviation is a MISMATCH. It checks:
+- the top-level keys, and `limits` holding the egress line;
+- lowercase verdicts;
+- variant order: baseline first, then the §7 table order;
+- `skipped_reason` on skipped variants, and `runs_total` matching the runs;
+- 1-based `repeat`;
+- message levels;
+- the call fields, with `process` `A`/`B`;
+- `world_diffs` `at` values (`call #n` | `startup` | `shutdown`);
+- egress entry fields;
+- the totals keys.
 
-If Eng's README schema differs, only this function changes. No answer key changes.
+Keys also check content in `world_diffs` (`world_diffs`: a path at a given `at`, or `absent`) and in egress entries (`egress_entries`).
 
 ## Strictest readings (flagged keys)
 
@@ -109,7 +113,6 @@ If Eng's README schema differs, only this function changes. No answer key change
 | `a16za_command_string` | `server.command` as a string is exit 3 ("list form"). |
 | `a23a_env_exact` | `NO_PROXY`/`no_proxy` must be absent, not empty ("clears" plus "nothing else"). The OS-added `__CF_USER_TEXT_ENCODING` (macOS) is tolerated. |
 | `a23e_inherited_api_key_redacted` | Even when the server itself prints an inherited API key, it never appears in JSON, timeline or JUnit. |
-| `a25_async_writer` | **Open question to the coordinator (2026-12-08):** the literal settle loop (0 ms and 50 ms match) stops before a 100 ms write lands. Keyed as SPEC §13.25 states; the outcome depends on the ruling. |
 | `x17_fifo_startup`, `x19_socket_startup`, `x24_symlink_value` | The `fifo` / `socket` / `symlink -> target` world values are `str` (rules compare to `'fifo'`, not `b'fifo'`). |
 
 ## Not covered, and why

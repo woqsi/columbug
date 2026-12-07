@@ -12,6 +12,17 @@
    "every_run": false
   }
  ],
+ "egress_entries": {
+  "baseline": [
+   {
+    "host": "example.invalid",
+    "port": 80,
+    "attempts": 3,
+    "blocked": true,
+    "where": "call #1"
+   }
+  ]
+ },
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,

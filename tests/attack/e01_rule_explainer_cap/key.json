@@ -1,0 +1,25 @@
+{
+ "id": "e01_rule_explainer_cap",
+ "spec": "§15.5",
+ "about": "a failing rule explains every change, capped at 10 lines: 'and 5 more'",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "and 5 more",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "files/k0.txt",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

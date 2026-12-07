@@ -1,0 +1,22 @@
+{
+ "id": "j02_json_dumps",
+ "spec": "§15.3",
+ "about": "json.dumps is not exposed: FAIL 'rule errored'",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

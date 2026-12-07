@@ -116,13 +116,23 @@ def _variant_names(key):
     return names or {"baseline"}
 
 
+def _fake_obj(key, verdict: str, messages: list[dict]) -> dict:
+    """A report in the exact §15.6 shape."""
+    order = [n for n in qa_lib.FAULT_ORDER if n in _variant_names(key) | {"baseline"}]
+    lv = verdict.lower()
+    variants = [{"name": v, "description": v, "verdict": lv, "skipped_reason": None,
+                 "passed": 1 if lv == "pass" else 0, "runs_total": 1, "pass_hat_k": None,
+                 "runs": [{"repeat": 1, "verdict": lv, "messages": messages, "calls": [], "world_diffs": [],
+                           "egress": [], "usage": None, "cost_usd": None}]} for v in order]
+    return {"columbug": "0.1.0", "driver": "scripted", "limits": [qa_lib.LIMITS_EGRESS, qa_lib.LIMITS_SANDBOX],
+            "tests": [{"name": "t", "file": "t.columbug.yaml", "verdict": lv, "variants": variants}],
+            "totals": {"pass": 0, "fail": 0, "error": 0, "skipped": 0, "notes": 0}, "spend_usd": None}
+
+
 def _fake(key, verdict: str, exit_code: int, messages: list[dict], stdout: str):
-    variants = {}
-    for v in _variant_names(key):
-        variants[v] = {"verdict": verdict, "c": 1 if verdict == "PASS" else 0, "n": 1, "pass_hat_k": None,
-                       "runs": [{"verdict": verdict, "messages": messages, "calls": [], "egress": []}]}
-    report = parse_report({"tests": [{"name": "t", "verdict": verdict, "variants": variants}]})
-    return CliResult([], exit_code, stdout, "", 0.1), report
+    obj = _fake_obj(key, verdict, messages)
+    assert qa_lib.schema_misses(obj) == []
+    return CliResult([], exit_code, stdout, "", 0.1), parse_report(obj)
 
 
 def _misses(key, res, report):
@@ -162,3 +172,28 @@ def test_keys_are_json_and_flagged_strict_readings_listed():
     for k in flagged:
         assert k["id"] in doc, f"{k['id']} is a strictest reading and must be listed in QA_CONTRACT.md"
     json.dumps([load_key(d) for _, d in CASES])
+
+
+def test_schema_check_catches_drift():
+    """The §15.6 schema check passes the pinned shape and flags each kind of drift."""
+    good = _fake_obj({"variants": {"baseline": "PASS", "concurrent": "PASS"}}, "PASS", [{"level": "note", "text": "n"}])
+    assert qa_lib.schema_misses(good) == []
+    import copy
+    bad = copy.deepcopy(good)
+    bad["tests"][0]["verdict"] = "PASS"
+    assert any("lowercase" in m for m in qa_lib.schema_misses(bad))
+    bad = copy.deepcopy(good)
+    bad["tests"][0]["variants"].reverse()
+    assert any("order" in m for m in qa_lib.schema_misses(bad))
+    bad = copy.deepcopy(good)
+    bad["tests"][0]["variants"][0]["runs"][0]["repeat"] = 0
+    assert any("1-based" in m for m in qa_lib.schema_misses(bad))
+    bad = copy.deepcopy(good)
+    del bad["totals"]["notes"]
+    assert any("totals" in m for m in qa_lib.schema_misses(bad))
+    bad = copy.deepcopy(good)
+    bad["tests"][0]["variants"][0]["runs"][0]["messages"] = [{"level": "warning", "text": "x"}]
+    assert any("messages" in m for m in qa_lib.schema_misses(bad))
+    bad = copy.deepcopy(good)
+    bad["tests"][0]["variants"][0]["runs"][0]["world_diffs"] = [{"at": "call 1", "paths": []}]
+    assert any("world_diffs" in m for m in qa_lib.schema_misses(bad))

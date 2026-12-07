@@ -1,0 +1,38 @@
+{
+ "id": "a25b_settle_window_longer",
+ "spec": "§15.1",
+ "about": "settle_ms 700 and a write at 400 ms: still inside the window, so attributed to the writer",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "landed \\d+ ms after the reply",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "world_diffs": {
+  "baseline": [
+   {
+    "at": "call #1",
+    "path": "files/late.txt"
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

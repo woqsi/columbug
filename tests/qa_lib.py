@@ -247,43 +247,78 @@ def closed_port() -> int:
     return port
 
 
-# --------------------------------------------------------------------------- report adapter
+# --------------------------------------------------------------------------- report (SPEC §15.6, pinned)
 
-def _as_list(x: Any, name_keys=("name", "variant", "id")) -> list[dict]:
-    """SPEC §10.2 pins the tree (test → variant → run) but not the container shape.
-    Accept a list of dicts, or a dict keyed by name."""
-    if x is None:
-        return []
-    if isinstance(x, dict):
-        out = []
-        for k, v in x.items():
-            v = dict(v) if isinstance(v, dict) else {"value": v}
-            if not any(nk in v for nk in name_keys):
-                v["name"] = k
-            out.append(v)
+FAULT_ORDER = ["baseline", "duplicate_call", "session_per_call", "second_process", "concurrent"]
+TOP_KEYS = {"columbug", "driver", "limits", "tests", "totals", "spend_usd"}
+TEST_KEYS = {"name", "file", "verdict", "variants"}
+VARIANT_KEYS = {"name", "description", "verdict", "skipped_reason", "passed", "runs_total", "pass_hat_k", "runs"}
+RUN_KEYS = {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd"}
+CALL_KEYS = {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text", "duration_ms", "process"}
+EGRESS_KEYS = {"host", "port", "attempts", "blocked", "where"}
+TOTAL_KEYS = {"pass", "fail", "error", "skipped", "notes"}
+LOWER_VERDICTS = {"pass", "fail", "error", "skipped"}
+
+
+def schema_misses(obj: Any) -> list[str]:
+    """Every deviation from the §15.6 field names and value shapes. Each one is a MISMATCH."""
+    out: list[str] = []
+
+    def keys(d, want, where):
+        if not isinstance(d, dict):
+            out.append(f"{where}: not an object")
+            return False
+        missing = want - set(d)
+        if missing:
+            out.append(f"{where}: missing {sorted(missing)}")
+        return True
+
+    if not keys(obj, TOP_KEYS, "top level"):
         return out
-    return [v for v in x if isinstance(v, dict)]
-
-
-def _first(d: dict, *keys, default=None):
-    for k in keys:
-        if k in d:
-            return d[k]
-    return default
-
-
-def _verdict(d: dict) -> str | None:
-    v = _first(d, "verdict", "status", "result", "outcome")
-    return v.upper() if isinstance(v, str) else None
-
-
-def _messages(d: dict) -> list[dict]:
-    out = []
-    for m in d.get("messages") or []:
-        if isinstance(m, dict):
-            out.append({"level": str(m.get("level", "")).lower(), "text": str(m.get("text", m.get("message", "")))})
-        else:
-            out.append({"level": "", "text": str(m)})
+    if obj.get("driver") not in ("scripted", "model"):
+        out.append(f"driver: {obj.get('driver')!r}")
+    if not isinstance(obj.get("limits"), list) or not any(LIMITS_EGRESS in str(x) for x in obj.get("limits") or []):
+        out.append("limits: must be a list holding the egress limitation line")
+    keys(obj.get("totals"), TOTAL_KEYS, "totals")
+    for ti, t in enumerate(obj.get("tests") or []):
+        if not keys(t, TEST_KEYS, f"tests[{ti}]"):
+            continue
+        if t.get("verdict") not in LOWER_VERDICTS:
+            out.append(f"tests[{ti}].verdict {t.get('verdict')!r} is not a lowercase verdict")
+        names = [v.get("name") for v in t.get("variants") or [] if isinstance(v, dict)]
+        order = [n for n in FAULT_ORDER if n in names]
+        if names != order or (names and names[0] != "baseline"):
+            out.append(f"tests[{ti}].variants order {names}: baseline first, then the §7 table order")
+        for vi, v in enumerate(t.get("variants") or []):
+            w = f"tests[{ti}].variants[{vi}]"
+            if not keys(v, VARIANT_KEYS, w):
+                continue
+            if v.get("verdict") not in LOWER_VERDICTS:
+                out.append(f"{w}.verdict {v.get('verdict')!r}")
+            if v.get("verdict") == "skipped" and not v.get("skipped_reason"):
+                out.append(f"{w}: skipped with no skipped_reason")
+            runs = v.get("runs") or []
+            if v.get("verdict") != "skipped" and v.get("runs_total") != len(runs):
+                out.append(f"{w}: runs_total {v.get('runs_total')} != {len(runs)} runs")
+            for ri, r in enumerate(runs):
+                wr = f"{w}.runs[{ri}]"
+                if not keys(r, RUN_KEYS, wr):
+                    continue
+                if r.get("repeat") != ri + 1:
+                    out.append(f"{wr}.repeat {r.get('repeat')!r}, want {ri + 1} (1-based, in order)")
+                for m in r.get("messages") or []:
+                    if not isinstance(m, dict) or m.get("level") not in ("fail", "error", "note") or not isinstance(m.get("text"), str):
+                        out.append(f"{wr}.messages: bad item {m!r:.80}")
+                        break
+                for ci, c in enumerate(r.get("calls") or []):
+                    if keys(c, CALL_KEYS, f"{wr}.calls[{ci}]") and c.get("process") not in ("A", "B"):
+                        out.append(f"{wr}.calls[{ci}].process {c.get('process')!r}")
+                for di, d in enumerate(r.get("world_diffs") or []):
+                    if not (isinstance(d, dict) and isinstance(d.get("paths"), list) and
+                            re.fullmatch(r"call #\d+|startup|shutdown", str(d.get("at")))):
+                        out.append(f"{wr}.world_diffs[{di}]: want {{at: 'call #n'|startup|shutdown, paths: [...]}}")
+                for ei, e in enumerate(r.get("egress") or []):
+                    keys(e, EGRESS_KEYS, f"{wr}.egress[{ei}]")
     return out
 
 
@@ -319,25 +354,23 @@ class TestReport:
     messages: list[dict]
 
 
+def _messages(d: dict) -> list[dict]:
+    return [{"level": str(m.get("level", "")), "text": str(m.get("text", ""))}
+            for m in d.get("messages") or [] if isinstance(m, dict)]
+
+
 def parse_report(obj: Any) -> list[TestReport]:
-    tests_raw = obj if isinstance(obj, list) else _first(obj, "tests", "results", default=[])
+    """Read the §15.6 report. Verdicts are compared upper-case internally."""
     tests = []
-    for t in _as_list(tests_raw):
+    for t in (obj.get("tests") if isinstance(obj, dict) else None) or []:
         variants = {}
-        for v in _as_list(_first(t, "variants", default=[])):
-            vname = str(_first(v, "name", "variant", "id"))
-            runs = []
-            for r in _as_list(_first(v, "runs", "repeats", default=[])):
-                runs.append(Run(_verdict(r), _messages(r), list(r.get("calls") or []),
-                                list(_first(r, "egress", "egress_attempts", default=[]) or []), r))
-            c = _first(v, "c", "passed")
-            n = _first(v, "n", "total")
-            if n is None and runs:
-                n = len(runs)
-                c = sum(1 for r in runs if r.verdict == "PASS")
-            phk = v.get("pass_hat_k", (v.get("stats") or {}).get("pass_hat_k", "MISSING"))
-            variants[vname] = Variant(vname, _verdict(v), runs, _messages(v), c, n, phk, v)
-        tests.append(TestReport(str(_first(t, "name", "id", default="")), _verdict(t), variants, _messages(t)))
+        for v in t.get("variants") or []:
+            runs = [Run((r.get("verdict") or "").upper() or None, _messages(r), list(r.get("calls") or []),
+                        list(r.get("egress") or []), r) for r in v.get("runs") or []]
+            variants[str(v.get("name"))] = Variant(str(v.get("name")), (v.get("verdict") or "").upper() or None, runs,
+                                                   [], v.get("passed"), v.get("runs_total"),
+                                                   v.get("pass_hat_k", "MISSING"), v)
+        tests.append(TestReport(str(t.get("name", "")), (t.get("verdict") or "").upper() or None, variants, []))
     return tests
 
 
@@ -460,6 +493,8 @@ def check_outputs(out: CaseOutcome, outdir: Path, key: dict, res: CliResult) -> 
         raw = jp.read_bytes()
         try:
             obj = json.loads(raw.decode("utf-8"))
+            for problem in schema_misses(obj):
+                out.add("MISMATCH", "--json schema (§15.6)", problem)
             report = parse_report(obj)
         except Exception as e:
             out.add("MISMATCH", "--json", f"not valid UTF-8 JSON: {type(e).__name__}: {e}")
@@ -551,6 +586,21 @@ def compare(key: dict, res: CliResult, report: list[TestReport] | None, out: Cas
         got = sum(len(r.egress) for r in v.runs) if v else None
         if got is None or (want == "some" and got < 1) or (isinstance(want, int) and got != want):
             out.add("MISMATCH", f"variant {vname} egress", f"want {want}, got {got}")
+    for vname, items in (key.get("world_diffs") or {}).items():
+        v = allv.get(vname)
+        diffs = v.runs[0].raw.get("world_diffs") or [] if v and v.runs else []
+        for it in items:
+            hit = any(d.get("at") == it["at"] and it["path"] in (d.get("paths") or []) for d in diffs if isinstance(d, dict))
+            if hit == it.get("absent", False):
+                kind = it.get("miss", "MISMATCH")
+                out.add(kind, f"variant {vname} world_diffs",
+                        f"{'unexpected' if hit else 'missing'} {it['path']} at {it['at']}: got {diffs!r:.300}")
+    for vname, items in (key.get("egress_entries") or {}).items():
+        v = allv.get(vname)
+        entries = v.runs[0].egress if v and v.runs else []
+        for it in items:
+            if not any(isinstance(e, dict) and all(e.get(k) == val for k, val in it.items()) for e in entries):
+                out.add("MISMATCH", f"variant {vname} egress", f"no entry matching {it}: got {entries!r:.300}")
     for vname, checks in (key.get("calls") or {}).items():
         v = allv.get(vname)
         calls = v.runs[0].calls if v and v.runs else []

@@ -19,6 +19,15 @@
    "every_run": false
   }
  ],
+ "egress_entries": {
+  "baseline": [
+   {
+    "host": "example.invalid",
+    "blocked": true,
+    "where": "startup"
+   }
+  ]
+ },
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,

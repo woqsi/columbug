@@ -1,0 +1,25 @@
+name: explain ignore
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  ignore:
+  - files/hidden.log
+script:
+- call: write_file
+  args:
+    name: seen.txt
+    text: s
+- call: write_file
+  args:
+    name: hidden.log
+    text: h
+expect:
+  world:
+  - 'False'

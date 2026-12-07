@@ -26,6 +26,20 @@
    "variant": "second_process"
   }
  ],
+ "calls": {
+  "second_process": [
+   {
+    "index": 0,
+    "field": "process",
+    "equals": "A"
+   },
+   {
+    "index": 1,
+    "field": "process",
+    "equals": "B"
+   }
+  ]
+ },
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,

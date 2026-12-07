@@ -1,0 +1,12 @@
+{
+ "id": "j04_check_knows_json",
+ "spec": "§15.3",
+ "about": "columbug check accepts json as a known name",
+ "flag": null,
+ "argv": [
+  "check",
+  "t.columbug.yaml"
+ ],
+ "exit": 0,
+ "server_never_started": true
+}

@@ -15,6 +15,14 @@
    "regex": false
   }
  ],
+ "world_diffs": {
+  "baseline": [
+   {
+    "at": "shutdown",
+    "path": "files/bye.txt"
+   }
+  ]
+ },
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,

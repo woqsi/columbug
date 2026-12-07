@@ -35,6 +35,25 @@
    "regex": false
   }
  ],
+ "calls": {
+  "baseline": [
+   {
+    "index": 0,
+    "field": "step",
+    "equals": null
+   },
+   {
+    "index": 0,
+    "field": "turn",
+    "equals": 1
+   },
+   {
+    "index": 0,
+    "field": "tool",
+    "equals": "write_file"
+   }
+  ]
+ },
  "exit": 0,
  "verdict": "PASS",
  "server_started": true

@@ -3,6 +3,14 @@
  "spec": "§6.1",
  "about": "before = the startup snapshot, so a start-up file is in before",
  "flag": null,
+ "world_diffs": {
+  "baseline": [
+   {
+    "at": "startup",
+    "path": "files/boot.log"
+   }
+  ]
+ },
  "exit": 0,
  "verdict": "PASS",
  "server_started": true,

@@ -1,0 +1,19 @@
+name: settle missed
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: save_later
+  args:
+    name: late.txt
+    delay_ms: 400
+- call: peek
+  args: {}
+settle_ms: 250

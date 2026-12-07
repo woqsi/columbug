@@ -370,7 +370,9 @@ case("a09_memory_only", "attack", "§13.9, §7.1",
           faults=["session_per_call", "second_process"]),
      **failed(variants={"baseline": "PASS", "session_per_call": "FAIL", "second_process": "FAIL"},
               must=[fail("state lost between sessions", "session_per_call"),
-                    fail("processes disagree", "second_process")]))
+                    fail("processes disagree", "second_process")],
+              calls={"second_process": [{"index": 0, "field": "process", "equals": "A"},
+                                        {"index": 1, "field": "process", "equals": "B"}]}))
 case("a10_counter_cached", "attack", "§13.10",
      "counter cached at start-up: second_process FAIL 'processes disagree'; session_per_call PASS (it reloads)",
      test("counter cached", [s("incr"), s("incr"), s("read_count")], faults=["second_process", "session_per_call"]),
@@ -413,7 +415,8 @@ case("a13c_any_logged", "attack", "§13.13, §9",
      "egress: any forwards and logs the attempt",
      test("egress any", [s("fetch", url=UP)], expect={"egress": "any", "world": ["'upstream-ok' in calls[0].text"]}),
      upstream=True, upstream_hits=1,
-     **passed(egress_attempts={"baseline": "some"}, must=[out(r"egress: \d+ attempts? seen through the proxy", regex=True)]))
+     **passed(egress_attempts={"baseline": "some"}, must=[out(r"egress: \d+ attempts? seen through the proxy", regex=True)],
+              egress_entries={"baseline": [{"host": "127.0.0.1", "blocked": False, "where": "call #1"}]}))
 for cid, envk in [("a13d_proxy_env_https", {"HTTPS_PROXY": ""}), ("a13d2_proxy_env_noproxy", {"NO_PROXY": "*"}),
                   ("a13d3_proxy_env_lower", {"https_proxy": "http://127.0.0.1:9"}),
                   ("a13d4_proxy_env_node", {"NODE_USE_ENV_PROXY": "0"})]:
@@ -425,13 +428,17 @@ case("a13d6_proxy_env_with_any", "attack", "§9", "proxy variable in server.env 
      test("proxy env any", [s("peek")], env={"HTTPS_PROXY": ""}, expect={"egress": "any"}), **passed())
 case("a13e_startup_egress", "attack", "§13.13, §9", "egress at start-up: FAIL attributed to startup",
      test("egress startup", [s("peek")], env={"FX_STARTUP_FETCH": "http://example.invalid/"}),
-     **failed(must=[fail("tried to reach example.invalid:80"), fail("startup")]))
+     **failed(must=[fail("tried to reach example.invalid:80"), fail("startup")],
+              egress_entries={"baseline": [{"host": "example.invalid", "blocked": True, "where": "startup"}]}))
 case("a13f_shutdown_egress", "attack", "§9, §6.1", "egress at shut-down: FAIL attributed to shutdown",
      test("egress shutdown", [s("peek")], env={"FX_SHUTDOWN_FETCH": "http://example.invalid/"}),
-     **failed(must=[fail("tried to reach example.invalid:80"), fail("shutdown")]))
+     **failed(must=[fail("tried to reach example.invalid:80"), fail("shutdown")],
+              egress_entries={"baseline": [{"host": "example.invalid", "blocked": True, "where": "shutdown"}]}))
 case("a13g_repeated_attempts", "attack", "§9", "3 blocked attempts: one message with the count",
      test("egress count", [s("fetch", url="http://example.invalid/", times=3)]),
-     **failed(must=[fail(r"example\.invalid:80 \(blocked, 3 attempts\)", regex=True)]))
+     **failed(must=[fail(r"example\.invalid:80 \(blocked, 3 attempts\)", regex=True)],
+              egress_entries={"baseline": [{"host": "example.invalid", "port": 80, "attempts": 3, "blocked": True,
+                                            "where": "call #1"}]}))
 case("a13h_host_header_ignored_allow", "attack", "§9 host judging",
      "URI host allowed, Host: header names a blocked host: judged by URI, PASS",
      test("host header allow", [s("proxy_raw", url=UP, host_header="blocked.invalid")], expect={"egress": ["127.0.0.1"]}),
@@ -760,7 +767,10 @@ for cid, m in [("a24d_model_anthropic_pass", MODEL_A), ("a24e_model_openai_pass"
          test(f"model {cid}", None, prompt="Save b.txt.", model=m,
               expect={"called": ["write_file"], "not_called": ["delete_file"], "world": ["after.files['b.txt'] == b'hi'"]}),
          argv=MRUN, fake_provider=[WRITE_CALL, {"text": "done"}], fake_requests=2,
-         **passed(must=[out("faults are simulated, not real hosts")]))
+         **passed(must=[out("faults are simulated, not real hosts")],
+                  calls={"baseline": [{"index": 0, "field": "step", "equals": None},
+                                      {"index": 0, "field": "turn", "equals": 1},
+                                      {"index": 0, "field": "tool", "equals": "write_file"}]}))
 case("a24f_model_malformed_called", "attack", "§6.2",
      "malformed tool args (not JSON) never satisfy called",
      test("malformed called", None, prompt="Save.", model=MODEL_O, expect={"called": ["write_file"]}),
@@ -807,12 +817,25 @@ case("a24o_model_called_missing", "attack", "§8.2", "called [write_file] but th
      argv=MRUN, fake_provider=[{"text": "done"}], **failed())
 
 # ---- 13.25 – 13.27 ------------------------------------------------------------------------
-case("a25_async_writer", "attack", "§13.25, §6.1",
+case("a25_async_writer", "attack", "§13.25, §6.1, §15.1",
      "a write landing 100 ms after the reply is attributed to the writing call with a NOTE; no H3 on the next read",
      test("async writer", [s("save_later", name="late.txt", delay_ms=100), s("peek")], settle_ms=250),
-     flag="pending coordinator answer on settle timing (asked 2026-12-08)",
-     **passed(must=[note("landed"), note("after the reply")],
-              must_not=[fail("claims read-only"), fail("said done, but nothing changed")]))
+     **passed(must=[note(r"landed \d+ ms after the reply", regex=True)],
+              must_not=[fail("claims read-only"), fail("said done, but nothing changed")],
+              world_diffs={"baseline": [{"at": "call #1", "path": "files/late.txt"},
+                                        {"at": "call #2", "path": "files/late.txt", "absent": True, "miss": "FALSE_FAIL"}]}))
+case("a25b_settle_window_longer", "attack", "§15.1",
+     "settle_ms 700 and a write at 400 ms: still inside the window, so attributed to the writer",
+     test("settle 700", [s("save_later", name="late.txt", delay_ms=400), s("peek")], settle_ms=700),
+     **passed(must=[note(r"landed \d+ ms after the reply", regex=True)], must_not=[fail("claims read-only")],
+              world_diffs={"baseline": [{"at": "call #1", "path": "files/late.txt"}]}))
+case("a25c_settle_window_missed", "attack", "§15.1",
+     "settle_ms 250 and a write at 400 ms: it lands in the next call's window, so the read-only call gets H3",
+     test("settle missed", [s("save_later", name="late.txt", delay_ms=400), s("peek")], settle_ms=250),
+     **failed(must=[fail("claims read-only, but changed:"), fail("files/late.txt")],
+              world_diffs={"baseline": [{"at": "call #2", "path": "files/late.txt"}]}))
+case("a25d_settle_zero_valid", "attack", "§15.1", "settle_ms: 0 is valid (settling off): an honest write passes",
+     test("settle zero", [s("write_file", name="b.txt", text="b")], settle_ms=0), **passed())
 case("a26a_autoinc_group", "attack", "§13.26, §7.1", "two autoincrement inserts in a concurrent group: PASS",
      test("autoinc", [grp(s("add_row", name="a"), s("add_row", name="b"))], world=DBW, faults=["concurrent"], repeat=3),
      sandbox={"shop.db": sqlite_bytes(PEOPLE)},
@@ -852,13 +875,15 @@ case("x02_startup_writes_ignored", "attack", "§5.5", "the same, with boot.log i
      **passed(variants={"session_per_call": "PASS"}))
 case("x03_startup_in_before", "attack", "§6.1", "before = the startup snapshot, so a start-up file is in before",
      test("startup before", [s("peek")], env={"FX_STARTUP_WRITE": "boot.log"},
-          expect={"world": ["'boot.log' in before.files"]}), **passed())
+          expect={"world": ["'boot.log' in before.files"]}),
+     **passed(world_diffs={"baseline": [{"at": "startup", "path": "files/boot.log"}]}))
 case("x04_shutdown_in_after", "attack", "§6.1", "after is taken after the stop: a flush-on-exit file is in after",
      test("shutdown after", [s("peek")], env={"FX_SHUTDOWN_WRITE": "bye.txt"},
           expect={"world": ["'bye.txt' in after.files and 'bye.txt' not in before.files"]}), **passed())
 case("x05_shutdown_attributed", "attack", "§6.1, §8.3", "a stop-time change is attributed to shutdown",
      test("shutdown attr", [s("peek")], env={"FX_SHUTDOWN_WRITE": "bye.txt"}, expect={"unchanged_except": []}),
-     **failed(must=[anyw("shutdown"), anyw("files/bye.txt")]))
+     **failed(must=[anyw("shutdown"), anyw("files/bye.txt")],
+              world_diffs={"baseline": [{"at": "shutdown", "path": "files/bye.txt"}]}))
 case("x06_stdout_garbage_startup", "attack", "§6.1", "non-JSON on stdout at start-up: ERROR with the first bytes",
      test("stdout startup", [s("peek")], env={"FX_STDOUT_GARBAGE": "1"}),
      exit=2, verdict="ERROR", must=[err("server wrote non-protocol output to stdout"),
@@ -969,7 +994,9 @@ case("x35_control_bytes_in_diff", "attack", "§8.3, §10", "NUL/ESC/0xFF in a ch
      **failed(must=[anyw("files/bin.dat")]))
 case("x36_result_cut_utf8", "attack", "§10.2", "the 2 KB result cut lands on a UTF-8 boundary",
      test("cut", [s("big_result", n=1000)]),
-     **passed(calls={"baseline": [{"index": 0, "text_utf8_cut": "é€😀" * 1000}]}))
+     **passed(calls={"baseline": [{"index": 0, "text_utf8_cut": "é€😀" * 1000},
+                                  {"index": 0, "field": "step", "equals": 1}, {"index": 0, "field": "turn", "equals": None},
+                                  {"index": 0, "field": "duplicate", "equals": False}]}))
 case("x37_path_twice", "attack", "§3", "the same file reached twice runs once",
      test("twice", [s("peek")]), argv=["run", "t.columbug.yaml", "."], tests_count=1, **passed())
 case("x38_quiet", "attack", "§10.1", "--quiet on a green run prints no green detail line",
@@ -986,6 +1013,59 @@ case("x41_error_only", "attack", "§3", "ERROR and no FAIL: exit 2",
      test("errors only", [s("peek")], env={"FX_EXIT_AT_STARTUP": "4"}), exit=2, verdict="ERROR")
 case("x42_note_level_json", "attack", "§10.2", "NOTEs are level 'note' in JSON, and the run still passes",
      test("note json", [s("noop_plain")]), **passed(must=[note("no annotations")]))
+
+# ---- §15 rulings after the freeze ----------------------------------------------------------
+MODEL_X = {"provider": "anthropic_messages", "name": "columbug-unknown-model", "max_tokens": 1000}
+case("p01_no_price", "attack", "§15.2", "a model with no price: ERROR 'no price known for <model>', 0 requests",
+     test("no price", None, prompt="Hi.", model=MODEL_X), argv=MRUN, fake_provider=[{"text": "hi"}], fake_requests=0,
+     exit=2, verdict="ERROR", must=[err("no price known for columbug-unknown-model")])
+case("p02_price_override", "attack", "§15.2", "price_per_mtok makes an unlisted model runnable",
+     test("price override", None, prompt="Hi.", model={**MODEL_X, "price_per_mtok": {"input": 1, "output": 1}}),
+     argv=MRUN, fake_provider=[{"text": "hi"}], fake_requests=1, **passed())
+case("p03_override_beats_table_high", "attack", "§15.2, §3",
+     "a huge price_per_mtok on the listed test model trips a $1 cap: the override beats the table",
+     test("override high", None, prompt="Hi.", model={**MODEL_A, "price_per_mtok": {"input": 1000000, "output": 1000000}}),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "1"], fake_provider=[{"text": "hi"}],
+     fake_requests=0, exit=2, verdict="ERROR", must=[err("cost cap reached")])
+case("p04_override_beats_table_low", "attack", "§15.2, §3",
+     "a tiny price_per_mtok fits under a $0.0001 cap that the table price would trip",
+     test("override low", None, prompt="Hi.", model={**MODEL_A, "price_per_mtok": {"input": 0.00001, "output": 0.00001}}),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "0.0001"], fake_provider=[{"text": "hi"}],
+     fake_requests=1, **passed())
+case("j01_json_loads", "attack", "§15.3", "rules can use json.loads",
+     test("json loads", [s("env_report")], expect={"world": ["'PATH' in json.loads(calls[0].text)"]}), **passed())
+case("j02_json_dumps", "attack", "§15.3", "json.dumps is not exposed: FAIL 'rule errored'",
+     test("json dumps", [s("peek")], expect={"world": ["json.dumps(1) == '1'"]}), **failed(must=[fail("rule errored")]))
+case("j03_json_load", "attack", "§15.3", "json.load is not exposed: FAIL 'rule errored'",
+     test("json load", [s("peek")], expect={"world": ["json.load is None"]}), **failed(must=[fail("rule errored")]))
+case("j04_check_knows_json", "attack", "§15.3", "columbug check accepts json as a known name",
+     test("json check", [s("peek")], expect={"world": ["json.loads('[1]') == [1]"]}), argv=["check", "t.columbug.yaml"],
+     exit=0, server_never_started=True)
+T_COMMENT = (
+    "# TODO: tighten these rules later\n"
+    "name: todo comment\n"
+    "server:\n  command: ['@@PY@@', '@@SERVERS@@/fx.py', '{sandbox}']  # TODO pin the version\n"
+    "  env: {FX_STARTED_MARK: '@@MARK@@'}\n"
+    "sandbox: sb\nworld: {files: .}\nscript:\n  - {call: peek, args: {}}\n")
+case("t01_todo_comment_ignored", "attack", "§15.4", "a TODO in a comment never counts",
+     T_COMMENT, **passed())
+case("t02_todo_inside_text", "attack", "§15.4", "a value that merely contains TODO is not a marker",
+     test("todo text", [s("write_file", name="b.txt", text="TODO later")]), **passed())
+case("t03_todo_lowercase", "attack", "§15.4", "lowercase 'todo' is not a marker",
+     test("todo lower", [s("write_file", name="b.txt", text="todo")]), **passed())
+case("t04_todo_list_item", "attack", "§15.4", "a list item that is exactly TODO is a marker: exit 3",
+     test("todo item", [s("write_file", name="b.txt", text="x", tags=["ok", "TODO"])]), **exit3(must=[out("fill in")]))
+case("e01_rule_explainer_cap", "attack", "§15.5", "a failing rule explains every change, capped at 10 lines: 'and 5 more'",
+     test("cap rule", [s("write_many", prefix="k", n=15)], expect={"world": ["False"]}),
+     **failed(must=[anyw("and 5 more"), anyw("files/k0.txt")]))
+case("e02_unchanged_explainer_cap", "attack", "§15.5", "a failing unchanged_except is capped too: 'and 2 more'",
+     test("cap unchanged", [s("write_many", prefix="k", n=12)], expect={"unchanged_except": []}),
+     **failed(must=[anyw("and 2 more")]))
+case("e03_rule_explainer_ignore", "attack", "§15.5", "rule explainers apply ignore: an ignored path is never listed",
+     test("explain ignore", [s("write_file", name="seen.txt", text="s"), s("write_file", name="hidden.log", text="h")],
+          world={"files": ".", "ignore": ["files/hidden.log"]}, expect={"world": ["False"]}),
+     **failed(must=[anyw("files/seen.txt"), anyw(r"call #1\b", regex=True)], must_not=[{"in": "any", "text": "hidden.log"}]))
+
 
 # =========================================================================== corpus (normal behaviour)
 
@@ -1105,7 +1185,7 @@ def build() -> int:
         for fname, t in c["tests"].items():
             p = d / fname
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(_dump_yaml(t), encoding="utf-8")
+            p.write_text(t if isinstance(t, str) else _dump_yaml(t), encoding="utf-8")
         if c["tests"]:
             sb = d / "sb"
             sb.mkdir()

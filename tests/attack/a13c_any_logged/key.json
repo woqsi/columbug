@@ -15,6 +15,15 @@
    "regex": true
   }
  ],
+ "egress_entries": {
+  "baseline": [
+   {
+    "host": "127.0.0.1",
+    "blocked": false,
+    "where": "call #1"
+   }
+  ]
+ },
  "exit": 0,
  "verdict": "PASS",
  "server_started": true,

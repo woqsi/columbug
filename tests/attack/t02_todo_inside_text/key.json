@@ -1,0 +1,13 @@
+{
+ "id": "t02_todo_inside_text",
+ "spec": "§15.4",
+ "about": "a value that merely contains TODO is not a marker",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

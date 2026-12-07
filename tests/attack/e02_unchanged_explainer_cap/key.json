@@ -1,0 +1,20 @@
+{
+ "id": "e02_unchanged_explainer_cap",
+ "spec": "§15.5",
+ "about": "a failing unchanged_except is capped too: 'and 2 more'",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "and 2 more",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}
