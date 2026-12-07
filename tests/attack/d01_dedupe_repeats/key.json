@@ -1,0 +1,34 @@
+{
+ "id": "d01_dedupe_repeats",
+ "spec": "§15.14",
+ "about": "the same H1 in 3 repeats: printed once in the text, kept in every JSON run",
+ "flag": null,
+ "runs": {
+  "baseline": [
+   0,
+   3
+  ]
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": true,
+   "variant": "baseline"
+  },
+  {
+   "in": "stdout",
+   "text": "said done, but nothing changed",
+   "count": 1
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

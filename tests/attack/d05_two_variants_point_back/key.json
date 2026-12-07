@@ -1,0 +1,30 @@
+{
+ "id": "d05_two_variants_point_back",
+ "spec": "§15.14",
+ "about": "two fault variants repeating baseline's FAIL both point back; the keyed text is printed once",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "duplicate_call": "FAIL",
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "min_count": 2
+  },
+  {
+   "in": "stdout",
+   "text": "said done, but nothing changed",
+   "count": 1
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

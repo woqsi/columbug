@@ -1,0 +1,31 @@
+{
+ "id": "d04_fault_only_fail_in_full",
+ "spec": "§15.14",
+ "about": "a FAIL that only a fault variant has is printed in full, never as 'same as baseline'",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "claims idempotent, but the second call changed:",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

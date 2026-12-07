@@ -1,0 +1,45 @@
+{
+ "id": "d02_same_as_baseline",
+ "spec": "§15.14",
+ "about": "a fault variant repeating baseline's FAIL prints 'same as baseline'; JSON keeps the full message",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "duplicate_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "said done, but nothing changed",
+   "count": 1
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false,
+   "variant": "baseline"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

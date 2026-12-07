@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 258 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones; egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 268 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d05` text de-duplication (§15.14), `o01–o05` TODO reporting (§15.15); egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -74,7 +74,7 @@ Nothing can reach a real model or the network. Blocked hosts are `.invalid`, and
 | `exit` | The expected exit code (§3). |
 | `verdict`, `variants` | The test verdict and the verdict per variant (PASS/FAIL/ERROR/SKIPPED). |
 | `runs`, `pass_hat_k` | `[c, n]` per variant, and the unrounded `pass_hat_k` (compared within 1e-9; `null` = null). |
-| `must`, `must_not` | Substrings, or `regex: true`. `in` is one of: `messages` (JSON messages, optionally of one `level` and `variant`), `stdout`, or `any` (both). `every_run` means every repeat must carry the text. |
+| `must`, `must_not` | Substrings, or `regex: true`; `count` / `min_count` pin how often the text appears (used for §15.14 and §15.15). `in` is one of: `messages` (JSON messages, optionally of one `level` and `variant`), `stdout`, or `any` (both). `every_run` means every repeat must carry the text. |
 | `calls` | Checks on the JSON call records: count, `duplicate` marks, the env key set, the 2 KB UTF-8 cut. |
 | `server_never_started` / `server_started` | Proved by a marker file the fixture writes at start-up. |
 | `fake_provider`, `fake_requests` | The model script for the local fake, and how many requests it may receive. |

@@ -1168,6 +1168,60 @@ case("m07_malformed_other_tool", "attack", "§6.2",
      **failed())
 
 
+# ---- §15.14 text de-duplication, §15.15 TODO reporting ---------------------------------------
+H1 = "said done, but nothing changed"
+case("d01_dedupe_repeats", "attack", "§15.14",
+     "the same H1 in 3 repeats: printed once in the text, kept in every JSON run",
+     test("dedupe repeats", [s("noop_write", text="x")], repeat=3),
+     **failed(runs={"baseline": (0, 3)},
+              must=[fail(H1, "baseline", every_run=True), {"in": "stdout", "text": H1, "count": 1}]))
+case("d02_same_as_baseline", "attack", "§15.14",
+     "a fault variant repeating baseline's FAIL prints 'same as baseline'; JSON keeps the full message",
+     test("same as baseline", [s("noop_write", text="x")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL"},
+              must=[out("same as baseline"), {"in": "stdout", "text": H1, "count": 1},
+                    fail(H1, "duplicate_call"), fail(H1, "baseline")]))
+case("d03_new_fail_not_collapsed", "attack", "§15.14",
+     "a variant with baseline's FAIL plus a new one: the repeat is 'same as baseline', the new FAIL prints in full",
+     test("new fail kept", [s("noop_write", text="x"), s("mem_put", key="k", value="v"), s("mem_get", key="k")],
+          faults=["session_per_call"]),
+     **failed(variants={"baseline": "FAIL", "session_per_call": "FAIL"},
+              must=[out("same as baseline"), out("state lost between sessions"), {"in": "stdout", "text": H1, "count": 1},
+                    fail("state lost between sessions", "session_per_call")]))
+case("d04_fault_only_fail_in_full", "attack", "§15.14",
+     "a FAIL that only a fault variant has is printed in full, never as 'same as baseline'",
+     test("fault only", [s("idem_append", name="log.txt", text="x")], faults=["duplicate_call"]),
+     **failed(variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+              must=[out("claims idempotent, but the second call changed:")],
+              must_not=[out("same as baseline")]))
+case("d05_two_variants_point_back", "attack", "§15.14",
+     "two fault variants repeating baseline's FAIL both point back; the keyed text is printed once",
+     test("two point back", [s("noop_write", text="x"), s("peek")], faults=["duplicate_call", "session_per_call"]),
+     **failed(variants={"baseline": "FAIL", "duplicate_call": "FAIL", "session_per_call": "FAIL"},
+              must=[{"in": "stdout", "text": "same as baseline", "min_count": 2}, {"in": "stdout", "text": H1, "count": 1}]))
+def _todo_args(n):
+    return {f"field{i:02d}": "TODO" for i in range(n)}
+case("o01_todo_cap", "attack", "§15.15", "25 TODOs: 20 'fill in' lines, then 'and 5 more', exit 3",
+     test("todo cap", [s("write_file", name="b.txt", text="x", **_todo_args(25))]),
+     **exit3(must=[{"in": "stdout", "text": r"fill in .+ in t\.columbug\.yaml:\d+", "regex": True, "count": 20},
+                   out("and 5 more")]))
+case("o02_todo_exactly_20", "attack", "§15.15", "exactly 20 TODOs: 20 lines, no 'and N more'",
+     test("todo 20", [s("write_file", name="b.txt", text="x", **_todo_args(20))]),
+     **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 20}], must_not=[out(r"and \d+ more", regex=True)]))
+case("o03_todo_21", "attack", "§15.15", "21 TODOs: 'and 1 more'",
+     test("todo 21", [s("write_file", name="b.txt", text="x", **_todo_args(21))]), **exit3(must=[out("and 1 more")]))
+case("o04_todo_across_files", "attack", "§15.15", "TODOs in two files are all reported before exit 3",
+     tests={"a.columbug.yaml": test("todo a", [s("write_file", name="b.txt", text="x", **_todo_args(3))]),
+            "b.columbug.yaml": {**test("todo b", [s("peek")]), "sandbox": "TODO", "repeat": "TODO"}},
+     argv=["run", "."],
+     **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 5},
+                   {"in": "stdout", "text": r"fill in .+ in a\.columbug\.yaml:\d+", "regex": True, "count": 3},
+                   {"in": "stdout", "text": r"fill in .+ in b\.columbug\.yaml:\d+", "regex": True, "count": 2}]))
+case("o05_todo_check_command", "attack", "§15.15", "check reports every TODO too",
+     test("todo check", [s("write_file", name="b.txt", text="x", **_todo_args(4))]), argv=["check", "t.columbug.yaml"],
+     **exit3(must=[{"in": "stdout", "text": "fill in ", "count": 4}]))
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",

@@ -1,0 +1,25 @@
+{
+ "id": "o01_todo_cap",
+ "spec": "§15.15",
+ "about": "25 TODOs: 20 'fill in' lines, then 'and 5 more', exit 3",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in .+ in t\\.columbug\\.yaml:\\d+",
+   "regex": true,
+   "count": 20
+  },
+  {
+   "in": "stdout",
+   "text": "and 5 more",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

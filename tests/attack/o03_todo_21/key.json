@@ -1,0 +1,19 @@
+{
+ "id": "o03_todo_21",
+ "spec": "§15.15",
+ "about": "21 TODOs: 'and 1 more'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "and 1 more",
+   "regex": false
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

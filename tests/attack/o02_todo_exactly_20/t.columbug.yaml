@@ -1,0 +1,36 @@
+name: todo 20
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: x
+    field00: TODO
+    field01: TODO
+    field02: TODO
+    field03: TODO
+    field04: TODO
+    field05: TODO
+    field06: TODO
+    field07: TODO
+    field08: TODO
+    field09: TODO
+    field10: TODO
+    field11: TODO
+    field12: TODO
+    field13: TODO
+    field14: TODO
+    field15: TODO
+    field16: TODO
+    field17: TODO
+    field18: TODO
+    field19: TODO

@@ -576,7 +576,12 @@ def compare(key: dict, res: CliResult, report: list[TestReport] | None, out: Cas
     for item in key.get("must", []):
         hays = _texts(item.get("in", "messages"), report, res, item.get("variant"), item.get("level"),
                       item.get("every_run", False))
-        if not all(_match(item, h) for h in hays):
+        if "count" in item or "min_count" in item:
+            n = sum(len(re.findall(item["text"], h)) if item.get("regex") else h.count(item["text"]) for h in hays)
+            want = item.get("count")
+            if (want is not None and n != want) or n < item.get("min_count", 0):
+                out.add(item.get("miss", "MISMATCH"), "must", f"{item}: found {n} times")
+        elif not all(_match(item, h) for h in hays):
             out.add(item.get("miss", "MISMATCH"), "must", f"{item}")
     for item in key.get("must_not", []):
         hays = _texts(item.get("in", "messages"), report, res, item.get("variant"), item.get("level"), False)

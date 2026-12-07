@@ -335,3 +335,43 @@ def test_init_through_symlinked_dir(tmp_path):
     _fill_todos(real / "ct")
     res = run_cli(["run", str(real / "ct"), "--faults", "none"], tmp_path)
     assert res.exit in (0, 1) and "server exited at startup" not in res.output, res.output[-3000:]
+
+
+# --------------------------------------------------------------------------- §15.14 / §15.16
+
+T_DUP_SAME = """name: junit keeps full text
+server: {command: ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]}
+sandbox: sb
+world: {files: .}
+script:
+  - {call: noop_write, args: {text: x}}
+faults: [duplicate_call]
+"""
+
+
+def test_dedupe_is_text_only_junit_and_timeline_keep_everything(tmp_path):
+    """§15.14: 'same as baseline' may replace the text, but JUnit's failure message for the fault variant
+    is the full first FAIL line, and the timeline keeps every event."""
+    _write_test(tmp_path, T_DUP_SAME)
+    r = run_cli(["run", "t.columbug.yaml", "--junit", "j.xml", "--timeline", "tl"], tmp_path)
+    assert r.exit == 1, r.output[-2000:]
+    cases = ET.parse(tmp_path / "j.xml").getroot().findall(".//testcase")
+    msgs = [c.find("failure").get("message", "") for c in cases if c.find("failure") is not None]
+    assert len(msgs) == 2, [c.attrib for c in cases]
+    assert all("said done, but nothing changed" in m for m in msgs), msgs
+    assert not any(m.strip() == "same as baseline" for m in msgs), msgs
+    assert len(list((tmp_path / "tl").iterdir())) == 2
+
+
+@pytest.mark.parametrize("cmd", [["touch", "{mark}"], ["{py}", "-c", "open('{mark}', 'w')"]],
+                         ids=["plain", "dash-option"])
+def test_init_without_double_dash(tmp_path, cmd):
+    """§15.16: a command without `--` before it: 'put `--` before your server command', exit 3, nothing started.
+    The dash-option form also checks that an option-looking server arg isn't eaten by the arg parser first."""
+    mark = tmp_path / "started.mark"
+    argv = [a.replace("{mark}", str(mark)).replace("{py}", fixture_python()) for a in cmd]
+    r = run_cli(["init", "--out", "ct", *argv], tmp_path)
+    assert r.exit == 3, (r.exit, r.output[-1500:])
+    assert "put `--` before your server command" in r.output, r.output[-1500:]
+    assert not mark.exists(), "init started the command"
+    assert not (tmp_path / "ct").exists() or not any((tmp_path / "ct").iterdir())

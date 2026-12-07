@@ -1,0 +1,19 @@
+{
+ "id": "o05_todo_check_command",
+ "spec": "§15.15",
+ "about": "check reports every TODO too",
+ "flag": null,
+ "argv": [
+  "check",
+  "t.columbug.yaml"
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "fill in ",
+   "count": 4
+  }
+ ],
+ "exit": 3,
+ "server_never_started": true
+}
