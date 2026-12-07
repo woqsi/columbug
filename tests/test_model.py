@@ -1,0 +1,98 @@
+# MIT License. Copyright (c) 2026 Woq. See LICENSE.
+import http.server
+import json
+import threading
+
+import pytest
+from conftest import messages
+
+from columbug.cli import main
+from columbug.config import load
+from columbug.engine import run_test
+from columbug.model import CostTracker, driver_factory
+
+
+class Fake:
+    """A fake provider: replies with one tool call, then a final text."""
+
+    def __init__(self, kind):
+        self.kind = kind
+        self.requests = []
+        fake = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fake.requests.append({"path": self.path, "body": body, "headers": dict(self.headers)})
+                out = fake.reply(body)
+                data = json.dumps(out).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def reply(self, body):
+        first = len(self.requests) % 2 == 1
+        if self.kind == "anthropic":
+            if first:
+                return {"content": [{"type": "tool_use", "id": "t1", "name": "write", "input": {"name": "a", "text": "x"}}],
+                        "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}}
+            return {"content": [{"type": "text", "text": "Done."}], "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 12, "output_tokens": 3}}
+        if first:
+            return {"output": [{"type": "function_call", "call_id": "c1", "name": "write",
+                                "arguments": json.dumps({"name": "a", "text": "x"})}], "usage": {"input_tokens": 10, "output_tokens": 5}}
+        return {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Done."}]}],
+                "usage": {"input_tokens": 12, "output_tokens": 3}}
+
+
+@pytest.mark.parametrize("kind,provider,env", [("anthropic", "anthropic_messages", "COLUMBUG_ANTHROPIC_BASE_URL"),
+                                               ("openai", "openai_responses", "COLUMBUG_OPENAI_BASE_URL")])
+def test_model_driver_with_fake_provider(make, monkeypatch, kind, provider, env):
+    fake = Fake(kind)
+    monkeypatch.setenv(env, fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-key-123")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-123")
+    body = (f"name: m\nworld: {{files: .}}\nprompt: write x to a\nmodel: {{provider: {provider}, name: columbug-test-model}}\n"
+            "expect:\n  called: [write]\n  not_called: [die]\n  world: [\"after.files['a'] == b'x'\"]\n")
+    cost = CostTracker(1.0)
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(cost))
+    assert tr.verdict == "PASS", messages(tr)
+    assert len(fake.requests) == 2
+    assert cost.spent == pytest.approx((22 + 8) / 1e6)
+    run = tr.variants[0].runs[0]
+    assert run.calls[0].turn == 1 and run.calls[0].ref().startswith("turn 1 / call #1 write")
+    sent = json.dumps(fake.requests[1]["body"])
+    assert "written" in sent
+    fake.srv.shutdown()
+
+
+def test_cost_cap_sends_nothing(make, monkeypatch, capsys):
+    fake = Fake("anthropic")
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-fake-key-123")
+    body = "name: m\nworld: {files: .}\nprompt: hi\nmodel: {provider: anthropic_messages, name: columbug-test-model}\nrepeat: 2\n"
+    p = make(body)
+    code = main(["run", str(p), "--driver", "model", "--max-usd", "0.0001"])
+    out = capsys.readouterr().out
+    assert code == 2
+    assert out.count("cost cap reached") >= 1
+    assert fake.requests == []
+    assert "sk-fake-key-123" not in out
+    fake.srv.shutdown()
+
+
+def test_unknown_model_price_is_error(make, monkeypatch):
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
+    body = "name: m\nworld: {files: .}\nprompt: hi\nmodel: {provider: anthropic_messages, name: some-new-model}\n"
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    assert tr.verdict == "ERROR"
+    assert any("no price known for some-new-model" in m for m in messages(tr, level="error"))
