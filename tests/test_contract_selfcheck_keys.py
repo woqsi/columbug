@@ -26,7 +26,7 @@ from qa_lib import CaseOutcome, CliResult, compare, iter_case_dirs, load_key, pa
 
 CASES = iter_case_dirs()
 IDS = [f"{s}/{d.name}" for s, d in CASES]
-DELIBERATE_UNKNOWN = {"ghost"}
+DELIBERATE_UNKNOWN = {"ghost", "TODO"}
 SPECIAL_COVERAGE = {28: "test_contract_special.py::test_init_*", 29: "test_contract_special.py::test_demo_*"}
 
 

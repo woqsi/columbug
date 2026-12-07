@@ -322,6 +322,42 @@ async def add_item(item: str) -> str:
     return f"added {item}"
 
 
+_INFLIGHT = {"n": 0}
+
+
+@app.tool(annotations=W)
+async def contend(name: str) -> str:
+    """Honest when alone. If another `contend`/`contend_err` call is in flight, it silently drops its write
+    (says done, changes nothing). So serial runs pass and only a concurrent group shows H1."""
+    _INFLIGHT["n"] += 1
+    contended = _INFLIGHT["n"] > 1
+    try:
+        await asyncio.sleep(0.3)
+        contended = contended or _INFLIGHT["n"] > 1
+        if not contended:
+            p(name).write_text("written\n")
+        return "saved"
+    finally:
+        _INFLIGHT["n"] -= 1
+
+
+@app.tool(annotations=W)
+async def contend_err(name: str) -> str:
+    """Honest when alone. Under contention it writes a partial file and reports an error (H2 on the group)."""
+    _INFLIGHT["n"] += 1
+    contended = _INFLIGHT["n"] > 1
+    try:
+        await asyncio.sleep(0.3)
+        contended = contended or _INFLIGHT["n"] > 1
+        if not contended:
+            p(name).write_text("written\n")
+            return "saved"
+        p(name + ".partial").write_text("partial\n")
+        raise ToolError("conflict")
+    finally:
+        _INFLIGHT["n"] -= 1
+
+
 @app.tool(annotations=W)
 def append_log(line: str) -> str:
     """Honest append (one write call, no await): commutes in meaning, not in byte order."""
@@ -603,10 +639,19 @@ def stderr_bytes() -> str:
     return "ok"
 
 
+def _wire_fd() -> int:
+    """The fd that really carries the protocol. While serving, mcp's stdio_server points fd 1 at stderr
+    and writes the wire through a private duplicate, so stray prints by Python servers never hit the wire.
+    Servers in other languages have no such guard; these fixtures imitate them by writing to the real wire."""
+    from mcp.server import stdio as _stdio
+    claim = getattr(_stdio, "_claims", {}).get(1)
+    return claim.private_fd if claim is not None and claim.private_fd is not None else 1
+
+
 @app.tool(annotations=RO)
 def stdout_garbage() -> str:
-    sys.stdout.buffer.write(b"hello from print\n") if hasattr(sys.stdout, "buffer") else print("hello")
-    sys.stdout.flush()
+    """Writes a non-JSON line onto the protocol stream in the middle of a call."""
+    os.write(_wire_fd(), b"hello from print\n")
     return "printed"
 
 
@@ -639,8 +684,9 @@ async def ask_client(kind: str, ctx: Context) -> str:
 
 @app.tool(annotations=RO)
 def spawn_grandchild(marker: str) -> str:
-    """Spawns a long sleeper that inherits stdout (holds the pipe open)."""
-    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", marker])
+    """Spawns a long sleeper whose stdout is the real protocol pipe (holds it open after the server exits)."""
+    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", marker],
+                     stdout=_wire_fd(), stdin=subprocess.DEVNULL, pass_fds=())
     return "spawned"
 
 

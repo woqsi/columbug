@@ -31,8 +31,8 @@
  "must": [
   {
    "in": "stdout",
-   "text": "faults are simulated, not real hosts",
-   "regex": false
+   "text": "(?i)faults are simulated, not real hosts",
+   "regex": true
   }
  ],
  "calls": {

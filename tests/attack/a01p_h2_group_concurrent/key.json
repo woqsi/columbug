@@ -1,9 +1,10 @@
 {
  "id": "a01p_h2_group_concurrent",
- "spec": "§8.1 groups",
- "about": "every call in a concurrent group errored and the world changed: H2 on the group",
+ "spec": "§8.1 groups, §7.1, §15.13",
+ "about": "two calls that write a partial file and report an error only under contention: H2 on the concurrent group",
  "flag": null,
  "variants": {
+  "baseline": "PASS",
   "concurrent": "FAIL"
  },
  "must": [
@@ -14,6 +15,20 @@
    "regex": false,
    "every_run": false,
    "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "serial baseline failed",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "variant": "concurrent",
+   "text": "lost write"
   }
  ],
  "exit": 1,

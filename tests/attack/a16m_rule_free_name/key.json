@@ -6,8 +6,8 @@
  "must": [
   {
    "in": "stdout",
-   "text": "did you mean",
-   "regex": false
+   "text": "(?i)did you mean",
+   "regex": true
   }
  ],
  "exit": 3,

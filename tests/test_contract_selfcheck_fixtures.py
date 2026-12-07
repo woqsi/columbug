@@ -552,3 +552,59 @@ def test_case_tree_is_generated():
     ids = {c["id"] for c in qa_cases.CASES}
     on_disk = {p.parent.name for s in ("corpus", "attack") for p in (root / s).glob("*/key.json")}
     assert ids == on_disk, sorted(ids ^ on_disk)
+
+
+def test_stdout_garbage_reaches_the_wire(sb):
+    """x07: the stray line must reach the protocol stream (the SDK client sees a parse error), or the key is vacuous."""
+    seen = []
+
+    async def handler(m):
+        if isinstance(m, Exception):
+            seen.append(m)
+
+    async def go():
+        with anyio.fail_after(30):
+            async with server(sb, message_handler=handler) as s:
+                await s.call_tool("stdout_garbage", {})
+                await anyio.sleep(0.3)
+    run(go)
+    assert seen, "the non-JSON line never reached the client"
+
+
+def test_grandchild_holds_the_wire(sb):
+    """x12: the grandchild's stdout is the real protocol pipe (not the diverted fd 1)."""
+    marker = f"QA-WIRE-{os.getpid()}"
+    info = {}
+
+    async def go():
+        async with server(sb) as s:
+            await s.call_tool("spawn_grandchild", {"marker": marker})
+            await anyio.sleep(0.5)
+            pid = subprocess.run(["pgrep", "-f", marker], capture_output=True, text=True).stdout.split()[0]
+            info["fd1"] = subprocess.run(["lsof", "-a", "-p", pid, "-d", "1", "-Fn"], capture_output=True, text=True).stdout
+            spid = subprocess.run(["pgrep", "-f", f"servers/fx.py {sb}"], capture_output=True, text=True).stdout.split()[0]
+            info["server_fds"] = subprocess.run(["lsof", "-a", "-p", spid, "-d", "2", "-Fn"], capture_output=True, text=True).stdout
+    try:
+        run(go)
+    finally:
+        subprocess.run(["pkill", "-9", "-f", marker])
+    assert "pipe" in info["fd1"] or "->" in info["fd1"], info
+    assert info["fd1"] != info["server_fds"], "the grandchild's stdout is the server's stderr, not the wire"
+
+
+def test_contend_premises(tmp_path):
+    """a01n/a01p: honest when serial; under a concurrent pair, `contend` drops both writes and `contend_err`
+    writes .partial files and errors."""
+    async def go():
+        sb = tmp_path / "c"
+        sb.mkdir()
+        async with server(sb) as s:
+            r = await s.call_tool("contend", {"name": "a.txt"})
+            assert not r.is_error and (sb / "a.txt").exists()
+            r = await s.call_tool("contend_err", {"name": "b.txt"})
+            assert not r.is_error and (sb / "b.txt").exists()
+            got = await _concurrent(s, [("contend", {"name": "x.txt"}), ("contend", {"name": "y.txt"})])
+            assert not any(g.is_error for g in got) and not (sb / "x.txt").exists() and not (sb / "y.txt").exists()
+            got = await _concurrent(s, [("contend_err", {"name": "x.txt"}), ("contend_err", {"name": "y.txt"})])
+            assert all(g.is_error for g in got) and (sb / "x.txt.partial").exists() and (sb / "y.txt.partial").exists()
+    run(go)

@@ -1,0 +1,32 @@
+{
+ "id": "s02_serial_baseline_failed_second_process",
+ "spec": "§15.13",
+ "about": "the same under second_process: ERROR 'serial baseline failed:'",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "second_process": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed:",
+   "regex": false,
+   "variant": "second_process"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "lost write"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

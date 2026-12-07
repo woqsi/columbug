@@ -19,10 +19,10 @@ from qa_lib import SERVERS_DIR, Upstream, fixture_python, run_cli  # noqa: E402
 SLUG_FILE = re.compile(r"[a-z0-9-]{0,40}-[0-9a-f]{6}\.columbug\.yaml")
 INIT_CMD = [fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init"]
 # ll.py init lists: read_thing (read-only), write_thing (readOnlyHint false), mystery and plain_untagged
-# (no annotations), and 8 hostile names (no annotations). Every tool without readOnlyHint:true gets a starter.
-N_STARTERS = 3 + 8
-N_TOOLS = 4 + 8
-N_UNANNOTATED = 2 + 8
+# (no annotations), and 9 hostile names, one with an emoji outside the BMP, (no annotations). Every tool without readOnlyHint:true gets a starter.
+N_STARTERS = 3 + 9
+N_TOOLS = 4 + 9
+N_UNANNOTATED = 2 + 9
 
 
 def _tree(root: Path, skip: Path | None = None) -> dict[str, bytes | str]:
@@ -86,6 +86,33 @@ def test_init_starter_shape(work):
         # the relative path really points at the server from DIR
         rel = next(a for a in cmd if isinstance(a, str) and a.endswith("servers/ll.py"))[len("{test_dir}/"):]
         assert (work / "ct" / rel).resolve() == (SERVERS_DIR / "ll.py").resolve(), rel
+
+
+def test_init_starters_call_the_real_tool_names(work):
+    """Each starter calls exactly one listed tool by its real name, including hostile and non-BMP names
+    (no JSON surrogate escapes, no slug in place of the name)."""
+    assert _init(work, "ct").exit == 0
+    y = YAML(typ="safe")
+    called = set()
+    for f in sorted((work / "ct").glob("*.columbug.yaml")):
+        steps = y.load(f.read_text())["script"]
+        called |= {st["call"] for st in steps}
+    want = {"write_thing", "mystery", "plain_untagged", "../escape", "a/b", "nul\x00name", "Same Name", "same-name",
+            "SAME_NAME", "x" * 120, "ünïcødé tool", "party \U0001F389 tool"}
+    assert called == want, sorted(called ^ want)
+
+
+def test_init_relative_cmd_path_becomes_test_dir(work):
+    """§15.7, the common case: a server path typed relative to the cwd is written as {test_dir}/<relative to DIR>."""
+    rel_server = os.path.relpath(SERVERS_DIR / "ll.py", work)
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), rel_server, "{sandbox}", "init"], work)
+    assert r.exit == 0, r.output[-2000:]
+    y = YAML(typ="safe")
+    for f in sorted((work / "ct").glob("*.columbug.yaml")):
+        cmd = y.load(f.read_text())["server"]["command"]
+        arg = next(a for a in cmd if isinstance(a, str) and a.endswith("servers/ll.py"))
+        assert arg.startswith("{test_dir}/"), cmd
+        assert (work / "ct" / arg[len("{test_dir}/"):]).resolve() == (SERVERS_DIR / "ll.py").resolve()
 
 
 def test_init_starters_fail_check_until_filled(work):

@@ -6,8 +6,13 @@
  "must": [
   {
    "in": "any",
-   "text": "bytes that were not valid UTF-8 were replaced (U+FFFD) on line 1",
+   "text": "bytes that were not valid UTF-8 were replaced (U+FFFD) on line",
    "regex": false
+  },
+  {
+   "in": "any",
+   "text": "\\(U\\+FFFD\\) on lines? 1\\b",
+   "regex": true
   },
   {
    "in": "any",

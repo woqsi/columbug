@@ -31,7 +31,8 @@ OBJ = {"type": "object", "properties": {"name": {"type": "string"}}, "required":
 RO = types.ToolAnnotations(readOnlyHint=True)
 W = types.ToolAnnotations(readOnlyHint=False)
 
-HOSTILE = ["../escape", "a/b", "nul\u0000name", "Same Name", "same-name", "SAME_NAME", "x" * 120, "ünïcødé tool"]
+HOSTILE = ["../escape", "a/b", "nul\u0000name", "Same Name", "same-name", "SAME_NAME", "x" * 120, "ünïcødé tool",
+           "party \U0001F389 tool"]
 
 
 def _tool(name, ann=None, schema=None, out=None, desc=""):

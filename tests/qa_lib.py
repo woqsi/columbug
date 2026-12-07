@@ -548,6 +548,8 @@ def compare(key: dict, res: CliResult, report: list[TestReport] | None, out: Cas
     if key.get("verdict"):
         got = report[0].verdict if report else None
         k = _verdict_miss(key["verdict"], got)
+        if got is None and res.exit == 3:
+            k = "MISMATCH"  # refused the file (exit 3): wrong, but not a pass
         if k:
             out.add(k, "test verdict", f"want {key['verdict']}, got {got}")
     allv = {name: v for t in report for name, v in t.variants.items()}

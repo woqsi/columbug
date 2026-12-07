@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 247 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution; egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 251 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12); egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -115,6 +115,15 @@ Keys also check content in `world_diffs` (`world_diffs`: a path at a given `at`,
 | `a23a_env_exact` | `NO_PROXY`/`no_proxy` must be absent, not empty ("clears" plus "nothing else"). The OS-added `__CF_USER_TEXT_ENCODING` (macOS) is tolerated. |
 | `a23e_inherited_api_key_redacted` | Even when the server itself prints an inherited API key, it never appears in JSON, timeline or JUnit. |
 | `x17_fifo_startup`, `x19_socket_startup`, `x24_symlink_value` | The `fifo` / `socket` / `symlink -> target` world values are `str` (rules compare to `'fifo'`, not `b'fifo'`). |
+
+## Phase 2 fixture lessons
+
+- **mcp 2.3's `stdio_server` diverts fd 1 to stderr while serving**, and writes the wire through a private duplicate fd. So a Python fixture's `print()` never reaches the protocol stream.
+  - `stdout_garbage` and `spawn_grandchild` now write to the real wire fd (`_wire_fd()`), imitating servers in other languages, which have no such guard.
+  - Premise tests prove that the line reaches the client, and that the grandchild's stdout is the wire.
+- **H1 judges the world after `ignore`, and only inside the sandbox.** A write that lands only in an ignored path, or outside the sandbox (`cwd: {test_dir}`), is "nothing changed". Keys that write there carry `no_change: true`, and `a21i` keys the H1 itself.
+- **The group H-checks (§8.1) are only reachable when the serial baselines pass (§15.13).** The `contend`/`contend_err` tools are honest when run serially, and drop writes or error only while another call is in flight.
+- **Barrier (§13.27, §15.13):** the barrier waits at most 1.5 s, which is under `timeout_s: 5`, then proceeds. It records "alone"/"met" in its **result text**, not in the world, because a world marker would make every serial baseline differ from the concurrent run (a false "lost write"). The rule `all(c.text == 'met' for c in calls)` is `only: [concurrent]`.
 
 ## Not covered, and why
 

@@ -20,6 +20,7 @@ script:
   args:
     name: hidden.log
     text: h
+  no_change: true
 expect:
   world:
   - 'False'

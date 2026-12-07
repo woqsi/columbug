@@ -1,0 +1,22 @@
+{
+ "id": "t05_call_todo_runs",
+ "spec": "§15.12",
+ "about": "call: TODO is exempt from the TODO marker: it runs and is FAIL 'unknown tool TODO', never exit 3",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool TODO",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "id": "s01_serial_baseline_failed",
+ "spec": "§15.13",
+ "about": "the serial baselines FAIL (H1 inside the group): concurrent is ERROR 'serial baseline failed: <first message>', never PASS and never 'lost write'",
+ "flag": null,
+ "variants": {
+  "baseline": "FAIL",
+  "concurrent": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed:",
+   "regex": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "lost write"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -15,6 +15,7 @@ script:
   args:
     name: rel.txt
     text: r
+  no_change: true
 expect:
   world:
   - "'rel.txt' not in after.files"

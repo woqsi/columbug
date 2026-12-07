@@ -16,5 +16,6 @@ script:
   args:
     name: b.txt
     text: b
+  no_change: true
 expect:
   unchanged_except: []

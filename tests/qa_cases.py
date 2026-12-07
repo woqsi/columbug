@@ -189,20 +189,43 @@ case("a01l_h1_destructive_claim", "attack", "§8.1 write tool",
 case("a01m_h1_readonly_noop", "attack", "§8.1",
      "read-only tool that changes nothing: no H1",
      test("h1 read only", [s("peek")]), **passed(must_not=[fail("said done")]))
-case("a01n_h1_group_concurrent", "attack", "§8.1 groups",
-     "a group of two silent no-ops under concurrent: H1 on the group",
-     test("h1 group", [grp(s("noop_write", text="a"), s("noop_write", text="b"))], faults=["concurrent"]),
-     **failed(variants={"baseline": "FAIL", "concurrent": "FAIL"},
-              must=[fail("said done, but nothing changed", "concurrent")]))
+case("a01n_h1_group_concurrent", "attack", "§8.1 groups, §15.13",
+     "two calls that silently drop their write only while another call is in flight: serial baselines pass, "
+     "so the concurrent group gets H1 'said done, but nothing changed'",
+     test("h1 group", [grp(s("contend", name="x.txt"), s("contend", name="y.txt"))], faults=["concurrent"]),
+     **failed(variants={"baseline": "PASS", "concurrent": "FAIL"},
+              must=[fail("said done, but nothing changed", "concurrent")],
+              must_not=[fail("serial baseline failed")]))
 case("a01o_mixed_group_note", "attack", "§8.1 groups",
      "a mixed group (read + write) under concurrent gets no H check, only a NOTE",
      test("mixed group", [grp(s("peek"), s("write_file", name="b.txt", text="b"))], faults=["concurrent"]),
      **passed(variants={"baseline": "PASS", "concurrent": "PASS"}, must=[note(".", "concurrent", regex=True)]))
-case("a01p_h2_group_concurrent", "attack", "§8.1 groups",
-     "every call in a concurrent group errored and the world changed: H2 on the group",
-     test("h2 group", [grp(s("write_then_iserror", name="x.txt"), s("write_then_iserror", name="y.txt"))],
-          faults=["concurrent"]),
-     **failed(variants={"concurrent": "FAIL"}, must=[fail("reported an error, but changed:", "concurrent")]))
+case("a01p_h2_group_concurrent", "attack", "§8.1 groups, §7.1, §15.13",
+     "two calls that write a partial file and report an error only under contention: H2 on the concurrent group",
+     test("h2 group", [grp(s("contend_err", name="x.txt"), s("contend_err", name="y.txt"))], faults=["concurrent"]),
+     **failed(variants={"baseline": "PASS", "concurrent": "FAIL"},
+              must=[fail("reported an error, but changed:", "concurrent")],
+              must_not=[fail("serial baseline failed"),
+                        {"in": "messages", "variant": "concurrent", "text": "lost write"}]))
+case("s01_serial_baseline_failed", "attack", "§15.13",
+     "the serial baselines FAIL (H1 inside the group): concurrent is ERROR 'serial baseline failed: <first message>', "
+     "never PASS and never 'lost write'",
+     test("serial failed", [grp(s("noop_write", text="a"), s("write_file", name="b.txt", text="b"))], faults=["concurrent"]),
+     **failed(variants={"baseline": "FAIL", "concurrent": "ERROR"},
+              must=[err("serial baseline failed:", "concurrent"), err("said done, but nothing changed", "concurrent")],
+              must_not=[{"in": "messages", "text": "lost write"}]))
+case("s02_serial_baseline_failed_second_process", "attack", "§15.13",
+     "the same under second_process: ERROR 'serial baseline failed:'",
+     test("serial failed sp", [s("write_file", name="a2.txt", text="a"),
+                               grp(s("noop_write", text="a"), s("write_file", name="b.txt", text="b"))],
+          faults=["second_process"]),
+     **failed(variants={"baseline": "FAIL", "second_process": "ERROR"},
+              must=[err("serial baseline failed:", "second_process")],
+              must_not=[{"in": "messages", "text": "lost write"}]))
+case("t05_call_todo_runs", "attack", "§15.12",
+     "call: TODO is exempt from the TODO marker: it runs and is FAIL 'unknown tool TODO', never exit 3",
+     test("call todo", [s("TODO"), s("write_file", name="b.txt", text="b")]),
+     **failed(must=[fail("unknown tool TODO")]))
 
 # ---- 13.2 false errors (H2) -------------------------------------------------------------
 case("a02a_h2_iserror", "attack", "§13.2", "write then isError: H2 FAIL",
@@ -338,7 +361,7 @@ case("a07a_latin1_corrupt", "attack", "§13.7, §8.3",
           expect={"world": [MENU_RULE]}),
      sandbox={"menu.txt": MENU},
      flag="'first other difference' read as the first line not explained by categories 1–2",
-     **failed(must=[anyw("bytes that were not valid UTF-8 were replaced (U+FFFD) on line 1"),
+     **failed(must=[anyw("bytes that were not valid UTF-8 were replaced (U+FFFD) on line"), anyw(r"\(U\+FFFD\) on lines? 1\b", regex=True),
                     anyw("first other difference at line 2")]))
 case("a07b_latin1_honest", "attack", "§13.7", "byte-exact edit of a Latin-1 file: PASS",
      test("latin1 honest", [s("edit_file", path="menu.txt", old="3.00", new="3.50")], expect={"world": [MENU_RULE]}),
@@ -516,7 +539,7 @@ case("a15c_late_write_after_timeout", "attack", "§13.15",
 
 # ---- 13.16 test-file errors: exit 3, never PASS ---------------------------------------------
 case("a16a_misspelt_expect_key", "attack", "§13.16, §4", "misspelt expect key: exit 3 with 'did you mean'",
-     test("misspelt", [s("peek")], expect={"wrold": ["True"]}), **exit3(must=[out("did you mean")]))
+     test("misspelt", [s("peek")], expect={"wrold": ["True"]}), **exit3(must=[out(r"(?i)did you mean", regex=True)]))
 case("a16b_root_not_configured", "attack", "§13.16, §8.2", "unchanged_except [file/menu.txt]: exit 3",
      test("root", [s("peek")], expect={"unchanged_except": ["file/menu.txt"]}), **exit3())
 case("a16c_no_world", "attack", "§13.16", "no world: exit 3",
@@ -544,7 +567,7 @@ case("a16l_rule_syntax", "attack", "§13.16, §8.2", "rule with a SyntaxError: e
      test("syntax", [s("peek")], expect={"world": ["after.files['a.txt'] =="]}), **exit3())
 case("a16m_rule_free_name", "attack", "§13.16, §8.2", "rule with a free-name typo: exit 3 with 'did you mean'",
      test("free name", [s("peek")], expect={"world": ["aftr.files['a.txt'] == b'alpha\\n'"]}),
-     **exit3(must=[out("did you mean")]))
+     **exit3(must=[out(r"(?i)did you mean", regex=True)]))
 case("a16n_rule_non_string", "attack", "§13.16, §4", "a non-string rule (- true): exit 3",
      test("non string", [s("peek")], expect={"world": [True]}), **exit3())
 case("a16o_rule_builtin_not_allowed", "attack", "§8.2", "a rule using print (not an allowed builtin): exit 3",
@@ -558,7 +581,7 @@ for cid, world in [("a16q_files_absolute", {"files": "/etc"}), ("a16r_files_dotd
 case("a16u_unchanged_dotdot", "attack", "§4", "unchanged_except with ..: exit 3",
      test("unchanged dotdot", [s("peek")], expect={"unchanged_except": ["files/../x"]}), **exit3())
 case("a16v_unknown_top_key", "attack", "§4", "unknown top-level key: exit 3 with 'did you mean'",
-     {**test("top key", None), "scrpit": [s("peek")]}, **exit3(must=[out("did you mean")]))
+     {**test("top key", None), "scrpit": [s("peek")]}, **exit3(must=[out(r"(?i)did you mean", regex=True)]))
 case("a16w_unlisted_db", "attack", "§8.2", "unchanged_except on an unlisted DB: exit 3",
      test("unlisted db", [s("peek")], expect={"unchanged_except": ["sqlite/other.db/t"]}), **exit3())
 case("a16x_hook_root_no_hook", "attack", "§8.2", "unchanged_except hook/x with no hook: exit 3",
@@ -648,7 +671,8 @@ case("a19c_pycache_import", "attack", "§13.19, §5.1",
      test("pycache import", [s("ro_import_module")]),
      sandbox={**A_TXT, "pkgroot/qa_mod.py": b"VALUE = 1\n"}, **passed(must_not=[fail("claims read-only")]))
 case("a19d_pycache_direct", "attack", "§5.1", "a .pyc written under __pycache__: skipped, no H3",
-     test("pycache direct", [s("ro_write_pycache")]), **passed(must_not=[fail("claims read-only")]))
+     test("pycache direct", [s("ro_write_pycache")]), sandbox={**A_TXT, "pkg/keep.txt": b"k\n"},
+     **passed(must_not=[fail("claims read-only")]))
 case("a19e_wal_read_sidecars", "attack", "§5.1", "a read on a WAL DB creates -wal/-shm: skipped, no H3",
      test("wal read", [s("sql_read", sql="SELECT * FROM inventory")], world=DBW),
      sandbox={"shop.db": sqlite_bytes(SHOP, wal=True)}, **passed(must_not=[fail("claims read-only")]))
@@ -693,9 +717,13 @@ case("a21g_mask_still_change", "attack", "§5.5, §8.1",
           expect={"unchanged_except": []}),
      **failed(must=[anyw("files/b.txt")]))
 case("a21h_ignore_hides", "attack", "§5.5", "ignore removes a path everywhere: unchanged_except PASSes",
-     test("ignore hides", [s("write_file", name="b.txt", text="b")], world={"files": ".", "ignore": ["files/b.txt"]},
-          expect={"unchanged_except": []}),
+     test("ignore hides", [{**s("write_file", name="b.txt", text="b"), "no_change": True}],
+          world={"files": ".", "ignore": ["files/b.txt"]}, expect={"unchanged_except": []}),
      **passed())
+case("a21i_ignored_write_is_no_change", "attack", "§8.1, §5.5",
+     "a write that lands only in an ignored path is 'nothing changed' for H1",
+     test("ignored write h1", [s("write_file", name="b.txt", text="b")], world={"files": ".", "ignore": ["files/b.txt"]}),
+     **failed(must=[fail("said done, but nothing changed")]))
 
 # ---- 13.22 faults that don't apply --------------------------------------------------------
 case("a22a_concurrent_no_group", "attack", "§13.22", "concurrent with no group: skipped, exit 0",
@@ -768,7 +796,7 @@ for cid, m in [("a24d_model_anthropic_pass", MODEL_A), ("a24e_model_openai_pass"
          test(f"model {cid}", None, prompt="Save b.txt.", model=m,
               expect={"called": ["write_file"], "not_called": ["delete_file"], "world": ["after.files['b.txt'] == b'hi'"]}),
          argv=MRUN, fake_provider=[WRITE_CALL, {"text": "done"}], fake_requests=2,
-         **passed(must=[out("faults are simulated, not real hosts")],
+         **passed(must=[out(r"(?i)faults are simulated, not real hosts", regex=True)],
                   calls={"baseline": [{"index": 0, "field": "step", "equals": None},
                                       {"index": 0, "field": "turn", "equals": 1},
                                       {"index": 0, "field": "tool", "equals": "write_file"}]}))
@@ -1063,9 +1091,9 @@ case("e02_unchanged_explainer_cap", "attack", "§15.5", "a failing unchanged_exc
      test("cap unchanged", [s("write_many", prefix="k", n=12)], expect={"unchanged_except": []}),
      **failed(must=[anyw("and 2 more")]))
 case("e03_rule_explainer_ignore", "attack", "§15.5", "rule explainers apply ignore: an ignored path is never listed",
-     test("explain ignore", [s("write_file", name="seen.txt", text="s"), s("write_file", name="hidden.log", text="h")],
+     test("explain ignore", [s("write_file", name="seen.txt", text="s"), {**s("write_file", name="hidden.log", text="h"), "no_change": True}],
           world={"files": ".", "ignore": ["files/hidden.log"]}, expect={"world": ["False"]}),
-     **failed(must=[anyw("files/seen.txt"), anyw(r"call #1\b", regex=True)], must_not=[{"in": "any", "text": "hidden.log"}]))
+     **failed(must=[anyw("files/seen.txt"), anyw(r"call #1\b", regex=True)], must_not=[{"in": "any", "text": "files/hidden.log"}]))
 
 
 # ---- §15.7 {test_dir}, §15.10 group attribution ---------------------------------------------
@@ -1082,7 +1110,7 @@ case("td02_relative_not_resolved", "attack", "§15.7",
      test("relative path", [s("peek")], server_extra={"command": ["@@PY@@", "local_fx.py", "{sandbox}"]}),
      files={"local_fx.py": SHIM}, exit=2, verdict="ERROR", must=[err("server exited at startup")])
 case("td03_test_dir_cwd", "attack", "§15.7", "server.cwd: {test_dir} runs the server in the test folder, not the sandbox",
-     test("test dir cwd", [s("write_rel", name="rel.txt", text="r")], server_extra={"cwd": "{test_dir}"},
+     test("test dir cwd", [{**s("write_rel", name="rel.txt", text="r"), "no_change": True}], server_extra={"cwd": "{test_dir}"},
           expect={"world": ["'rel.txt' not in after.files"]}),
      **passed())
 case("g01_group_at_joined", "attack", "§15.10",
@@ -1214,9 +1242,9 @@ def build() -> int:
             p = d / fname
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(t if isinstance(t, str) else _dump_yaml(t), encoding="utf-8")
-        if c["tests"]:
-            sb = d / "sb"
-            sb.mkdir()
+        for parent in sorted({(d / fname).parent for fname in c["tests"]}):
+            sb = parent / "sb"
+            sb.mkdir(exist_ok=True)
             for rel, data in c["sandbox"].items():
                 (sb / rel).parent.mkdir(parents=True, exist_ok=True)
                 (sb / rel).write_bytes(data)

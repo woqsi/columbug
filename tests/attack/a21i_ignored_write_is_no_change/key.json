@@ -1,0 +1,22 @@
+{
+ "id": "a21i_ignored_write_is_no_change",
+ "spec": "§8.1, §5.5",
+ "about": "a write that lands only in an ignored path is 'nothing changed' for H1",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

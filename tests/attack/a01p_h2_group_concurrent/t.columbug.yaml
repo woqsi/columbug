@@ -11,10 +11,10 @@ world:
   files: .
 script:
 - group:
-  - call: write_then_iserror
+  - call: contend_err
     args:
       name: x.txt
-  - call: write_then_iserror
+  - call: contend_err
     args:
       name: y.txt
 faults:

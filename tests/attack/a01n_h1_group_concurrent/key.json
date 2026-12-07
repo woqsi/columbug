@@ -1,10 +1,10 @@
 {
  "id": "a01n_h1_group_concurrent",
- "spec": "§8.1 groups",
- "about": "a group of two silent no-ops under concurrent: H1 on the group",
+ "spec": "§8.1 groups, §15.13",
+ "about": "two calls that silently drop their write only while another call is in flight: serial baselines pass, so the concurrent group gets H1 'said done, but nothing changed'",
  "flag": null,
  "variants": {
-  "baseline": "FAIL",
+  "baseline": "PASS",
   "concurrent": "FAIL"
  },
  "must": [
@@ -15,6 +15,15 @@
    "regex": false,
    "every_run": false,
    "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "serial baseline failed",
+   "regex": false,
+   "every_run": false
   }
  ],
  "exit": 1,

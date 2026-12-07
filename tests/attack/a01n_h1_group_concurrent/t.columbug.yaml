@@ -11,11 +11,11 @@ world:
   files: .
 script:
 - group:
-  - call: noop_write
+  - call: contend
     args:
-      text: a
-  - call: noop_write
+      name: x.txt
+  - call: contend
     args:
-      text: b
+      name: y.txt
 faults:
 - concurrent
