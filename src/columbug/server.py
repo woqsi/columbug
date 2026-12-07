@@ -138,7 +138,7 @@ class Connection:
                         break
         except TimeoutError:
             await self.stop()
-            raise StartupFailed(f"server did not answer initialize/tools/list within {self.startup_timeout_s:g}s") from None
+            raise StartupFailed(f"server did not answer initialize within {self.startup_timeout_s:g}s.") from None
         except Exception as e:  # noqa: BLE001 - any failure here is a startup failure
             await self._settle_exit(0.5)
             if self.proc.protocol_error is not None:

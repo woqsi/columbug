@@ -1,12 +1,14 @@
-name: two edits at once both land
+name: two edits to one file both land
 server:
-  command: [PYTHON, SERVER, "{sandbox}"]
-sandbox: notes
-world: {files: .}
+  command: [PYTHON, server.py]
+sandbox: fixtures
+world:
+  files: .
 script:
   - group:
-      - call: edit_file
-        args: {path: app.py, old_text: "def get_usr(user_id):", new_text: "def get_user(user_id):"}
-      - call: edit_file
-        args: {path: app.py, old_text: "return DB[user_id]", new_text: "return DB.get(user_id)"}
+      - {call: replace_text, args: {path: todo.md, old: tea, new: coffee}}
+      - {call: replace_text, args: {path: todo.md, old: room, new: hall}}
 faults: [concurrent]
+expect:
+  world:
+    - "b'coffee' in after.files['todo.md'] and b'hall' in after.files['todo.md']"

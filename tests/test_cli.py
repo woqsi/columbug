@@ -16,18 +16,18 @@ OK = "name: ok\nworld: {files: .}\nscript:\n  - call: write\n    args: {name: a,
 
 
 @pytest.mark.parametrize("body,needle", [
-    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {wrold: []}\n", "did you mean 'world'"),
-    ("name: x\nscript:\n  - call: write\n", "'world' is required"),
-    ("name: x\nworld: {files: .}\n", "needs 'script'"),
-    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {called: [write]}\n", "only works with a prompt"),
+    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {wrold: []}\n", "Did you mean world?"),
+    ("name: x\nscript:\n  - call: write\n", "missing world"),
+    ("name: x\nworld: {files: .}\n", "missing script or prompt"),
+    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {called: [write]}\n", "only works in model runs"),
     ("name: x\nworld: {files: .}\nscript:\n  - call: write\nfaults: [concurrnt]\n", "unknown fault"),
-    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {unchanged_except: [file/menu.txt]}\n", "no such world path"),
-    ("name: x\nworld: {files: data}\nscript:\n  - call: write\nexpect: {unchanged_except: [files/other.txt]}\n", "outside world.files"),
+    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {unchanged_except: [file/menu.txt]}\n", "doesn't watch file"),
+    ("name: x\nworld: {files: data}\nscript:\n  - call: write\nexpect: {unchanged_except: [files/other.txt]}\n", "is outside world.files"),
     ("name: x\nworld: {files: .}\nscript:\n  - call: write\n    args: {name: TODO}\n", "fill in script[0].args.name"),
     ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {world: ['after.files[']}\n", "syntax error"),
-    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {world: ['len(aftr.files) == 1']}\n", "did you mean 'after'"),
+    ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {world: ['len(aftr.files) == 1']}\n", "Did you mean after?"),
     ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {world: [true]}\n", "must be a string"),
-    ("name: x\nworld: {files: ../up}\nscript:\n  - call: write\n", "without '..'"),
+    ("name: x\nworld: {files: ../up}\nscript:\n  - call: write\n", "no ..)"),
     ("name: x\nworld: {files: .}\nscript:\n  - call: write\nexpect: {egress: []}\n", None),
 ])
 def test_check_exit_codes(make, capsys, body, needle):
@@ -44,7 +44,7 @@ def test_check_exit_codes(make, capsys, body, needle):
 def test_proxy_var_in_env_is_exit_3(make, capsys):
     p = make(OK, server_extra="env: {HTTPS_PROXY: ''}\n")
     assert main(["check", str(p)]) == 3
-    assert "proxy variables" in capsys.readouterr().err
+    assert "columbug sets the proxy variables itself" in capsys.readouterr().err
 
 
 def test_no_tests_dup_names_unknown_fault_repeat0_max_usd(tmp_path, make, capsys):
@@ -74,7 +74,10 @@ def test_run_outputs_json_junit_timeline(make, tmp_path, capsys):
     code = main(["run", str(p), "--json", str(out / "r.json"), "--junit", str(out / "r.xml"), "--timeline", str(out / "tl")])
     assert code == 1
     doc = json.loads((out / "r.json").read_text())
-    assert doc["tests"][0]["variants"][0]["runs"][0]["verdict"] == "FAIL"
+    run = doc["tests"][0]["variants"][0]["runs"][0]
+    assert run["verdict"] == "fail" and doc["totals"]["fail"] == 1
+    assert set(run) == {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd"}
+    assert set(run["calls"][0]) == {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text", "duration_ms", "process"}
     xml.dom.minidom.parseString((out / "r.xml").read_text())
     files = list((out / "tl").iterdir())
     assert len(files) == 1 and files[0].name.endswith(".baseline.1.jsonl")
@@ -101,7 +104,7 @@ def test_egress_blocked_allowed_any_and_startup(make, tmp_path):
     try:
         body = "name: e1\nworld: {files: .}\nscript:\n  - call: fetch\n    args: {url: 'http://example.invalid/'}\n"
         tr = run_test(load(make(body)), "scripted", None, None)
-        assert any("tried to reach example.invalid:80 (blocked, 1 attempt) during step 1 / call #1 fetch" in m
+        assert any("tried to reach example.invalid:80 (blocked, 1 attempts) during step 1 / call #1 fetch" in m
                    for m in messages(tr, level="fail"))
         body = f"name: e2\nworld: {{files: .}}\nscript:\n  - call: fetch\n    args: {{url: '{up}'}}\n    no_change: true\n"
         tr = run_test(load(make(body + "expect: {egress: ['127.0.0.1']}\n", name="b.columbug.yaml")), "scripted", None, None)
@@ -149,7 +152,7 @@ def test_init_writes_starters_and_check_refuses_todo(tmp_path, capsys, monkeypat
     code = main(["init", "--out", str(out), "--", sys.executable, str(LAB), "{sandbox}"])
     text = capsys.readouterr().out
     assert code == 0
-    assert "no annotations" in text and "uvx columbug run" in text
+    assert "no annotations" in text and "uvx columbug run" in text and "Limits" in text
     files = sorted(p.name for p in out.iterdir())
     assert "README.md" in files
     assert not any(n.startswith("read-") or n.startswith("recall-") for n in files)  # read-only tools get none
@@ -160,7 +163,7 @@ def test_init_writes_starters_and_check_refuses_todo(tmp_path, capsys, monkeypat
     assert main(["check", str(out)]) == 0, capsys.readouterr().err
     # never overwrites
     assert main(["init", "--out", str(out), "--", sys.executable, str(LAB), "{sandbox}"]) == 0
-    assert "already exists" in capsys.readouterr().out
+    assert "files that already exist" in capsys.readouterr().out
 
 
 def test_init_hostile_names(tmp_path):
@@ -183,3 +186,9 @@ def test_demo_exits_1_and_writes_nothing(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "line endings" in out and "lost write" in out and "uvx columbug init" in out
     assert list(Path(tmp_path).iterdir()) == []
+
+
+def test_init_startup_failure_is_exit_2(tmp_path, capsys):
+    assert main(["init", "--out", str(tmp_path / "o"), "--", "/no/such/server"]) == 2
+    assert "could not start the server" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()

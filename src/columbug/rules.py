@@ -22,7 +22,7 @@ from columbug.errors import did_you_mean
 ALLOWED_BUILTINS = (
     "len all any set frozenset sorted sum min max abs str bytes int float list dict tuple range enumerate zip isinstance"
 ).split()
-RULE_GLOBALS = ("before", "after", "calls")
+RULE_GLOBALS = ("before", "after", "calls", "json")
 RULE_TIMEOUT_S = 5.0
 
 
@@ -47,11 +47,12 @@ def static_check(rule: str) -> str | None:
         tree = ast.parse(rule, mode="eval")
         compile(tree, "<rule>", "eval")
     except SyntaxError as e:
-        return f"rule has a syntax error: {e.msg} in {rule!r}"
+        return f"rule has a syntax error: {e.msg}"
     known = set(RULE_GLOBALS) | set(ALLOWED_BUILTINS)
     for name in free_names(tree):
         if name not in known:
-            return f"rule uses unknown name '{name}'{did_you_mean(name, known)} in {rule!r}"
+            return (f"rule uses an unknown name {name}.{did_you_mean(name, known)} Rules can use: before, after, calls, json "
+                    f"(only json.loads), and Python's {', '.join(ALLOWED_BUILTINS)}.")
     return None
 
 
@@ -80,6 +81,30 @@ def _time_limit(seconds: float):
 
 def _builtins() -> dict:
     return {name: getattr(builtins, name) for name in ALLOWED_BUILTINS}
+
+
+class _Json:
+    """`json` in rules: json.loads only (SPEC §15.3)."""
+
+    __slots__ = ()
+
+    @staticmethod
+    def loads(s):
+        return _json_loads(s)
+
+    def __setattr__(self, k, v):
+        raise AttributeError("json is read-only in rules")
+
+
+def _json_loads(s):
+    import json as _j
+
+    from columbug.world import freeze
+
+    return freeze(_j.loads(s))
+
+
+JSON_NS = _Json()
 
 
 def evaluate(rule: str, before, after, calls) -> tuple[bool, str | None]:
@@ -148,7 +173,7 @@ def _evaluate_here(rule: str, before, after, calls, limit: bool = True) -> tuple
         code = compile(rule, "<rule>", "eval")
     except SyntaxError as e:
         return False, f"rule errored: SyntaxError: {e.msg}"
-    g = {"__builtins__": _builtins(), "before": before, "after": after, "calls": calls}
+    g = {"__builtins__": _builtins(), "before": before, "after": after, "calls": calls, "json": JSON_NS}
     try:
         with _time_limit(RULE_TIMEOUT_S if limit else 0):
             value = eval(code, g)  # noqa: S307 - the test author's own expression (§8.2)

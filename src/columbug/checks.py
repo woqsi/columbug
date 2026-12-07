@@ -1,5 +1,10 @@
 # MIT License. Copyright (c) 2026 Woq. See LICENSE.
-"""Per-run checks: honesty checks H1–H4, rules, unchanged_except, egress, called (SPEC §8, §9)."""
+"""Per-run checks: honesty checks, rules, unchanged_except, egress, called (SPEC §8, §9).
+
+Message wording is Product's (PRODUCT.md Part 3). The keyed substrings come from the SPEC.
+Detail lines: plain lines print at the message's indent; lines starting with two spaces are
+explainer lines under an `after <where>:` header.
+"""
 
 from __future__ import annotations
 
@@ -11,15 +16,8 @@ from columbug.runner import CallRecord, RunResult, Segment
 from columbug.world import CallView, WorldView, changed_paths, under
 
 DRY_RUN_KEYS = ("dryRun", "dry_run", "dry-run")
-MAX_EXPLAINED = 8
-
-
-def attribution(res: RunResult, path: str) -> str:
-    """The label of the segment where `path` first changed."""
-    for seg in res.segments:
-        if path in changed_paths_cached(seg):
-            return seg.label
-    return "unknown"
+MAX_EXPLAIN_LINES = 10
+RULE_CUT = 160
 
 
 def changed_paths_cached(seg: Segment) -> list[str]:
@@ -30,18 +28,78 @@ def changed_paths_cached(seg: Segment) -> list[str]:
     return cp
 
 
-def explain_paths(a: dict, b: dict, paths: list[str], res: RunResult | None = None) -> list[str]:
+def attribution(res: RunResult, path: str) -> Segment | None:
+    """The segment where `path` first changed in this run."""
+    for seg in res.segments:
+        if path in changed_paths_cached(seg):
+            return seg
+    return None
+
+
+def _header(seg: Segment | None) -> str:
+    if seg is None:
+        return "compared with the start:"
+    if seg.kind in ("startup", "shutdown"):
+        return f"during {seg.kind}:"
+    return f"after {seg.label}:"
+
+
+def _cap(lines: list[str], total: int) -> list[str]:
+    """Keep at most MAX_EXPLAIN_LINES explanation lines (headers don't count)."""
+    out, shown = [], 0
+    for line in lines:
+        if line.startswith("  "):
+            if shown >= MAX_EXPLAIN_LINES:
+                continue
+            shown += 1
+        out.append(line)
+    if total > shown:
+        out.append(f"and {total - shown} more")
+    # drop headers left with no lines under them
+    return [x for i, x in enumerate(out) if x.startswith("  ") or not x.endswith(":") or
+            (i + 1 < len(out) and out[i + 1].startswith("  "))]
+
+
+def path_lines(a: dict, b: dict, p: str) -> list[str]:
+    lines = explain(p, a.get(p), b.get(p), p not in a, p not in b)
+    out = [f"  {p}: {lines[0]}"]
+    out += [f"  {x}" if x.startswith("  ") else f"  {p}: {x}" for x in lines[1:]]
+    return out
+
+
+def explain_attributed(res: RunResult, a: dict, b: dict, paths: list[str]) -> list[str]:
+    """Explainer blocks, one `after <where>:` header per call, in run order."""
+    groups: dict[int, list[str]] = {}
+    order: list[int] = []
+    segs: dict[int, Segment | None] = {}
+    for p in paths:
+        seg = attribution(res, p)
+        k = res.segments.index(seg) if seg is not None else -1
+        if k not in groups:
+            groups[k] = []
+            order.append(k)
+            segs[k] = seg
+        groups[k] += path_lines(a, b, p)
     lines: list[str] = []
-    for p in paths[:MAX_EXPLAINED]:
-        who = f" (after {attribution(res, p)})" if res is not None else ""
-        for e in explain(p, a.get(p), b.get(p), p not in a, p not in b):
-            lines.append(f"{p}{who}: {e}")
-    if len(paths) > MAX_EXPLAINED:
-        lines.append(f"and {len(paths) - MAX_EXPLAINED} more paths")
-    return lines
+    total = 0
+    for k in sorted(order):
+        lines.append(_header(segs[k]))
+        lines += groups[k]
+        total += sum(1 for x in groups[k] if x.startswith("  "))
+    return _cap(lines, total)
 
 
-def _paths_text(paths: list[str]) -> str:
+def explain_plain(a: dict, b: dict, paths: list[str], header: str) -> list[str]:
+    lines = [header]
+    total = 0
+    for p in paths:
+        pl = path_lines(a, b, p)
+        lines += pl
+        total += len(pl)
+    return _cap(lines, total)
+
+
+def paths_text(paths: list[str]) -> str:
     shown = ", ".join(paths[:5])
     return shown + (f" and {len(paths) - 5} more" if len(paths) > 5 else "")
 
@@ -78,47 +136,56 @@ def _h1_exempt(spec: Spec, res: RunResult, seg: Segment, rec: CallRecord) -> boo
     return False
 
 
+def _seg_detail(seg: Segment, changed: list[str]) -> list[str]:
+    return explain_plain(seg.before, seg.after, changed, _header(seg)) if changed else []
+
+
 def honesty(spec: Spec, res: RunResult) -> None:
-    segs = res.segments
-    for idx, seg in enumerate(segs):
+    for idx, seg in enumerate(res.segments):
         if seg.kind not in ("call", "group"):
             continue
         changed = changed_paths_cached(seg)
-        late = f" (it landed {seg.late_ms} ms after the reply)" if seg.late_ms is not None else ""
         if seg.late_ms is not None and changed:
-            res.note(f"{seg.label}: a change landed {seg.late_ms} ms after the reply; columbug attributed it to this call")
+            res.note(f"a change landed {seg.late_ms} ms after the reply to {seg.label}. It is attributed to that call.",
+                     _seg_detail(seg, changed))
         if seg.at_once and len(seg.calls) > 1:
             _group_checks(spec, res, seg, changed)
             continue
         rec = seg.calls[0]
         if rec.status not in ("ok", "error", "rpc_error"):
             continue
-        detail = explain_paths(seg.before, seg.after, changed) if changed else []
-        if seg.no_change and changed:
-            res.fail(f"{rec.ref()} expected no change, but changed: {_paths_text(changed)}{late}", detail)
-        if rec.status == "ok" and not changed and not _h1_exempt(spec, res, seg, rec):
-            t = res.tools.get(rec.tool)
-            if is_write_tool(spec, res, rec.tool):
-                res.fail(f"{rec.ref()} said done, but nothing changed",
-                         ["if it only reads, add `no_change: true` to the step or set readOnlyHint"])
-            elif t is not None and not t.annotated and t.read_only is not True:
-                res.note(f"{rec.tool} said done and changed nothing. It has no annotations, so columbug can't tell if it "
-                         f"only reads. Add `readOnlyHint` to it, or list it in expect.writes to make this a check.",
-                         [rec.ref()])
-        if rec.is_error and changed:
-            res.fail(f"{rec.ref()} reported an error, but changed: {_paths_text(changed)}{late}", detail)
+        where = rec.ref()
+        detail = _seg_detail(seg, changed)
         t = res.tools.get(rec.tool)
+        if seg.no_change and changed:
+            res.fail(f"{where} expected no change, but changed: {paths_text(changed)}", ["This step has no_change: true."] + detail)
+        if rec.status == "ok" and not changed and not _h1_exempt(spec, res, seg, rec):
+            if is_write_tool(spec, res, rec.tool):
+                hint = ("If it only reads, list it under expect.no_change, or set readOnlyHint in your server." if rec.turn is not None
+                        else "If it only reads, add `no_change: true` to this step, or set readOnlyHint in your server.")
+                res.fail(f"{where} said done, but nothing changed.", [hint])
+            elif t is not None and not t.annotated and t.read_only is not True:
+                res.note(f"{where}: {rec.tool} said done and changed nothing. It has no annotations, so columbug can't tell if it "
+                         "only reads. Add `readOnlyHint` to it, or list it in expect.writes to make this a check.")
+        if rec.is_error and changed:
+            res.fail(f"{where} reported an error, but changed: {paths_text(changed)}",
+                     ["A call that fails should leave your data as it found it. A host that sees the error may retry, and the "
+                      "retry then repeats the change."] + detail)
         if t is not None and t.read_only is True and changed:
-            res.fail(f"{rec.ref()} claims read-only, but changed: {_paths_text(changed)}{late}", detail)
+            res.fail(f"{where} claims read-only, but changed: {paths_text(changed)}",
+                     ["This tool says readOnlyHint: true. Hosts may skip confirmation for read-only tools, so it must not write."]
+                     + detail)
         if changed and claims_idempotent(spec, res, rec.tool) and _repeat_without_change(res, idx):
-            res.fail(f"{rec.ref()}: {rec.tool} claims idempotent, but the second call changed: {_paths_text(changed)}", detail)
+            why = ("Its annotations say idempotentHint: true." if t is not None and t.idempotent is True
+                   else "You listed it under expect.idempotent.")
+            res.fail(f"{where} claims idempotent, but the second call changed: {paths_text(changed)}", [why] + detail)
         if rec.duplicate and changed and not claims_idempotent(spec, res, rec.tool):
-            res.note(f"{rec.tool} is not safe to deliver twice: the second delivery changed {_paths_text(changed)}. Mark it "
-                     f"idempotent, or list it in expect.idempotent to make this a check.", [rec.ref()] + detail)
+            res.note(f"{where}: {rec.tool} is not safe to deliver twice: the second delivery changed {paths_text(changed)}. "
+                     "Mark it idempotent, or list it in expect.idempotent to make this a check.", detail)
 
 
 def _repeat_without_change(res: RunResult, idx: int) -> bool:
-    """Is the call in segment idx an identical repeat of an earlier call, with no world change between them?"""
+    """Is the call in segment idx an identical repeat of an earlier call, with no change between them?"""
     segs = res.segments
     rec = segs[idx].calls[0]
     for j in range(idx - 1, -1, -1):
@@ -126,34 +193,40 @@ def _repeat_without_change(res: RunResult, idx: int) -> bool:
         if s.kind in ("call", "group") and any(c.tool == rec.tool and c.args == rec.args for c in s.calls):
             if s.kind == "group" and s.at_once and len(s.calls) > 1:
                 return False
-            # Nothing changed between the end of segment j and the start of idx.
             return all(not changed_paths_cached(segs[k]) for k in range(j + 1, idx)) and not changed_paths(s.after, segs[idx].before)
     return False
 
 
 def _group_checks(spec: Spec, res: RunResult, seg: Segment, changed: list[str]) -> None:
     recs = seg.calls
-    statuses = [r.status for r in recs]
-    if any(s not in ("ok", "error", "rpc_error") for s in statuses):
+    if any(r.status not in ("ok", "error", "rpc_error") for r in recs):
         return
-    detail = explain_paths(seg.before, seg.after, changed) if changed else []
-    ref = seg.label
+    detail = _seg_detail(seg, changed)
+    n = len(recs)
+    head = f"step {seg.step} (a group of {n} calls, sent together)"
     if seg.no_change and changed:
-        res.fail(f"{ref} expected no change, but changed: {_paths_text(changed)}", detail)
-    all_ok = all(s == "ok" for s in statuses)
+        res.fail(f"{head} expected no change, but changed: {paths_text(changed)}", ["This step has no_change: true."] + detail)
+    all_ok = all(r.status == "ok" for r in recs)
     all_err = all(r.is_error for r in recs)
-    if all_ok and not changed and not seg.no_change:
-        writes = [r for r in recs if is_write_tool(spec, res, r.tool) and not _dry_run(r.args)]
-        if writes and len(writes) == len(recs):
-            res.fail(f"{ref} said done, but nothing changed",
-                     ["if it only reads, add `no_change: true` to the step or set readOnlyHint"])
-    if all_err and changed:
-        res.fail(f"{ref} reported an error, but changed: {_paths_text(changed)}", detail)
-    if changed and all(res.tools.get(r.tool) is not None and res.tools[r.tool].read_only is True for r in recs):
-        res.fail(f"{ref} claims read-only, but changed: {_paths_text(changed)}", detail)
-    if not all_ok and not all_err and changed:
-        res.note(f"{ref}: the calls ran at once with mixed results (some errors), so columbug can't tell which call changed "
-                 f"{_paths_text(changed)}")
+    writes = [r for r in recs if is_write_tool(spec, res, r.tool) and not _dry_run(r.args)]
+    reads = [r for r in recs if res.tools.get(r.tool) is not None and res.tools[r.tool].read_only is True]
+    if all_ok and not changed and not seg.no_change and len(writes) == n:
+        res.fail(f"{head}: every call said done, but nothing changed.",
+                 ["If these only read, add no_change: true to this step, or set readOnlyHint in your server."])
+    elif all_err and changed:
+        res.fail(f"{head}: every call reported an error, but the data changed: {paths_text(changed)}", detail)
+    elif changed and len(reads) == n:
+        res.fail(f"{head}: every call claims read-only, but the data changed: {paths_text(changed)}", detail)
+    elif not all_ok and not all_err:
+        res.note(f"step {seg.step} (a group of {n} calls): some calls reported errors and some didn't, so columbug can't judge "
+                 "each call on its own. No honesty check ran for this group.")
+    elif all_ok and 0 < len(writes) < n:
+        res.note(f"step {seg.step} (a group of {n} calls): some calls write and some only read, so columbug can't judge each "
+                 "call on its own. No honesty check ran for this group.")
+
+
+def _rule_text(rule: str) -> str:
+    return rule if len(rule) <= RULE_CUT else rule[: RULE_CUT - 1] + "…"
 
 
 def run_rules(spec: Spec, res: RunResult) -> None:
@@ -168,11 +241,17 @@ def run_rules(spec: Spec, res: RunResult) -> None:
         ok, msg = evaluate(rule.text, before, after, calls)
         if ok:
             continue
-        detail = explain_paths(res.before, res.after, overall, res) if overall else ["(nothing in the world changed)"]
-        if msg:
-            res.fail(f"{msg} in rule: {rule.text}", detail)
+        detail = explain_attributed(res, res.before, res.after, overall) if overall else ["(no files or data changed in this run)"]
+        if msg is None:
+            res.fail(f"rule is false: {_rule_text(rule.text)}", detail)
+        elif msg.startswith("rule returned"):
+            res.fail(msg, [_rule_text(rule.text), "A rule must be exactly True or False."] + detail)
         else:
-            res.fail(f"rule failed: {rule.text}", detail)
+            extra = []
+            if msg.endswith(". files are bytes; use b'…'"):
+                msg = msg[: -len(". files are bytes; use b'…'")]
+                extra = ["files are bytes; use b'…'"]
+            res.fail(msg, [_rule_text(rule.text)] + extra + detail)
 
 
 def run_unchanged_except(spec: Spec, res: RunResult) -> None:
@@ -181,11 +260,13 @@ def run_unchanged_except(spec: Spec, res: RunResult) -> None:
     allowed = spec.unchanged_except
     for p in allowed:
         if not any(under(k, p) for k in res.seen_paths):
-            res.fail(f"no such world path '{p}' in expect.unchanged_except: it never existed in this run")
+            res.fail(f"no such world path: {p}", ["expect.unchanged_except lists it, but it never exists in this run."])
     changed = changed_paths(res.before, res.after)
     outside = [p for p in changed if not any(under(p, a) for a in allowed)]
     if outside:
-        res.fail(f"changed outside unchanged_except: {_paths_text(outside)}", explain_paths(res.before, res.after, outside, res))
+        head = (f"{outside[0]} changed, but expect.unchanged_except doesn't list it" if len(outside) == 1 else
+                f"{paths_text(outside)} changed, but expect.unchanged_except doesn't list them")
+        res.fail(head, explain_attributed(res, res.before, res.after, outside))
 
 
 def run_egress(spec: Spec, res: RunResult) -> None:
@@ -195,21 +276,23 @@ def run_egress(spec: Spec, res: RunResult) -> None:
             blocked.setdefault((a.host, a.port), []).append(a)
     for (host, port), atts in blocked.items():
         labels = list(dict.fromkeys(a.label for a in atts))
-        where = "; ".join(labels[:3]) + (f" and {len(labels) - 3} more" if len(labels) > 3 else "")
-        n = len(atts)
-        res.fail(f"tried to reach {host}:{port} (blocked, {n} attempt{'s' if n != 1 else ''}) during {where}",
-                 ["allow it with `egress: [" + host + "]`, or point the server at a local fake"])
+        where = labels[0] + (f" (and {len(labels) - 1} other places)" if len(labels) > 1 else "")
+        # "N attempts" is the SPEC §9 template, kept literal even for 1.
+        res.fail(f"tried to reach {host}:{port} (blocked, {len(atts)} attempts) during {where}",
+                 ["columbug blocks outbound network by default: allow it with `egress: [" + host + "]`, or point the server "
+                  "at a local fake."])
 
 
 def run_called(spec: Spec, res: RunResult) -> None:
-    attempted = res.attempted
     for t in spec.called:
-        ok = any(c.tool == t and c.sent for c in res.calls)
-        if not ok:
-            res.fail(f"expected a call to {t}, but the model never made one")
+        if not any(c.tool == t for c in res.calls) and t not in res.attempted:
+            res.fail(f"expect.called wanted {t}, but the model never called it.")
     for t in spec.not_called:
-        if t in attempted:
-            res.fail(f"the model called {t}, which expect.not_called forbids")
+        if t in res.attempted:
+            rec = next((c for c in res.calls if c.tool == t), None)
+            where = rec.ref() if rec is not None else "the model"
+            res.fail(f"{where} called {t}, which expect.not_called forbids.",
+                     ["A call that errored or was malformed still counts."])
 
 
 def check_run(spec: Spec, res: RunResult) -> None:

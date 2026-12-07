@@ -1,4 +1,0 @@
-Menu
-Tea 3.00
-Coffee 3.20
-Cake 4.10

@@ -47,7 +47,7 @@ for line in sys.stdin:
         try:
             s = json.dumps({"ok": v}, default=enc, allow_nan=False)
         except (TypeError, ValueError) as e:
-            out({"error": f"hook returned a value that isn't JSON-serialisable: {e}"}); continue
+            out({"error": f"hook returned a value that can't be turned into JSON: {e}"}); continue
         sys.__stdout__.write(s + "\n"); sys.__stdout__.flush()
     except BaseException as e:
         out({"error": f"hook raised {type(e).__name__}: {e}"})
@@ -89,7 +89,7 @@ class HookRunner:
                 line = await self._readline()
         except TimeoutError:
             await self.close()
-            raise HookError(f"hook took more than {HOOK_TIMEOUT_S:g}s") from None
+            raise HookError(f"hook took longer than {HOOK_TIMEOUT_S:g} s") from None
         except (anyio.BrokenResourceError, anyio.ClosedResourceError, anyio.EndOfStream, OSError):
             raise HookError("hook process ended unexpectedly") from None
         try:

@@ -104,8 +104,8 @@ def test_explainers():
     rows_a = ((("id", 1), ("v", "a")), (("id", 2), ("v", "b")))
     rows_b = ((("id", 1), ("v", "A")), (("id", 3), ("v", "c")))
     lines = explain_rows(rows_a, rows_b)
-    assert any(x.startswith("rows added") for x in lines) and any(x.startswith("rows removed") for x in lines)
-    assert any(x.startswith("rows changed") for x in lines)
+    assert lines[0] == "1 row added, 1 removed, 1 changed"
+    assert any(x.strip().startswith("added:") for x in lines) and any(x.strip().startswith("changed:") for x in lines)
 
 
 def test_rule_limits(monkeypatch):
@@ -115,7 +115,8 @@ def test_rule_limits(monkeypatch):
     ok, msg = rules.evaluate("after.files.update({}) is None", WorldView({}), WorldView({}), ())
     assert not ok and msg.startswith("rule errored")
     assert rules.static_check("all(x for x in after.files)") is None
-    assert "unknown name 'open'" in rules.static_check("open('x')")
+    assert "unknown name open." in rules.static_check("open('x')")
+    assert rules.static_check("json.loads(after.files['a'])['k'] == 1") is None
 
 
 def test_cut_utf8():

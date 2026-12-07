@@ -11,8 +11,17 @@ MAX_ROWS = 5
 
 
 def _cut(b: Any) -> str:
+    if isinstance(b, bytes):
+        try:
+            b = b.decode("utf-8")  # readable text shows as a string; anything else stays bytes
+        except UnicodeDecodeError:
+            pass
     s = repr(b)
     return s if len(s) <= MAX_SIDE else s[: MAX_SIDE - 1] + "…"
+
+
+def _on_lines(nums: list[int]) -> str:
+    return ("on line " if len(set(nums)) == 1 else "on lines ") + _ranges(nums)
 
 
 def _ranges(nums: list[int]) -> str:
@@ -38,6 +47,9 @@ def _norm(line: bytes) -> bytes:
 def explain_bytes(a: bytes, b: bytes) -> list[str]:
     """Every category that applies, in order: line endings, U+FFFD, first other difference."""
     la, lb = a.split(b"\n"), b.split(b"\n")
+    # Display versions keep each line's own terminator, so '…\n' and '…\r\n' read as they are on disk.
+    da = [x + b"\n" for x in la[:-1]] + [la[-1]]
+    db = [x + b"\n" for x in lb[:-1]] + [lb[-1]]
     sm = difflib.SequenceMatcher(None, [_norm(x) for x in la], [_norm(x) for x in lb], autojunk=False)
     crlf_to_lf: list[int] = []
     lf_to_crlf: list[int] = []
@@ -64,19 +76,19 @@ def explain_bytes(a: bytes, b: bytes) -> list[str]:
                     if not valid and yc == xc.decode("utf-8", "replace").encode("utf-8"):
                         fffd.append(i1 + k + 1)
                     elif other is None:
-                        other = (i1 + k + 1, x, y)
+                        other = (i1 + k + 1, da[i1 + k], db[j1 + k])
         elif other is None:
             line = i1 + 1
-            other = (line, b"\n".join(la[i1:i2]) if i2 > i1 else b"", b"\n".join(lb[j1:j2]) if j2 > j1 else b"")
+            other = (line, b"".join(da[i1:i2]), b"".join(db[j1:j2]))
     out: list[str] = []
     if crlf_to_lf and lf_to_crlf:
-        out.append(f"line endings changed (mixed) on lines {_ranges(crlf_to_lf + lf_to_crlf)}")
+        out.append(f"line endings changed (mixed) {_on_lines(crlf_to_lf + lf_to_crlf)}")
     elif crlf_to_lf:
-        out.append(f"line endings changed CRLF→LF on lines {_ranges(crlf_to_lf)}")
+        out.append(f"line endings changed CRLF→LF {_on_lines(crlf_to_lf)}")
     elif lf_to_crlf:
-        out.append(f"line endings changed LF→CRLF on lines {_ranges(lf_to_crlf)}")
+        out.append(f"line endings changed LF→CRLF {_on_lines(lf_to_crlf)}")
     if fffd:
-        out.append(f"bytes that were not valid UTF-8 were replaced (U+FFFD) on line {_ranges(fffd)}")
+        out.append(f"bytes that were not valid UTF-8 were replaced (U+FFFD) {_on_lines(fffd)}")
     if other is not None:
         n, x, y = other
         out.append(f"first other difference at line {n}: {_cut(x)} → {_cut(y)}")
@@ -85,18 +97,29 @@ def explain_bytes(a: bytes, b: bytes) -> list[str]:
     return out
 
 
-def _row_text(row: tuple) -> str:
-    return "{" + ", ".join(f"{c}: {v!r}" for c, v in row) + "}"
+def _row_json(row: Any) -> str:
+    import json
+
+    def enc(v):
+        if isinstance(v, bytes):
+            return "0x" + v.hex()
+        if isinstance(v, float) and v != v:
+            return "NaN"
+        return v
+
+    d = {c: enc(v) for c, v in row} if isinstance(row, tuple) else row
+    s = json.dumps(d, ensure_ascii=False, separators=(", ", ": "), default=str)
+    return s if len(s) <= MAX_SIDE else s[: MAX_SIDE - 1] + "…"
 
 
 def explain_rows(a: tuple, b: tuple) -> list[str]:
+    """First line: counts. Then up to 5 of each kind, as compact JSON."""
     from collections import Counter
 
     ca, cb = Counter(a), Counter(b)
     removed = list((ca - cb).elements())
     added = list((cb - ca).elements())
     changed: list[tuple] = []
-    # Pair a removed and an added row that share their first column: that's a change.
     rem_left = []
     for r in removed:
         key = r[0] if r else None
@@ -106,30 +129,37 @@ def explain_rows(a: tuple, b: tuple) -> list[str]:
             changed.append((r, match))
         else:
             rem_left.append(r)
-    out: list[str] = []
-    for title, items, fmt in (("added", added, _row_text), ("removed", rem_left, _row_text),
-                              ("changed", changed, lambda p: _change_text(*p))):
-        if not items:
-            continue
-        shown = [fmt(x) for x in items[:MAX_ROWS]]
-        more = f" and {len(items) - MAX_ROWS} more" if len(items) > MAX_ROWS else ""
-        out.append(f"rows {title}: " + "; ".join(shown) + more)
-    return out or ["rows changed"]
+
+    def n(k, word):
+        return f"{k} row{'s' if k != 1 else ''} {word}" if word == "added" else f"{k} {word}"
+
+    out = [f"{n(len(added), 'added')}, {len(rem_left)} removed, {len(changed)} changed"]
+    for title, items, fmt in (("added:  ", added, _row_json), ("removed:", rem_left, _row_json),
+                              ("changed:", changed, lambda p: _change_text(*p))):
+        for x in items[:MAX_ROWS]:
+            out.append(f"  {title} {fmt(x)}")
+        if len(items) > MAX_ROWS:
+            out.append(f"  and {len(items) - MAX_ROWS} more {title.strip(': ')}")
+    return out
 
 
 def _change_text(x: tuple, y: tuple) -> str:
     dx, dy = dict(x), dict(y)
-    diffs = [f"{c}: {dx.get(c)!r} → {dy.get(c)!r}" for c in dict.fromkeys(list(dx) + list(dy)) if dx.get(c) != dy.get(c)]
-    first = x[0] if x else ("", None)
-    return f"{first[0]}={first[1]!r}: " + ", ".join(diffs)
+    keys = [x[0][0]] if x else []
+    keys += [c for c in dict.fromkeys(list(dx) + list(dy)) if dx.get(c) != dy.get(c) and c not in keys]
+    return _row_json(tuple((c, dx.get(c)) for c in keys)) + " → " + _row_json(tuple((c, dy.get(c)) for c in keys))
 
 
 def explain(path: str, a: Any, b: Any, missing_a: bool = False, missing_b: bool = False) -> list[str]:
     """Explainer lines for one path, from value a (before) to b (after)."""
     if missing_a:
-        return ["created" + (f" ({_short(b)})" if not isinstance(b, bytes) and b is not None else "")]
+        return ["was created"]
     if missing_b:
-        return ["deleted"]
+        return ["was deleted"]
+    if isinstance(b, dict) and "_error" in b:
+        return [str(b["_error"]) if path.startswith("sqlite/") else "can't be read"]
+    if "/@schema/" in path:
+        return ["schema changed"]
     if isinstance(a, bytes) and isinstance(b, bytes):
         return explain_bytes(a, b)
     if isinstance(a, str) and isinstance(b, str) and a.startswith("sha256:") and b.startswith("sha256:"):
@@ -139,5 +169,3 @@ def explain(path: str, a: Any, b: Any, missing_a: bool = False, missing_b: bool 
     return [f"changed: {_cut(a)} → {_cut(b)}"]
 
 
-def _short(v: Any) -> str:
-    return _cut(v)

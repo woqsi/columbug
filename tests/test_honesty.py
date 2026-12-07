@@ -140,8 +140,6 @@ def test_timestamps_need_mask(make):
     body = "name: ts\nworld: {files: .}\nscript:\n  - call: stamp\n    args: {name: s.txt}\n  - call: read\n    args: {name: s.txt}\n"
     tr = run(make(body + "faults: [session_per_call]\nexpect: {result_mask: ['\\d+']}\n"))
     assert any("state lost between sessions" in m for m in messages(tr, "session_per_call", "fail"))
-    tr = run(make(body + "faults: [session_per_call]\nexpect: {result_mask: ['\\d+']}\n", name="b.columbug.yaml")
-             .with_name("b.columbug.yaml"))
     p = make(body.replace("world: {files: .}", "world: {files: ., mask: [files/s.txt]}")
              + "faults: [session_per_call]\nexpect: {result_mask: ['\\d+']}\n", name="c.columbug.yaml")
     tr = run(p)

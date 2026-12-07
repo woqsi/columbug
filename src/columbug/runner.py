@@ -25,7 +25,7 @@ RUN_CAP_S = 300.0
 POLL_MS = 50
 
 FAULT_DESCRIPTIONS = {
-    "baseline": "calls in order, one server process",
+    "baseline": "your script, one call at a time",
     "duplicate_call": "every write delivered twice, as some hosts do",
     "session_per_call": "fresh server process for every call",
     "second_process": "two server processes on the same data",
@@ -68,25 +68,37 @@ class CallRecord:
         return self.status != "malformed"
 
     def ref(self) -> str:
+        """The where-label: `step S / call #n [(duplicate) ]tool(args)` (PRODUCT 2.5)."""
         head = f"turn {self.turn}" if self.turn is not None else f"step {self.step}"
-        dup = " (duplicate)" if self.duplicate else ""
-        return f"{head} / call #{self.n} {self.tool}({args_summary(self.args if self.raw_args is None else self.raw_args)}){dup}"
+        dup = "(duplicate) " if self.duplicate else ""
+        return f"{head} / call #{self.n} {dup}{self.tool}({args_summary(self.args if self.raw_args is None else self.raw_args)})"
 
     def short_ref(self) -> str:
-        head = f"turn {self.turn}" if self.turn is not None else f"step {self.step}"
-        return f"{head} / call #{self.n} {self.tool}" + (" (duplicate)" if self.duplicate else "")
+        return self.ref()
+
+
+def _arg_value(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)
+    if isinstance(v, (list, tuple)):
+        return "[…]" if v else "[]"
+    if isinstance(v, dict):
+        return "{…}" if v else "{}"
+    return repr(v)
 
 
 def args_summary(args: Any) -> str:
-    if isinstance(args, str):
-        s = args
+    if isinstance(args, dict):
+        s = ", ".join(f"{k}={_arg_value(v)}" for k, v in args.items())
     else:
-        try:
-            s = json.dumps(args, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
-        except (TypeError, ValueError):
-            s = repr(args)
-        if s.startswith("{") and s.endswith("}"):
-            s = s[1:-1]
+        s = str(args)
+    s = s.replace("\n", "\\n")
     return s if len(s) <= 60 else s[:59] + "…"
 
 
@@ -106,10 +118,10 @@ class Segment:
         if self.kind in ("startup", "shutdown"):
             return self.kind
         if len(self.calls) == 1:
-            return self.calls[0].short_ref()
+            return self.calls[0].ref()
         c = self.calls[0]
         head = f"turn {c.turn}" if c.turn is not None else f"step {self.step}"
-        return f"{head} / calls " + ", ".join(f"#{x.n} {x.tool}" for x in self.calls)
+        return f"{head} (a group of {len(self.calls)} calls)"
 
 
 @dataclass
@@ -144,10 +156,10 @@ class RunResult:
     def note(self, text: str, detail: list[str] | None = None) -> None:
         self.messages.append(Message("note", text, detail or []))
 
-    def set_error(self, text: str) -> None:
+    def set_error(self, text: str, detail: list[str] | None = None) -> None:
         if self.error is None:
             self.error = text
-            self.messages.append(Message("error", text))
+            self.messages.append(Message("error", text, detail or []))
 
     @property
     def verdict(self) -> str:
@@ -158,6 +170,41 @@ class RunResult:
         if self.error:
             return "ERROR"
         return "PASS"
+
+
+def stderr_tail(proc, n: int = 10) -> list[str]:
+    lines = [x.text for x in (proc.stderr if proc is not None else [])][-n:]
+    if not lines:
+        return []
+    return ["Last lines from the server's stderr:"] + ["  " + (x if len(x) <= 200 else x[:199] + "…") for x in lines]
+
+
+def startup_message(e: StartupFailed, stderr) -> tuple[str, list[str]]:
+    msg = str(e)
+    tail = ["Last lines from the server's stderr:"] + ["  " + (x.text[:199] + "…" if len(x.text) > 200 else x.text)
+                                                       for x in stderr[-10:]] if stderr else []
+    if e.exit_desc is not None:
+        return msg, ["columbug starts your server with HOME and TMPDIR outside the sandbox and almost nothing else from your "
+                     "shell. If you start it with npx, tsx, volta or nvm, build first and run `node dist/index.js`, or add the "
+                     "variable your launcher needs to `server.inherit_env`."] + tail
+    if msg.startswith("server did not answer"):
+        return msg, ["A cold `npx` can be slow. Build first and run `node dist/index.js`, or raise server.startup_timeout_s."] + tail
+    if msg.startswith("server wrote non-protocol output"):
+        head, _, first = msg.partition(": ")
+        return head, [f"First 200 bytes: {first}", "On stdio, stdout is only for protocol messages. Send logs to stderr."]
+    return msg, tail
+
+
+def world_error_message(e: Exception) -> tuple[str, list[str]]:
+    msg = str(e)
+    if msg.startswith("hook changed the sandbox"):
+        head, _, paths = msg.partition(": ")
+        return "hook changed the sandbox", [f"A hook must only read. It changed: {paths}" if paths else "A hook must only read."]
+    if msg.startswith("database locked"):
+        db = msg.partition(": ")[2]
+        return f"database locked: {db} stayed locked for 1 s", [
+            "Something is holding a write lock on it while columbug tries to read."]
+    return msg, []
 
 
 class _Stop(Exception):
@@ -224,8 +271,9 @@ class Run:
             pre = snapshot_files(self.sandbox, ".", set())
             w.update(await self.hook.snapshot())
             post = snapshot_files(self.sandbox, ".", set())
-            if changed_paths(pre, post):
-                raise HookError("hook changed the sandbox")
+            moved = changed_paths(pre, post)
+            if moved:
+                raise HookError("hook changed the sandbox: " + ", ".join(moved[:5]))
         w = apply_ignore(w, spec.ignore)
         self.res.seen_paths.update(w.keys())
         return w
@@ -299,7 +347,8 @@ class Run:
         self.res.calls.append(rec)
         if tool not in self.res.tools:
             rec.unknown = True
-            self.res.fail(f"unknown tool {tool}: {rec.ref()} isn't in tools/list")
+            self.res.fail(f"{rec.ref()} unknown tool {tool}.",
+                          ["The server's tool list does not include it. Check the spelling against `columbug init`."])
         self.label = rec.short_ref()
         self.ev("call", n=rec.n, step=step, turn=turn, tool=tool, args=args, duplicate=duplicate, process=rec.process)
         remaining = self.deadline - time.monotonic()
@@ -311,26 +360,36 @@ class Run:
             out.status, out.text, out.structured, out.schema_error, out.duration_ms)
         if out.status == "timeout":
             rec.timeout_s = timeout  # type: ignore[attr-defined]
+            rec.run_cap = timeout < self.spec.timeout_s  # type: ignore[attr-defined]
         self.ev("result", n=rec.n, status=rec.status, is_error=rec.is_error, text=rec.text[:2048], ms=rec.duration_ms)
         return rec
 
     def check_outcome(self, rec: CallRecord, conn: Connection | None) -> None:
         """Raise _Stop after a timeout or an exit; record the FAIL/ERROR."""
         if rec.status == "timeout":
-            n = getattr(rec, "timeout_s", self.spec.timeout_s)
-            n_txt = f"{int(n)}s" if float(n).is_integer() else f"{n:g}s"
-            self.res.fail(f"call #{rec.n} timed out after {n_txt}: {rec.ref()}")
+            if getattr(rec, "run_cap", False):
+                self.res.fail(f"call #{rec.n} timed out after {int(RUN_CAP_S)}s (the whole-run cap)",
+                              [rec.ref(), "The remaining steps were not run."])
+            else:
+                n = self.spec.timeout_s
+                n_txt = f"{int(n)}s" if float(n).is_integer() else f"{n:g}s"
+                self.res.fail(f"call #{rec.n} timed out after {n_txt}",
+                              [rec.ref(), "The remaining steps were not run. If this call is slow on purpose, raise timeout_s "
+                               "in the test file."])
             raise _Stop()
         if rec.status == "closed":
             proc = conn.proc if conn else None
             if proc is not None and proc.protocol_error is not None:
-                self.res.set_error("server wrote non-protocol output to stdout: " + repr(proc.protocol_error))
+                self.res.set_error("server wrote non-protocol output to stdout",
+                                   [f"First 200 bytes: {proc.protocol_error!r}",
+                                    "On stdio, stdout is only for protocol messages. Send logs to stderr."])
             else:
                 desc = proc.exit.describe if proc is not None and proc.exit else "connection closed"
-                self.res.fail(f"server exited ({desc}) after call #{rec.n}: {rec.ref()}")
+                self.res.fail(f"server exited ({desc}) after call #{rec.n}",
+                              [rec.ref(), "The remaining steps were not run."] + stderr_tail(proc))
             raise _Stop()
         if rec.schema_error and rec.status == "ok":
-            self.res.fail(f"{rec.ref()}: result doesn't match outputSchema ({rec.schema_error})")
+            self.res.fail(f"{rec.ref()} result doesn't match outputSchema.", [rec.schema_error[:200]])
 
     def pick(self, k: int) -> Connection:
         if self.variant == "second_process" and len(self.conns) > 1:
@@ -475,16 +534,11 @@ class Run:
             self.add_segment(Segment("startup", [], None, zero, after, late))
             res.before = after
         except StartupFailed as e:
-            msg = str(e)
-            if e.exit_desc is not None:
-                msg += (". The server runs with HOME outside the sandbox and a minimal environment: build first and run "
-                        "the built file (for example node dist/index.js), or add the variables it needs to "
-                        "server.inherit_env")
-            res.set_error(msg)
+            res.set_error(*startup_message(e, self.res.stderr))
             res.before = self.current
             return
         except (HookError, WorldError) as e:
-            res.set_error(str(e))
+            res.set_error(*world_error_message(e))
             return
         try:
             if self.model_driver is not None:
@@ -492,7 +546,9 @@ class Run:
             else:
                 for st in spec.script or []:
                     if time.monotonic() >= self.deadline:
-                        res.fail(f"the run took more than {int(RUN_CAP_S)}s")
+                        last = res.calls[-1].n if res.calls else 0
+                        res.fail(f"call #{last} timed out after {int(RUN_CAP_S)}s (the whole-run cap)",
+                                 ["The remaining steps were not run."])
                         raise _Stop()
                     await self.run_step(st, tg)
         except _Stop:
@@ -500,12 +556,12 @@ class Run:
             done_steps = {c.step for c in res.calls if c.step is not None}
             res.not_run = [s.index for s in spec.script or [] if s.index not in done_steps]
         except StartupFailed as e:  # a session_per_call restart
-            res.set_error(str(e))
+            res.set_error(*startup_message(e, self.res.stderr))
             res.stopped_early = True
             done_steps = {c.step for c in res.calls if c.step is not None}
             res.not_run = [s.index for s in spec.script or [] if s.index not in done_steps]
         except (HookError, WorldError) as e:
-            res.set_error(str(e))
+            res.set_error(*world_error_message(e))
 
     async def _finish(self) -> None:
         res = self.res
@@ -518,7 +574,7 @@ class Run:
         try:
             after = await self.snap()
         except (HookError, WorldError) as e:
-            res.set_error(str(e))
+            res.set_error(*world_error_message(e))
             res.after = before
             return
         self.add_segment(Segment("shutdown", [], None, before, after))

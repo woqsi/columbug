@@ -18,6 +18,12 @@ class UsageError(Exception):
         return f"{self.where}: {self.message}" if self.where else self.message
 
 
-def did_you_mean(word: str, choices) -> str:
+def suggestion(word: str, choices) -> str | None:
     m = difflib.get_close_matches(word, list(choices), n=1, cutoff=0.6)
-    return f" (did you mean '{m[0]}'?)" if m else ""
+    return m[0] if m else None
+
+
+def did_you_mean(word: str, choices) -> str:
+    """' Did you mean <x>?' or ''."""
+    m = suggestion(word, choices)
+    return f" Did you mean {m}?" if m else ""

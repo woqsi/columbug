@@ -18,7 +18,6 @@ from columbug.rules import static_check
 FAULTS = ("duplicate_call", "session_per_call", "second_process", "concurrent")
 PROVIDERS = ("anthropic_messages", "openai_responses")
 PROXY_VARS = {"http_proxy", "https_proxy", "all_proxy", "no_proxy", "node_use_env_proxy"}
-TODO_RE = re.compile(r"\bTODO\b")
 SANDBOX = "{sandbox}"
 
 TOP_KEYS = ("name", "server", "sandbox", "world", "script", "prompt", "model", "faults", "repeat", "timeout_s", "settle_ms",
@@ -27,7 +26,8 @@ SERVER_KEYS = ("command", "env", "inherit_env", "cwd", "startup_timeout_s")
 WORLD_KEYS = ("files", "sqlite", "hook", "ignore", "mask")
 STEP_KEYS = ("call", "args", "no_change", "group")
 GROUP_CALL_KEYS = ("call", "args")
-MODEL_KEYS = ("provider", "name", "max_tokens")
+MODEL_KEYS = ("provider", "name", "max_tokens", "price_per_mtok")
+PRICE_KEYS = ("input", "output")
 EXPECT_KEYS = ("world", "unchanged_except", "egress", "writes", "idempotent", "no_change", "result_mask", "called", "not_called")
 RULE_KEYS = ("rule", "only")
 VARIANTS = ("baseline",) + FAULTS
@@ -107,7 +107,7 @@ def _load_yaml(path: Path) -> tuple[Any, dict]:
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        raise UsageError(f"can't read the test file: {e}", str(path)) from None
+        raise UsageError(f"can't read {path}: {getattr(e, 'strerror', None) or e}") from None
     y = YAML(typ="rt", pure=True)
     y.allow_duplicate_keys = False
     try:
@@ -194,7 +194,7 @@ def _keypath(keys: tuple) -> str:
 def _check_keys(c: _Ctx, d: dict, allowed: tuple, keys: tuple) -> None:
     for k in d:
         if k not in allowed:
-            raise c.err(f"unknown key '{_keypath(keys + (k,))}'{did_you_mean(k, allowed)}", keys + (k,))
+            raise c.err(f"unknown key {_keypath(keys + (k,))}.{did_you_mean(k, allowed)}", keys + (k,))
 
 
 def _str_list(c: _Ctx, v: Any, keys: tuple, what: str) -> list[str]:
@@ -222,9 +222,9 @@ def _find_todo(c: _Ctx, node: Any, keys: tuple) -> None:
     elif isinstance(node, list):
         for i, v in enumerate(node):
             _find_todo(c, v, keys + (i,))
-    elif isinstance(node, str) and TODO_RE.search(node):
+    elif isinstance(node, str) and node.strip() == "TODO":
         field_name = _keypath(keys) or "the file"
-        raise c.err(f"fill in {field_name} in {c.where(keys)} (it still says TODO)", keys)
+        raise UsageError(f"fill in {field_name} in {c.where(keys)}")
 
 
 def _has_dotdot(p: str) -> bool:
@@ -275,8 +275,7 @@ def load(path: Path) -> Spec:
     # world
     world = data.get("world")
     if world is None:
-        raise c.err("'world' is required: say what to snapshot (files, sqlite or hook). Without it the honesty checks "
-                    "can't work", ())
+        raise c.err("missing world. Say what to watch, for example: world: {files: .}", ())
     if not isinstance(world, dict):
         raise c.err("'world' must be a mapping", ("world",))
     _check_keys(c, world, WORLD_KEYS, ("world",))
@@ -284,13 +283,15 @@ def load(path: Path) -> Spec:
     if files is not None:
         if not isinstance(files, str):
             raise c.err("'world.files' must be a path inside the sandbox, e.g. '.'", ("world", "files"))
-        if os.path.isabs(files) or files.startswith("/") or _has_dotdot(files):
-            raise c.err("'world.files' must be a relative path inside the sandbox, without '..'", ("world", "files"))
+        if os.path.isabs(files) or files.startswith("/"):
+            raise c.err("world.files must be a path inside the sandbox, not an absolute path.", ("world", "files"))
+        if _has_dotdot(files):
+            raise c.err("world.files must stay inside the sandbox (no ..).", ("world", "files"))
         files = os.path.normpath(files).replace(os.sep, "/")
     sqlite = _str_list(c, world.get("sqlite"), ("world", "sqlite"), "database paths")
     for i, db in enumerate(sqlite):
         if os.path.isabs(db) or _has_dotdot(db):
-            raise c.err("'world.sqlite' paths must be relative to the sandbox, without '..'", ("world", "sqlite", i))
+            raise c.err(f"world.sqlite[{i}] must stay inside the sandbox (no ..).", ("world", "sqlite", i))
     sqlite = [os.path.normpath(db).replace(os.sep, "/") for db in sqlite]
     hook = None
     if world.get("hook") is not None:
@@ -311,7 +312,7 @@ def load(path: Path) -> Spec:
     for key, lst in (("ignore", ignore), ("mask", mask)):
         for i, p in enumerate(lst):
             if _has_dotdot(p):
-                raise c.err(f"'world.{key}' paths can't contain '..'", ("world", key, i))
+                raise c.err(f"world.{key}[{i}] must stay inside the sandbox (no ..).", ("world", key, i))
 
     # script / prompt
     script = None
@@ -327,7 +328,7 @@ def load(path: Path) -> Spec:
         else:
             raise c.err("'prompt' must be a string or a list of user turns", ("prompt",))
     if script is None and prompt is None:
-        raise c.err("a test needs 'script' (tool calls to send) or 'prompt' (for a real model)", ())
+        raise c.err("missing script or prompt. Add a script (calls to make) or a prompt (for a model).", ())
 
     model = None
     if data.get("model") is not None:
@@ -342,14 +343,25 @@ def load(path: Path) -> Spec:
         mt = m.get("max_tokens", 4096)
         if isinstance(mt, bool) or not isinstance(mt, int) or mt <= 0:
             raise c.err("'model.max_tokens' must be a positive whole number", ("model", "max_tokens"))
-        model = {"provider": m["provider"], "name": m["name"], "max_tokens": mt}
+        price = None
+        if m.get("price_per_mtok") is not None:
+            pp = m["price_per_mtok"]
+            pk = ("model", "price_per_mtok")
+            if not isinstance(pp, dict):
+                raise c.err("'model.price_per_mtok' must be {input: X, output: Y}, in USD per 1M tokens", pk)
+            _check_keys(c, pp, PRICE_KEYS, pk)
+            price = (_number(c, pp.get("input"), pk + ("input",), -1, positive=False),
+                     _number(c, pp.get("output"), pk + ("output",), -1, positive=False))
+            if price[0] < 0 or price[1] < 0:
+                raise c.err("'model.price_per_mtok' needs input and output, both 0 or more", pk)
+        model = {"provider": m["provider"], "name": m["name"], "max_tokens": mt, "price": price}
     elif prompt is not None:
         model = None  # checked when the model driver runs
 
     faults = _str_list(c, data.get("faults"), ("faults",), "fault names")
     for i, f in enumerate(faults):
         if f not in FAULTS:
-            raise c.err(f"unknown fault '{f}'{did_you_mean(f, FAULTS)}. Faults: {', '.join(FAULTS)}", ("faults", i))
+            raise c.err(f'unknown fault "{f}".{did_you_mean(f, FAULTS)} Faults: {", ".join(FAULTS)}.', ("faults", i))
     repeat = data.get("repeat", 1)
     if isinstance(repeat, bool) or not isinstance(repeat, int) or repeat < 1:
         raise c.err("'repeat' must be a whole number, 1 or more", ("repeat",))
@@ -379,13 +391,16 @@ def load(path: Path) -> Spec:
                 only = _str_list(c, r.get("only"), keys + ("only",), "variant names") if "only" in r else None
                 for j, v in enumerate(only or []):
                     if v not in VARIANTS:
-                        raise c.err(f"unknown variant '{v}'{did_you_mean(v, VARIANTS)}", keys + ("only", j))
+                        raise c.err(f'unknown run "{v}" in only.{did_you_mean(v, VARIANTS)} Use baseline or a fault name.',
+                                    keys + ("only", j))
                 rules.append(Rule(r["rule"], only))
             else:
-                raise c.err("a rule must be a string (a Python expression), not " + type(r).__name__, keys)
+                tname = {bool: "a boolean", int: "a number", float: "a number", list: "a list", type(None): "empty"}.get(
+                    type(r), type(r).__name__)
+                raise c.err(f"{_keypath(keys)}: a rule must be a string, not {tname}. Quote it.", keys)
             msg = static_check(rules[-1].text)
             if msg:
-                raise c.err(msg, keys)
+                raise c.err(f"{_keypath(keys)}: {msg}", keys)
     unchanged_except = (_str_list(c, expect.get("unchanged_except"), ("expect", "unchanged_except"), "world paths")
                         if "unchanged_except" in expect else None)
     eg = expect.get("egress", [])
@@ -406,40 +421,44 @@ def load(path: Path) -> Spec:
     not_called = _str_list(c, expect.get("not_called"), ("expect", "not_called"), "tool names")
     if prompt is None and ("called" in expect or "not_called" in expect):
         k = "called" if "called" in expect else "not_called"
-        raise c.err(f"'expect.{k}' only works with a prompt (model driver); this test is script-only", ("expect", k))
+        raise c.err(f"expect.{k} only works in model runs, and this test has only a script.", ("expect", k))
 
     # proxy variables (§9)
     if egress != "any":
         for k in env:
             if k.lower() in PROXY_VARS:
-                raise c.err(f"'server.env' can't set {k}: columbug sets the proxy variables itself (use egress: any to "
-                            "turn blocking off)", ("server", "env", k))
+                raise c.err(f"{k} is set in server.env. columbug sets the proxy variables itself, so remove it, or use egress: "
+                            "any if you really need your own.", ("server", "env", k))
         for i, k in enumerate(inherit_env):
             if k.lower() in PROXY_VARS:
-                raise c.err(f"'server.inherit_env' can't pass {k}: columbug sets the proxy variables itself",
-                            ("server", "inherit_env", i))
+                raise c.err(f"{k} is listed in server.inherit_env. columbug sets the proxy variables itself, so remove it, or "
+                            "use egress: any if you really need your own.", ("server", "inherit_env", i))
 
     # static path checks (§8.2)
     for i, p in enumerate(unchanged_except or []):
         keys = ("expect", "unchanged_except", i)
         if _has_dotdot(p):
-            raise c.err("'expect.unchanged_except' paths can't contain '..'", keys)
+            raise c.err(f"expect.unchanged_except[{i}] must stay inside the sandbox (no ..).", keys)
         root, _, rest = p.partition("/")
+        roots = [r for r, on in (("files", files is not None), ("sqlite", bool(sqlite)), ("hook", hook is not None)) if on]
+        not_watched = (f"{p} starts with {root}/, but this test doesn't watch {root}. Roots in this test: "
+                       f"{', '.join(r + '/' for r in roots)}.")
         if root == "files":
             if files is None:
-                raise c.err(f"no such world path '{p}': world.files isn't set", keys)
+                raise c.err(not_watched, keys)
             if files not in (".", "") and not (rest == files or rest.startswith(files.rstrip("/") + "/")):
-                raise c.err(f"no such world path '{p}': it is outside world.files ({files})", keys)
+                raise c.err(f"{p} is outside world.files ({files}), so columbug never sees it.", keys)
         elif root == "sqlite":
-            db = _db_of(rest, sqlite)
-            if db is None:
-                raise c.err(f"no such world path '{p}': that database isn't listed in world.sqlite", keys)
+            if not sqlite:
+                raise c.err(not_watched, keys)
+            if _db_of(rest, sqlite) is None:
+                raise c.err(f"{p} names a database that isn't in world.sqlite ({', '.join(sqlite)}), so columbug never sees it.",
+                            keys)
         elif root == "hook":
             if hook is None:
-                raise c.err(f"no such world path '{p}': there is no world.hook", keys)
+                raise c.err(not_watched, keys)
         else:
-            roots = ["files", "sqlite", "hook"]
-            raise c.err(f"no such world path '{p}': paths start with files/, sqlite/ or hook/{did_you_mean(root, roots)}", keys)
+            raise c.err(not_watched, keys)
 
     return Spec(
         path=path, name=name, command=command, env=env, inherit_env=inherit_env, cwd=cwd, startup_timeout_s=startup_timeout_s,

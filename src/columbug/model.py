@@ -45,9 +45,14 @@ class CostTracker:
         self.spent += cost
 
 
-def cost_of(model: str, inp: int, out: int) -> float:
-    pi, po = PRICING[model]
-    return inp * pi / 1e6 + out * po / 1e6
+def price_for(m: dict) -> tuple[float, float] | None:
+    if m.get("price") is not None:
+        return m["price"]
+    return PRICING.get(m["name"])
+
+
+def cost_of(price: tuple[float, float], inp: int, out: int) -> float:
+    return inp * price[0] / 1e6 + out * price[1] / 1e6
 
 
 # ---------------------------------------------------------------------------------------------
@@ -192,9 +197,9 @@ def _post(url: str, headers: dict, body: dict) -> dict:
             detail = e.read().decode("utf-8", "replace")[:300]
         except Exception:  # noqa: BLE001
             pass
-        raise ModelError(f"model request failed: HTTP {e.code} {detail}".strip()) from None
+        raise ModelError(f"the model provider answered with an error: HTTP {e.code} {detail[:200]}".strip()) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ModelError(f"model request failed: {e}") from None
+        raise ModelError(f"the model provider could not be reached: {e}") from None
 
 
 def driver_factory(cost: CostTracker):
@@ -211,11 +216,12 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
     res.model_run = True
     m = spec.model
     if m is None:
-        res.set_error("this test has a prompt but no model: add model: {provider: anthropic_messages, name: ...}")
+        res.set_error("this test has a prompt but no model. Add model: {provider: anthropic_messages, name: <model id>}.")
         raise _Stop()
     prov = PROVIDERS[m["provider"]]()
-    if m["name"] not in PRICING:
-        res.set_error(f"no price known for {m['name']}; cost cap can't be enforced")
+    price = price_for(m)
+    if price is None:
+        res.set_error(f"no price known for {m['name']}; set model.price_per_mtok or pick a listed model")
         raise _Stop()
     base = os.environ.get(prov.base_env) or prov.default_base
     key = os.environ.get(prov.key_env)
@@ -223,7 +229,7 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
         if os.environ.get(prov.base_env):
             key = "columbug-no-key"
         else:
-            res.set_error(f"set {prov.key_env} in your environment to run {m['provider']} models")
+            res.set_error(f"no API key: set {prov.key_env} in your environment.")
             raise _Stop()
     tools = prov.tools(sorted(res.tools.values(), key=lambda t: t.name))
     convo: list = []
@@ -232,14 +238,15 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
         steps = 0
         while True:
             if steps >= MAX_STEPS_PER_TURN:
-                res.set_error(f"turn limit reached: {MAX_STEPS_PER_TURN} model steps in turn {turn}")
+                res.set_error(f"turn limit reached: the model used {MAX_STEPS_PER_TURN} steps in one turn without finishing.")
                 raise _Stop()
             steps += 1
             body = prov.body(m["name"], m["max_tokens"], tools, convo)
             est_in = len(json.dumps(body)) // 3 + 1
-            estimate = cost_of(m["name"], est_in, m["max_tokens"])
+            estimate = cost_of(price, est_in, m["max_tokens"])
             if not cost.allow(estimate):
-                res.set_error("cost cap reached")
+                res.set_error(f"cost cap reached: the next request could pass --max-usd {cost.cap:g}, so it was not sent.",
+                              ["This run and every later model run were skipped as ERROR."])
                 raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, request=True)
             try:
@@ -248,7 +255,7 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             except (ModelError, ValueError) as e:
                 res.set_error(_redact(str(e), key))
                 raise _Stop() from None
-            c = cost_of(m["name"], *reply.usage)
+            c = cost_of(price, *reply.usage)
             cost.add(c)
             res.usage["input_tokens"] += reply.usage[0]
             res.usage["output_tokens"] += reply.usage[1]
@@ -264,8 +271,8 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             for use in reply.uses:
                 res.attempted.append(use.name)
                 if use.malformed:
-                    res.note(f"turn {turn}: the model sent arguments for {use.name} that aren't a JSON object; the call "
-                             "was not sent", [use.raw[:200]])
+                    res.note(f"turn {turn}: the model sent arguments for {use.name} that aren't a JSON object, so the call "
+                             "was not sent.", [use.raw[:200]])
                     results.append((use, "invalid arguments: not a JSON object", True))
                     continue
                 rec = await run.call_tool(use.name, use.args, turn, tg)

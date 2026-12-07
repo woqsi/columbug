@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import anyio
 
-from columbug.checks import changed_paths_cached, check_run, explain_paths
+from columbug.checks import changed_paths_cached, check_run, explain_plain
 from columbug.config import FAULTS, Spec
 from columbug.runner import FAULT_DESCRIPTIONS, RunResult, execute
 from columbug.world import apply_mask, changed_paths
@@ -22,9 +22,12 @@ class VariantResult:
     name: str
     runs: list[RunResult] = field(default_factory=list)
     skipped: str | None = None
+    driver: str = "scripted"
 
     @property
     def description(self) -> str:
+        if self.name == "baseline" and self.driver == "model":
+            return "the model's own calls, one at a time"
         return FAULT_DESCRIPTIONS[self.name]
 
     @property
@@ -82,7 +85,17 @@ class TestResult:
 
 
 def _do(spec: Spec, variant: str, repeat: int, order=None, model_driver=None) -> RunResult:
-    return anyio.run(execute, spec, variant, repeat, order, model_driver)
+    try:
+        return anyio.run(execute, spec, variant, repeat, order, model_driver)
+    except KeyboardInterrupt:
+        raise
+    except Exception as e:  # noqa: BLE001 - a columbug bug must give ERROR, never PASS, and never a traceback
+        res = RunResult(spec.name, variant, repeat)
+        inner = e
+        while hasattr(inner, "exceptions") and inner.exceptions:
+            inner = inner.exceptions[0]
+        res.set_error(f"internal error in columbug: {type(inner).__name__}: {inner}. Please report it.")
+        return res
 
 
 def _n_calls(spec: Spec) -> int:
@@ -97,9 +110,9 @@ def applies_statically(spec: Spec, fault: str, driver: str, tools: dict | None) 
     """None if the fault applies, else the skip reason (scripted driver)."""
     if fault == "concurrent":
         if driver == "model":
-            return "concurrent needs a script group; the model driver sends calls one at a time"
+            return "model runs can't send calls at the same moment"
         if not _has_group(spec):
-            return "the script has no group, so there is nothing to send at once"
+            return "the script has no group"
         return None
     if driver == "model":
         return None
@@ -108,10 +121,10 @@ def applies_statically(spec: Spec, fault: str, driver: str, tools: dict | None) 
             return None
         writes = [c for s in spec.script or [] for c in s.calls if not (tools.get(c.tool) and tools[c.tool].read_only is True)]
         if not writes:
-            return "every call in the script goes to a read-only tool, so there is nothing to deliver twice"
+            return "no call to a tool that may write"
         return None
     if fault in ("session_per_call", "second_process") and _n_calls(spec) < 2:
-        return "the script makes only one call; this fault needs at least 2"
+        return "needs at least 2 calls"
     return None
 
 
@@ -120,9 +133,9 @@ def _applies_after(res: RunResult, fault: str) -> str | None:
     if res.error and not res.calls:
         return None
     if fault == "duplicate_call" and not any(c.duplicate for c in res.calls):
-        return "the model made no call to a tool without readOnlyHint, so nothing was delivered twice"
+        return "no call to a tool that may write"
     if fault in ("session_per_call", "second_process") and len([c for c in res.calls if c.sent]) < 2:
-        return "the model made fewer than 2 calls; this fault needs at least 2"
+        return "needs at least 2 calls"
     return None
 
 
@@ -150,13 +163,14 @@ def _cut(s: str, n: int = 80) -> str:
     return r if len(r) <= n else r[: n - 1] + "…"
 
 
-def compare_reads(spec: Spec, base: RunResult, res: RunResult) -> list[str]:
+def compare_reads(spec: Spec, base: RunResult, res: RunResult) -> list[tuple[str, list[str]]]:
+    """(where, [baseline line, this-run line]) for each read call whose text differs from the baseline."""
     a, b = _read_results(spec, base), _read_results(spec, res)
-    lines = []
+    out = []
     for x, y in zip(a, b):
         if x[0] == y[0] and x[1] == y[1] and x[2] != y[2]:
-            lines.append(f"{y[3].ref()} returned {_cut(y[2])}; baseline's call #{x[3].n} returned {_cut(x[2])}")
-    return lines
+            out.append((y[3].ref(), [f"  baseline: {_cut(x[2])}", f"  this run: {_cut(y[2])}"]))
+    return out
 
 
 def compare_world(spec: Spec, base: RunResult, res: RunResult) -> list[str]:
@@ -164,8 +178,7 @@ def compare_world(spec: Spec, base: RunResult, res: RunResult) -> list[str]:
     diff = changed_paths(fa, fb)
     if not diff:
         return []
-    lines = explain_paths(fa, fb, diff, res)
-    return [f"baseline → this run: {line}" for line in lines]
+    return explain_plain(fa, fb, diff, "The baseline run's final data, compared with this run's:")
 
 
 def _orders(spec: Spec) -> list[dict[int, tuple]]:
@@ -236,10 +249,24 @@ def lost_write(spec: Spec, res: RunResult, candidates: list[RunResult]) -> tuple
         if missing is not None:
             break
     fa = _final(spec, best)
-    lines = [f"closest serial order → this run: {line}" for line in explain_paths(fa, fb, best_diff or [], res)]
+    order_text = _serial_order_text(res, best)
+    lines = [f"The closest correct result is the same calls run one after another: {order_text}."]
+    lines += explain_plain(fa, fb, best_diff or [], "This run, compared with that result:")
+    lines += ["Why: calls that arrive together each read the data, then each write it. The later write replaced the earlier one.",
+              "Fix: lock the file or table, or make the write one atomic step."]
     if missing is None:
         return best, ["lost write: a call in the group reported success, its change is gone"] + lines
-    return best, [f"lost write: call #{missing.n} reported success, its change is gone ({missing.ref()})"] + lines
+    return best, [f"lost write: call #{missing.n} reported success, its change is gone"] + lines
+
+
+def _serial_order_text(res: RunResult, best: RunResult) -> str:
+    parts = []
+    orders = dict(best.order or ())
+    for seg in res.segments:
+        if seg.kind == "group" and seg.at_once:
+            order = orders.get(seg.step, tuple(range(len(seg.calls))))
+            parts += [f"call #{seg.calls[i].n}" for i in order if i < len(seg.calls)]
+    return ", then ".join(parts) if parts else "the given order"
 
 
 def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | None, model_factory=None,
@@ -261,7 +288,7 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
             on_run(res)
         return res
 
-    base = VariantResult("baseline")
+    base = VariantResult("baseline", driver=driver)
     tr.variants.append(base)
     for r in range(1, n + 1):
         res = go("baseline", r)
@@ -271,7 +298,7 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
     serial = SerialBaselines(spec)
 
     for fault in [f for f in FAULTS if f in faults]:
-        v = VariantResult(fault)
+        v = VariantResult(fault, driver=driver)
         tr.variants.append(v)
         if tools is None and all(r.error for r in base.runs):
             v.skipped = "baseline could not start the server"
@@ -314,7 +341,13 @@ def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, ser
             ref = match
     if fault == "concurrent":
         return
-    msg = "state lost between sessions" if fault == "session_per_call" else "processes disagree"
-    lines = ([] if grouped else compare_world(spec, ref, res)) + compare_reads(spec, ref, res)
-    if lines:
-        res.fail(msg, lines)
+    key = "state lost between sessions" if fault == "session_per_call" else "processes disagree"
+    why = (["Why: columbug started a fresh server process for every call. Anything your server kept only in memory was gone "
+            "for the next call.", "Fix: keep state in files or a database, not in the process."] if fault == "session_per_call" else
+           ["Why: two server processes worked on the same data, as a host may do. Each one acted on what it had cached or kept "
+            "in memory.", "Fix: read from disk at call time, and lock shared files."])
+    world = [] if grouped else compare_world(spec, ref, res)
+    if world:
+        res.fail(f"{key}: the final data differs from the baseline run", world + why)
+    for where, lines in compare_reads(spec, ref, res):
+        res.fail(f"{key}: {where} returned different text than in the baseline run", lines + why)

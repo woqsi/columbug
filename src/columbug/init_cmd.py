@@ -18,28 +18,19 @@ from columbug.proxy import EgressProxy
 from columbug.server import Connection, StartupFailed, ToolInfo
 from columbug.transport import ServerProcess
 
-README = """# columbug tests
 
-`columbug init` wrote one starter test per tool that may write.
+def readme_text() -> str:
+    from importlib import resources
 
-In each file:
+    return resources.files("columbug").joinpath("init_readme.md").read_text(encoding="utf-8")
 
-1. Replace every `TODO`. columbug refuses to run a file that still has one.
-   - `sandbox:` a folder of fixture files next to the test, copied fresh for every run.
-   - `world:` what to snapshot: `files: .` for the whole sandbox, `sqlite: [app.db]`, or both.
-   - `args:` values the tool needs. `{sandbox}` becomes the run's sandbox path.
-2. Add rules under `expect:` if you want them. The honesty checks run without any.
-3. If a step only reads, uncomment `no_change: true`.
 
-Then run:
-
-    uvx columbug run columbug-tests/
-"""
+PLACEHOLDER = "TODO"
 
 
 def _sample(name: str, schema: dict):
     if not isinstance(schema, dict):
-        return "TODO"
+        return PLACEHOLDER
     if isinstance(schema.get("enum"), list) and schema["enum"]:
         return schema["enum"][0]
     if "default" in schema:
@@ -47,26 +38,35 @@ def _sample(name: str, schema: dict):
     t = schema.get("type")
     if isinstance(t, list):
         t = next((x for x in t if x != "null"), None)
-    low = name.lower()
     if t == "string":
-        if any(w in low for w in ("path", "file", "dir")):
-            return SANDBOX + "/example.txt"
         return "example"
-    if t == "integer":
-        return 1
-    if t == "number":
-        return 1.0
+    if t in ("integer", "number"):
+        m = schema.get("minimum")
+        return m if isinstance(m, (int, float)) and not isinstance(m, bool) else 1
     if t == "boolean":
-        return True
-    return "TODO"
+        return False
+    return PLACEHOLDER
 
 
-def sample_args(schema: dict) -> dict:
+def sample_args(schema: dict) -> list[tuple[str, object, str]]:
+    """(name, value, description) for each required property."""
     props = schema.get("properties") if isinstance(schema, dict) else None
     req = schema.get("required") if isinstance(schema, dict) else None
     if not isinstance(props, dict) or not isinstance(req, list):
-        return {}
-    return {k: _sample(k, props.get(k, {})) for k in req if isinstance(k, str)}
+        return []
+    out = []
+    for k in req:
+        if not isinstance(k, str):
+            continue
+        sch = props.get(k, {})
+        v = _sample(k, sch)
+        desc = sch.get("description", "") if isinstance(sch, dict) else ""
+        if v == PLACEHOLDER and not desc:
+            t = sch.get("type") if isinstance(sch, dict) else None
+            desc = {"object": "an object; fill in the fields it needs", "array": "a list; fill in the items it needs"}.get(
+                t if isinstance(t, str) else "", "fill in a value")
+        out.append((k, v, desc))
+    return out
 
 
 def _q(v) -> str:
@@ -74,27 +74,51 @@ def _q(v) -> str:
     return json.dumps(v, ensure_ascii=True)
 
 
-def starter(tool: ToolInfo, command: list[str]) -> str:
-    args = sample_args(tool.input_schema)
-    args_txt = "{" + ", ".join(f"{_q(k)}: {_q(v)}" for k, v in args.items()) + "}"
+def _comment(s: str) -> str:
+    s = " ".join(str(s).split()).replace("TODO", "to-do")
+    return s if len(s) <= 60 else s[:59] + "…"
+
+
+def starter(tool: ToolInfo, command: list[str], out_dir: str) -> str:
+    annotated_write = tool.read_only is False or tool.destructive is True or tool.idempotent is True
     lines = [
-        f"# Starter test for the tool {_q(tool.name)}, written by columbug init. Replace every TODO.",
-        f"name: {_q(tool.name + ' does what it says')}",
+        f"# Starter test for the tool {_q(tool.name)}. Replace every placeholder value in capitals, then run:",
+        f"#   uvx columbug run {out_dir}/",
+    ]
+    if not tool.annotated:
+        lines += [
+            "#",
+            "# This tool has no annotations, so columbug can't tell if it only reads.",
+            "#   If it only reads: uncomment \"no_change: true\" below. Also add readOnlyHint to the tool in your server.",
+            "#   If it writes: uncomment the \"writes:\" line under expect, so that a call that does nothing fails.",
+        ]
+    if tool.idempotent is True:
+        lines.append("# This tool says it is safe to repeat. columbug will call it twice and check.")
+    lines += [
+        f"name: {_q(tool.name + ' changes only what it should')}",
         "server:",
         f"  command: [{', '.join(_q(c) for c in command)}]",
-        "sandbox: TODO    # a folder of fixture files next to this file, copied fresh for every run",
+        "sandbox: TODO                      # a folder of starting files, relative to this file. Delete this line to start empty.",
         "world:",
-        "  files: TODO    # '.' for the whole sandbox; add sqlite: [your.db] for databases",
+        "  files: TODO                      # '.' watches every file in the sandbox. For a database add: sqlite: [yourdb.sqlite]",
         "script:",
         f"  - call: {_q(tool.name)}",
-        f"    args: {args_txt}",
-        "    # no_change: true    # uncomment if this step should change nothing",
-        "faults: [duplicate_call, session_per_call, second_process]",
-        "expect:",
-        "  world: []      # rules over before / after, e.g. \"after.files['notes.txt'] != before.files['notes.txt']\"",
-        "",
     ]
-    return "\n".join(lines)
+    args = sample_args(tool.input_schema)
+    if args:
+        lines.append("    args:")
+        for k, v, desc in args:
+            val = "TODO" if v == PLACEHOLDER else _q(v)
+            entry = f"      {_q(k)}: {val}"
+            lines.append(entry.ljust(36) + (f" # {_comment(desc)}" if desc else ""))
+    else:
+        lines.append("    args: {}")
+    if not annotated_write:
+        lines.append("    # no_change: true")
+    lines += ["expect:", "  world: []                        # your own rules go here; see the README.md next to this file"]
+    if not annotated_write:
+        lines.append(f"  # writes: [{_q(tool.name)}]")
+    return "\n".join(lines) + "\n"
 
 
 def _absolutise(command: list[str]) -> list[str]:
@@ -136,53 +160,79 @@ async def _probe(command: list[str]) -> tuple[dict[str, ToolInfo], list, list]:
            "LANG": "C.UTF-8", **proxy.env()}
     argv = [c.replace(SANDBOX, sb) for c in command]
     conn = Connection(ServerProcess(argv, env, sb, "A", t0=t0), 30.0)
+    failed: StartupFailed | None = None
     try:
         async with anyio.create_task_group() as tg:
             try:
                 await conn.start(tg)
+            except StartupFailed as e:  # caught here, inside the group, so it isn't wrapped in an ExceptionGroup
+                failed = e
             finally:
                 await conn.stop()
                 tg.cancel_scope.cancel()
     finally:
         await proxy.stop()
         shutil.rmtree(rundir, ignore_errors=True)
+    if failed is not None:
+        raise failed
     return conn.tools, proxy.attempts, conn.proc.stderr
 
 
+def _esc(s: str) -> str:
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in s)
+
+
 def run_init(command: list[str], out: Path) -> int:
+    from columbug.report import limits
+    from columbug.runner import startup_message
+
+    t0 = time.monotonic()
+    print("columbug init\n")
     try:
         tools, attempts, stderr = anyio.run(_probe, command)
     except StartupFailed as e:
-        sys.stderr.write(f"columbug: {e}\n")
-        if e.exit_desc:
-            sys.stderr.write("columbug: the server runs with HOME outside the sandbox and a minimal environment. Build "
-                             "first and run the built file (for example node dist/index.js).\n")
+        head, detail = startup_message(e, [])
+        sys.stderr.write(f"columbug: {head}\n" + "".join(f"  {d}\n" for d in detail))
         return 2
+    took = time.monotonic() - t0
+    print(f"Started: {_esc(' '.join(command))}  ({took:.1f} s)")
+    if attempts:
+        first = attempts[0]
+        print(f"Network at startup: {len(attempts)} attempts seen through the proxy. The server tried to reach "
+              f"{first.host}:{first.port} (blocked).")
+        print(f"If your server needs the network, point it at a local fake, or allow the host with egress: [{first.host}] "
+              "in your tests.")
+    else:
+        print("Network at startup: none seen through the proxy. That does not prove there is none; see Limits below.")
+    if command and os.path.basename(command[0]) in ("node", "npx", "tsx"):
+        print("Hint: this server starts Node. Node only honours proxy settings from 22.21 / 24.5. Check your version.")
     names = sorted(tools)
-    print(f"{len(names)} tool{'s' if len(names) != 1 else ''} found\n")
-    rows = [("tool", "readOnly", "idempotent", "destructive", "")]
-    for n in names:
+    if not names:
+        print("\nThe server started but lists no tools. Check that it registers its tools before it starts listening.")
+        return 2
+    print(f"\nTools ({len(names)}):")
+
+    def f(v):
+        return "-" if v is None else ("yes" if v else "no")
+
+    rows = [("tool", "read-only", "idempotent", "destructive", "")]
+    for n in names[:20]:
         t = tools[n]
-
-        def f(v):
-            return "-" if v is None else ("yes" if v else "no")
-
-        rows.append((n.encode("unicode_escape").decode("ascii")[:40], f(t.read_only), f(t.idempotent), f(t.destructive),
-                     "" if t.annotated else "no annotations"))
+        rows.append((_esc(n)[:40], f(t.read_only), f(t.idempotent), f(t.destructive), "" if t.annotated else "no annotations"))
     widths = [max(len(r[i]) for r in rows) for i in range(4)]
     for r in rows:
-        print("  " + "  ".join(r[i].ljust(widths[i]) for i in range(4)) + ("  " + r[4] if r[4] else ""))
+        print("  " + "   ".join(r[i].ljust(widths[i]) for i in range(4)) + (("   " + r[4]) if r[4] else "").rstrip())
+    if len(names) > 20:
+        print(f"  and {len(names) - 20} more (all are in the starter files)")
     bare = sum(1 for t in tools.values() if not t.annotated)
     if bare:
         print(f"\n{bare} of {len(names)} tools have no annotations, so columbug can't tell reads from writes.")
-    if attempts:
-        print("\nEgress at startup (blocked):")
-        for a in attempts:
-            print(f"  {a.host}:{a.port}")
-    out.mkdir(parents=True, exist_ok=True)
+        print("Add readOnlyHint to your tools where it applies. Hosts use it, and so does columbug.")
+    out_txt = str(out).rstrip("/")
     if out.is_symlink():
         sys.stderr.write(f"columbug: {out} is a symlink; not writing there\n")
         return 3
+    out.mkdir(parents=True, exist_ok=True)
     cmd = _absolutise(command)
     written, skipped = [], []
     for n in names:
@@ -190,19 +240,30 @@ def run_init(command: list[str], out: Path) -> int:
         if t.read_only is True:
             continue
         target = out / f"{slug(n)}.columbug.yaml"
-        if os.path.lexists(target) or not _write_excl(target, starter(t, cmd)):
-            skipped.append(target)
+        if os.path.lexists(target) or not _write_excl(target, starter(t, cmd, out_txt)):
+            skipped.append(target.name)
         else:
-            written.append(target)
+            written.append(target.name)
     readme = out / "README.md"
-    if not os.path.lexists(readme):
-        _write_excl(readme, README)
+    if os.path.lexists(readme) or not _write_excl(readme, readme_text()):
+        skipped.append("README.md")
+    else:
+        written.append("README.md")
+    n_tests = len([w for w in written if w != "README.md"])
     print()
-    for p in written:
-        print(f"wrote {p}")
-    for p in skipped:
-        print(f"skipped {p}: it already exists")
-    if not written and not skipped:
-        print("every tool claims readOnlyHint, so no starter tests were written")
-    print(f"\nNext: fill in the TODOs, then run\n  uvx columbug run {out}/")
+    if written:
+        print(f"Wrote {n_tests} starter test{'s' if n_tests != 1 else ''} to {out_txt}/:")
+        for w in written:
+            print(f"  {w}")
+    elif not any(tools[n].read_only is not True for n in names):
+        print("Every tool claims readOnlyHint: true, so no starter tests were written.")
+    if skipped:
+        shown = ", ".join(skipped[:5]) + (f" and {len(skipped) - 5} more" if len(skipped) > 5 else "")
+        print(f"Skipped {len(skipped)} files that already exist: {shown}")
+    else:
+        print("Skipped 0 files that already exist.")
+    print("\nLimits")
+    for x in limits("scripted"):
+        print(f"  · {x}")
+    print(f"\nNext: open the starter files and fill in each TODO, then run\n  uvx columbug run {out_txt}/")
     return 0
