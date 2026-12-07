@@ -1,0 +1,11 @@
+name: two edits to one file both land
+server:
+  command: [PYTHON, server.py]
+sandbox: fixtures
+world:
+  files: .
+script:
+  - group:
+      - {call: replace_text, args: {path: todo.md, old: tea, new: coffee}}
+      - {call: replace_text, args: {path: todo.md, old: room, new: hall}}
+faults: [concurrent]

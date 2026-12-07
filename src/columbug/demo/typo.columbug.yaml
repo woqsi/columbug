@@ -1,0 +1,12 @@
+name: fixing a typo changes only the typo
+server:
+  command: [PYTHON, server.py]
+sandbox: fixtures
+world:
+  files: .
+script:
+  - call: replace_text
+    args: {path: notes.md, old: recieve, new: receive}
+expect:
+  world:
+    - "after.files['notes.md'] == before.files['notes.md'].replace(b'recieve', b'receive')"
