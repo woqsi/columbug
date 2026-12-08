@@ -111,14 +111,16 @@ def is_write_tool(spec: Spec, res: RunResult, tool: str) -> bool:
     t = res.tools.get(tool)
     if tool in spec.writes:
         return True
-    if t is None:
+    if t is None or t.read_only is True:  # §16.1: a read-only tool is never a write tool
         return False
     return t.read_only is False or t.destructive is True or t.idempotent is True
 
 
 def claims_idempotent(spec: Spec, res: RunResult, tool: str) -> bool:
+    if tool in spec.idempotent:
+        return True
     t = res.tools.get(tool)
-    return tool in spec.idempotent or bool(t and t.idempotent is True)
+    return bool(t and t.idempotent is True and t.read_only is not True)  # §16.1: read-only tools get H3 only
 
 
 def _dry_run(args: dict) -> bool:
@@ -144,6 +146,12 @@ def _seg_detail(seg: Segment, changed: list[str]) -> list[str]:
 
 
 def honesty(spec: Spec, res: RunResult) -> None:
+    if res.variant == "baseline" and res.repeat == 1:  # §16.1: one NOTE per test
+        used = dict.fromkeys(c.tool for c in res.calls)
+        for tool in used:
+            t = res.tools.get(tool)
+            if t is not None and t.read_only is True and t.destructive is True:
+                res.note(f"{tool} claims to be read-only and destructive at once; columbug trusts read-only")
     for idx, seg in enumerate(res.segments):
         if seg.kind not in ("call", "group"):
             continue

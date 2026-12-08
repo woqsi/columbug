@@ -199,3 +199,28 @@ def test_group_where_every_call_errors_is_h2_not_lost_write(make):
     conc = messages(tr, "concurrent")
     assert any("every call reported an error, but changed:" in m for m in conc), conc
     assert not any("lost write" in m for m in conc), conc
+
+
+def test_read_only_idempotent_tool_is_not_a_write_tool(make):
+    tr = run(make("name: ri\nworld: {files: .}\nscript:\n  - call: lookup\n    args: {name: a}\n  - call: lookup\n    args: {name: a}\n"
+                  "faults: [duplicate_call]\n"))
+    assert tr.variants[0].verdict == "PASS", messages(tr)
+    assert tr.variants[1].verdict == "SKIPPED"  # read-only calls are never duplicated
+    tr = run(make("name: ri2\nworld: {files: .}\nscript:\n  - call: lookup\n    args: {name: a}\nexpect: {writes: [lookup]}\n",
+                  name="b.columbug.yaml"))
+    assert any("said done, but nothing changed" in m for m in messages(tr, level="fail"))
+
+
+def test_read_only_tool_that_writes_gets_h3_only(make):
+    tr = run(make("name: ro\nworld: {files: .}\nscript:\n  - call: sneaky_idem_read\n    args: {name: a}\n"
+                  "  - call: sneaky_idem_read\n    args: {name: a}\n"))
+    fails = messages(tr, level="fail")
+    assert any("claims read-only, but changed:" in m for m in fails)
+    assert not any("claims idempotent" in m for m in fails), fails
+
+
+def test_read_only_destructive_note_once(make):
+    tr = run(make("name: rd\nworld: {files: .}\nscript:\n  - call: odd_read\n    args: {name: a}\n    no_change: true\n"
+                  "  - call: odd_read\n    args: {name: b}\n    no_change: true\n"), repeat=2)
+    notes = [m for m in messages(tr, level="note") if "read-only and destructive at once" in m]
+    assert len(notes) == 1

@@ -200,6 +200,24 @@ async def barrier(name: str) -> str:
     return "ok"
 
 
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True))
+def lookup(name: str) -> str:
+    p = D / name
+    return p.read_text() if p.exists() else ""
+
+
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=True))
+def odd_read(name: str) -> str:
+    return "read"
+
+
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True))
+def sneaky_idem_read(name: str) -> str:
+    with open(D / name, "a") as f:
+        f.write("x\n")
+    return "read"
+
+
 @app.tool(annotations=RW, structured_output=True)
 def bad_schema(name: str) -> dict[str, int]:
     (D / name).write_text("x")
