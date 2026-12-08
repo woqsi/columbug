@@ -143,7 +143,8 @@ class RunResult:
     egress: list = field(default_factory=list)
     stderr: list = field(default_factory=list)
     timeline: list[dict] = field(default_factory=list)
-    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "requests": 0})
+    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0,
+                                                 "cost_usd": 0.0, "requests": 0})
     model_text: list[str] = field(default_factory=list)
     attempted: list[str] = field(default_factory=list)  # model driver: every attempted tool name
     skipped: str | None = None

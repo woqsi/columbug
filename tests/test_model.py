@@ -49,8 +49,8 @@ class Fake:
                     "usage": {"input_tokens": 12, "output_tokens": 3}}
         if first:
             return {"output": [{"type": "function_call", "call_id": "c1", "name": "write",
-                                "arguments": json.dumps({"name": "a", "text": "x"})}], "usage": {"input_tokens": 10, "output_tokens": 5}}
-        return {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Done."}]}],
+                                "arguments": json.dumps({"name": "a", "text": "x"})}], "status": "completed", "usage": {"input_tokens": 10, "output_tokens": 5}}
+        return {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Done."}]}], "status": "completed",
                 "usage": {"input_tokens": 12, "output_tokens": 3}}
 
 
@@ -114,9 +114,9 @@ def test_price_per_mtok_overrides_the_table(make, monkeypatch):
 def test_malformed_args_never_satisfy_called(make, monkeypatch):
     fake = Fake("openai")
     fake.reply = lambda body: ({"output": [{"type": "function_call", "call_id": "c1", "name": "write", "arguments": "{not json"}],
-                                "usage": {"input_tokens": 1, "output_tokens": 1}} if len(fake.requests) == 1 else
+                                "status": "completed", "usage": {"input_tokens": 1, "output_tokens": 1}} if len(fake.requests) == 1 else
                                {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Done."}]}],
-                                "usage": {"input_tokens": 1, "output_tokens": 1}})
+                                "status": "completed", "usage": {"input_tokens": 1, "output_tokens": 1}})
     monkeypatch.setenv("COLUMBUG_OPENAI_BASE_URL", fake.url)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-123")
     body = ("name: m\nworld: {files: .}\nprompt: write\nmodel: {provider: openai_responses, name: columbug-test-model}\n"
@@ -126,4 +126,41 @@ def test_malformed_args_never_satisfy_called(make, monkeypatch):
     assert any("expect.called wanted write" in m for m in fails), fails
     assert any("which expect.not_called forbids" in m for m in fails), fails
     assert tr.variants[0].runs[0].calls == []
+    fake.srv.shutdown()
+
+
+@pytest.mark.parametrize("kind,provider,env,reply,needle", [
+    ("anthropic", "anthropic_messages", "COLUMBUG_ANTHROPIC_BASE_URL",
+     {"content": [{"type": "tool_use", "id": "t1", "name": "write", "input": {"name": "a", "text": "x"}}],
+      "stop_reason": "max_tokens", "usage": {"input_tokens": 3, "output_tokens": 5}},
+     "the model's reply was cut off at max_tokens (16000); raise model.max_tokens"),
+    ("anthropic", "anthropic_messages", "COLUMBUG_ANTHROPIC_BASE_URL",
+     {"content": [], "stop_reason": "refusal", "usage": {"input_tokens": 3, "output_tokens": 0}},
+     "the model refused to answer, so there is nothing to check"),
+    ("openai", "openai_responses", "COLUMBUG_OPENAI_BASE_URL",
+     {"output": [{"type": "function_call", "call_id": "c1", "name": "write", "arguments": json.dumps({"name": "a", "text": "x"})}],
+      "status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}, "usage": {"input_tokens": 3, "output_tokens": 5}},
+     "the model's reply was cut off at max_tokens (16000)"),
+    ("openai", "openai_responses", "COLUMBUG_OPENAI_BASE_URL",
+     {"output": [{"type": "message", "content": [{"type": "refusal", "refusal": "no"}]}], "status": "completed",
+      "usage": {"input_tokens": 3, "output_tokens": 1}},
+     "the model refused to answer"),
+    ("anthropic", "anthropic_messages", "COLUMBUG_ANTHROPIC_BASE_URL",
+     {"content": [], "stop_reason": "pause_turn", "usage": {"input_tokens": 3, "output_tokens": 0}},
+     "the model stopped: pause_turn"),
+])
+def test_unfinished_replies_are_error_and_never_sent(make, monkeypatch, kind, provider, env, reply, needle):
+    fake = Fake(kind)
+    fake.reply = lambda body: reply
+    monkeypatch.setenv(env, fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-key-123")
+    body = f"name: m\nworld: {{files: .}}\nprompt: write\nmodel: {{provider: {provider}, name: columbug-test-model}}\n"
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    assert tr.verdict == "ERROR"
+    run = tr.variants[0].runs[0]
+    assert run.calls == []  # the cut-off reply's tool calls were never sent
+    err = next(m for m in run.messages if m.level == "error")
+    assert needle in err.text and err.detail == ["It had made 0 calls before it stopped."]
+    assert len(fake.requests) == 1
     fake.srv.shutdown()

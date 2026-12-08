@@ -367,7 +367,7 @@ def load(path: Path) -> Spec:
             raise c.err(f"'model.provider' must be one of {', '.join(PROVIDERS)}", ("model", "provider"))
         if not isinstance(m.get("name"), str) or not m["name"]:
             raise c.err("'model.name' is required", ("model", "name"))
-        mt = m.get("max_tokens", 4096)
+        mt = m.get("max_tokens", 16000)  # §16.2
         if isinstance(mt, bool) or not isinstance(mt, int) or mt <= 0:
             raise c.err("'model.max_tokens' must be a positive whole number", ("model", "max_tokens"))
         price = None

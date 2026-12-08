@@ -75,6 +75,8 @@ class Reply:
     uses: list[ToolUse]
     usage: tuple[int, int]
     items: list[Any]  # what to append to the conversation
+    stopped: str | None = None  # None when finished; else "max_tokens", "refusal" or another reason (§16.2)
+    cached: int = 0  # cached input tokens (§16.7)
 
 
 class Anthropic:
@@ -112,8 +114,10 @@ class Anthropic:
                 uses.append(ToolUse(str(b.get("id")), str(b.get("name")), inp if ok else None, json.dumps(inp), not ok))
         u = data.get("usage") or {}
         inp_t = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        reason = data.get("stop_reason")
+        stopped = None if reason in ("end_turn", "tool_use", "stop_sequence") else str(reason or "no stop reason given")
         return Reply("\n".join(texts), uses, (inp_t, int(u.get("output_tokens") or 0)),
-                     [{"role": "assistant", "content": content}])
+                     [{"role": "assistant", "content": content}], stopped, int(u.get("cache_read_input_tokens") or 0))
 
     def results(self, results: list[tuple[ToolUse, str, bool]]) -> list:
         blocks = []
@@ -151,6 +155,7 @@ class OpenAIResponses:
         if not isinstance(output, list):
             raise ValueError("not an OpenAI Responses response")
         texts, uses = [], []
+        refused = False
         for item in output:
             if not isinstance(item, dict):
                 continue
@@ -158,6 +163,8 @@ class OpenAIResponses:
                 for c in item.get("content") or []:
                     if isinstance(c, dict) and c.get("type") == "output_text":
                         texts.append(str(c.get("text", "")))
+                    elif isinstance(c, dict) and c.get("type") == "refusal":
+                        refused = True
             elif item.get("type") == "function_call":
                 raw = item.get("arguments")
                 args, bad = None, True
@@ -170,7 +177,21 @@ class OpenAIResponses:
                         pass
                 uses.append(ToolUse(str(item.get("call_id")), str(item.get("name")), args, str(raw), bad))
         u = data.get("usage") or {}
-        return Reply("\n".join(texts), uses, (int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)), output)
+        status = data.get("status")
+        details = data.get("incomplete_details") if isinstance(data.get("incomplete_details"), dict) else {}
+        if refused:
+            stopped = "refusal"
+        elif status == "completed":
+            stopped = None
+        elif status == "incomplete" and details.get("reason") == "max_output_tokens":
+            stopped = "max_tokens"
+        elif status == "incomplete":
+            stopped = str(details.get("reason") or "incomplete")
+        else:
+            stopped = str(status or "no status given")
+        cached = (u.get("input_tokens_details") or {}).get("cached_tokens") if isinstance(u.get("input_tokens_details"), dict) else 0
+        return Reply("\n".join(texts), uses, (int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)), output,
+                     stopped, int(cached or 0))
 
     def results(self, results: list[tuple[ToolUse, str, bool]]) -> list:
         # The Responses API has no error flag on a function result, so an error is marked in the text.
@@ -261,8 +282,20 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             res.usage["output_tokens"] += reply.usage[1]
             res.usage["cost_usd"] += c
             res.usage["requests"] += 1
+            res.usage["cached_input_tokens"] = res.usage.get("cached_input_tokens", 0) + reply.cached
             if reply.text:
                 res.model_text.append(reply.text)
+            if reply.stopped is not None:  # §16.2: never send a cut-off reply's calls
+                n_sent = len([c for c in res.calls if c.sent and not c.duplicate])
+                if reply.stopped == "max_tokens":
+                    msg = f"the model's reply was cut off at max_tokens ({m['max_tokens']}); raise model.max_tokens"
+                elif reply.stopped == "refusal":
+                    msg = "the model refused to answer, so there is nothing to check"
+                else:
+                    msg = f"the model stopped: {reply.stopped}"
+                run.ev("model_turn", turn=turn, step=steps, stopped=reply.stopped)
+                res.set_error(msg, [f"It had made {n_sent} call{'s' if n_sent != 1 else ''} before it stopped."])
+                raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, tool_calls=[u.name for u in reply.uses], text=reply.text[:2048])
             convo += reply.items
             if not reply.uses:
