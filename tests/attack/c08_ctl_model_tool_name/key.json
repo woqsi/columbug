@@ -1,0 +1,74 @@
+{
+ "id": "c08_ctl_model_tool_name",
+ "spec": "§16.11",
+ "about": "the model calls an unknown tool whose name holds controls: escaped",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "ghost\u001b[2J31mEVIL\u0000\u0007\b",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  }
+ ]
+}

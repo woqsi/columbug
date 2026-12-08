@@ -1,0 +1,16 @@
+name: ctl model tool
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Go.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 1000

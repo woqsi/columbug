@@ -526,3 +526,25 @@ def test_checked_lines_and_totals_count_the_same_notes(tmp_path):
     import json
     assert sum(per_test) == int(total.group(1)) == json.loads((tmp_path / "r.json").read_text())["totals"]["notes"], \
         (per_test, total.group(1))
+
+
+# --------------------------------------------------------------------------- §16.11 init paths
+
+RAW_CTL = ("\x1b", "\x9b", "\x00", "\x07", "\x08", "\x7f", "\x85")
+
+
+def test_init_table_escapes_hostile_names_and_descriptions(work):
+    """§16.11: tool names and descriptions holding ESC/CSI/NUL/BEL/BS/DEL/NEL print escaped in init's table."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init3"], work)
+    assert r.exit == 0, r.output[-2000:]
+    assert "EVIL" in r.output
+    raw = [repr(c) for c in RAW_CTL if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"
+
+
+def test_init_stderr_tail_escaped(work):
+    """§16.11: a server that fails to start with hostile stderr: init's stderr tail is escaped."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "initfail"], work)
+    assert r.exit != 0, r.output[-2000:]
+    raw = [repr(c) for c in RAW_CTL if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"

@@ -961,6 +961,14 @@ async def ro_slow(ms: int) -> str:
     return "slept"
 
 
+@app.tool(annotations=W)
+def stderr_then_die(hexdata: str, code: int) -> str:
+    """Writes hostile bytes to stderr, then exits mid-run."""
+    sys.stderr.buffer.write(bytes.fromhex(hexdata))
+    sys.stderr.buffer.flush()
+    os._exit(code)
+
+
 @app.tool(annotations=RO)
 def say(text: str) -> str:
     return text
@@ -972,6 +980,9 @@ def _startup() -> None:
     if ENV.get("FX_STARTED_MARK"):  # lets a key prove the server was (or was never) started
         with open(ENV["FX_STARTED_MARK"], "a") as f:
             f.write(f"{os.getpid()}\n")
+    if ENV.get("FX_STARTUP_STDERR"):  # hostile bytes on stderr before anything else (hex-encoded)
+        sys.stderr.buffer.write(bytes.fromhex(ENV["FX_STARTUP_STDERR"]))
+        sys.stderr.buffer.flush()
     if ENV.get("FX_STDOUT_GARBAGE") == "1":
         sys.stdout.write("hello, I am a server that prints\n")
         sys.stdout.flush()

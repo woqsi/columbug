@@ -1794,6 +1794,53 @@ said("o14_escape_run_at_cap", "400 ESC characters in a row: one line, all escape
 said("o15_newline_run_at_cap", "400 newlines in a row: one line, shown as \\n, no half-cut escape", "start" + "\n" * 400 + "M99 end")
 
 
+# ---- §16.11: every C0/C1 control in untrusted text is escaped on every printed path --------------------
+# ESC[2J, an 8-bit CSI sequence, NUL, BEL, BS, DEL and NEL; "EVIL" shows the text itself is still printed.
+PAYLOAD = "\x1b[2J\x9b31mEVIL\x00\x07\x08\x7f\x85"
+PAYLOAD_HEX = PAYLOAD.encode("utf-8").hex()
+RAW = [{"in": "stdout", "text": ch} for ch in ("\x1b", "\x9b", "\x00", "\x07", "\x08", "\x7f", "\x85")]
+
+
+def ctl(cid, about, t, printed=True, **key):
+    key.setdefault("must", [])
+    if printed:
+        key["must"] = key["must"] + [out("EVIL")]
+    key["must_not"] = key.get("must_not", []) + RAW
+    case(cid, "attack", "§16.11", about, t, **key)
+
+
+ctl("c01_ctl_startup_stderr", "hostile stderr before a failed start: the startup error and its stderr tail are escaped",
+    test("ctl startup stderr", [s("peek")], env={"FX_STARTUP_STDERR": PAYLOAD_HEX, "FX_EXIT_AT_STARTUP": "3"}),
+    printed=False, exit=2, verdict="ERROR")
+ctl("c02_ctl_midrun_stderr", "hostile stderr, then the server exits mid-run: the message and any stderr tail are escaped",
+    test("ctl midrun stderr", [s("stderr_then_die", hexdata=PAYLOAD_HEX, code=4)]), printed=False,
+    **failed(must=[fail("server exited (code 4)")]))
+ctl("c03_ctl_tool_name", "a script calls a tool whose name holds controls: 'unknown tool …' is escaped",
+    test("ctl tool name", [s("ghost" + PAYLOAD)]), **failed(must=[fail("unknown tool")]))
+ctl("c04_ctl_tool_args", "args holding controls in an H1 message's call summary are escaped",
+    test("ctl tool args", [s("noop_write", text=PAYLOAD)]), **failed(must=[fail("said done, but nothing changed")]))
+ctl("c05_ctl_result_excerpt", "a read result holding controls, printed in a cross-run diff, is escaped",
+    test("ctl result", [s("mem_put", key="k", value=PAYLOAD), s("mem_get_pad", key="k", pad=10)], faults=["session_per_call"]),
+    **failed(variants={"session_per_call": "FAIL"}, must=[fail("state lost between sessions", "session_per_call")]))
+ctl("c06_ctl_model_said", "the model's final text holding controls: 'model said' is escaped",
+    test("ctl final answer", None, prompt="Save.", model=MODEL_T), argv=MRUN,
+    fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "done " + PAYLOAD}], **failed())
+ctl("c07_ctl_provider_error", "a provider error message holding controls is escaped",
+    test("ctl provider error", None, prompt="Hi.", model=MODEL_T), argv=MRUN,
+    fake_provider=[{"http_error": 400, "error_message": "bad " + PAYLOAD}], exit=2,
+    must=[anyw("the model provider answered with an error: 400")])
+ctl("c08_ctl_model_tool_name", "the model calls an unknown tool whose name holds controls: escaped",
+    test("ctl model tool", None, prompt="Go.", model=MODEL_T), argv=MRUN,
+    fake_provider=[{"calls": [{"name": "ghost" + PAYLOAD, "args": {}}]}, DONE], **failed(must=[fail("unknown tool")]))
+ctl("c09_ctl_model_args", "the model's call args holding controls, in an H1 message: escaped",
+    test("ctl model args", None, prompt="Go.", model=MODEL_T), argv=MRUN,
+    fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": PAYLOAD}}]}, DONE],
+    **failed(must=[fail("said done, but nothing changed")]))
+ctl("c10_ctl_file_diff", "a file diff explainer over bytes holding controls is escaped",
+    test("ctl file diff", [s("write_file", name="a.txt", text="alpha " + PAYLOAD + "\n")], expect={"unchanged_except": []}),
+    printed=False, **failed())
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",

@@ -1,0 +1,52 @@
+{
+ "id": "c02_ctl_midrun_stderr",
+ "spec": "§16.11",
+ "about": "hostile stderr, then the server exits mid-run: the message and any stderr tail are escaped",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "server exited (code 4)",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

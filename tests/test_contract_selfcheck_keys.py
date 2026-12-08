@@ -92,12 +92,12 @@ def test_key_consistent(suite, case_dir, tools):
         for st in t.get("script") or []:
             steps += st["group"] if "group" in st else [st]
         for st in steps:
-            assert st["call"] in names | DELIBERATE_UNKNOWN, f"{f}: unknown fixture tool {st['call']}"
+            assert st["call"] in names | DELIBERATE_UNKNOWN or st["call"].startswith("ghost"), f"{f}: unknown fixture tool {st['call']}"
     fp = key.get("fake_provider") or []
     scripts = fp["per_run"] if isinstance(fp, dict) else [fp]
     for st in [st for sc in scripts for st in sc]:
         for c in st.get("calls", []):
-            assert c["name"] in tools["fx"] | DELIBERATE_UNKNOWN, c["name"]
+            assert c["name"] in tools["fx"] | DELIBERATE_UNKNOWN or c["name"].startswith("ghost"), c["name"]
 
 
 def test_section13_coverage():

@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 381 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d09` text de-duplication (§15.14), `o01–o06` TODO reporting (§15.15); SPEC §16 after the live run: `b01–b08` read-only tools, `t01–t11` unfinished model replies, `r01–r11` replayed faults, `n01–n08` path normalisation, `e04–e07` explainers, `k01–k11` counting/spend/output; egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 391 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d09` text de-duplication (§15.14), `o01–o06` TODO reporting (§15.15); SPEC §16 after the live run: `b01–b08` read-only tools, `t01–t11` unfinished model replies, `r01–r11` replayed faults, `n01–n08` path normalisation, `e04–e07` explainers, `k01–k11` counting/spend/output; egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -146,6 +146,13 @@ The live run found bugs the gate missed, because the fake model was too tidy. `q
 
 - **Text visibility (§15.14):** `qa_lib.compare` checks every key, not just the d-cases. Each keyed FAIL substring of a failing variant must be printed in the text report. JSON alone isn't enough.
 - **"serial baseline failed: <first message>" is its own block.** It quotes the first FAIL again (§15.13), so text-count keys must not include a group unless that's the point of the case (`d09`).
+
+- **Control characters (§16.11):** every case runs with `NO_COLOR=1`, so `qa_lib.run_case` fails any command whose stdout or stderr holds a raw ESC (U+001B) or CSI (U+009B). `c01–c10` and two `init` special tests push the same hostile payload (ESC[2J, 8-bit CSI, NUL, BEL, BS, DEL, NEL) through every printed path:
+  - startup stderr and mid-run stderr;
+  - a tool name and tool args, from both a script and a model;
+  - a read-result diff and a file diff;
+  - "model said" and a provider error;
+  - `init`'s table and its stderr tail.
 
 ## Not covered, and why
 

@@ -1,0 +1,63 @@
+{
+ "id": "c07_ctl_provider_error",
+ "spec": "§16.11",
+ "about": "a provider error message holding controls is escaped",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "http_error": 400,
+   "error_message": "bad \u001b[2J31mEVIL\u0000\u0007\b"
+  }
+ ],
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model provider answered with an error: 400",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  }
+ ]
+}

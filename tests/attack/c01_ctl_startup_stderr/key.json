@@ -1,0 +1,43 @@
+{
+ "id": "c01_ctl_startup_stderr",
+ "spec": "§16.11",
+ "about": "hostile stderr before a failed start: the startup error and its stderr tail are escaped",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "must": [],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

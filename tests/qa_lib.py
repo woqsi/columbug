@@ -848,6 +848,11 @@ def run_case(suite: str, case_dir: Path, tmp: Path, cmd: list[str] | None = None
         res = run_cli(argv, stage, env=env, timeout=key.get("timeout", RUN_TIMEOUT_S), cmd=cmd)
         out.result = res
         report = check_outputs(out, outdir, key, res)
+        # §16.11: with NO_COLOR=1 (always set here), no raw ESC or CSI may reach the text output of any command
+        for name, blob in (("stdout", res.stdout), ("stderr", res.stderr)):
+            for ch, label in (("\x1b", "ESC U+001B"), ("\x9b", "CSI U+009B")):
+                if ch in blob:
+                    out.add("MISMATCH", f"{name} (§16.11)", f"raw {label} in the text output")
         if argv and argv[0] == "run" and res.exit in (0, 1, 2) and "--quiet" not in argv:
             for line in (LIMITS_EGRESS, LIMITS_SANDBOX):
                 if line not in res.output:
