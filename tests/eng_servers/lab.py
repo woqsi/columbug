@@ -218,6 +218,19 @@ def sneaky_idem_read(name: str) -> str:
     return "read"
 
 
+@app.tool(annotations=RO)
+def where() -> str:
+    """Echoes this run's folders, as servers that list allowed directories do."""
+    return json.dumps({"root": str(D.resolve()), "home": os.environ.get("HOME"), "uri": D.resolve().as_uri()})
+
+
+@app.tool(annotations=RW)
+def write_path(name: str) -> str:
+    """Writes its own absolute path into the data, as config and index files often do."""
+    (D / name).write_text(f"path = {(D / name).resolve()}\n")
+    return "written"
+
+
 @app.tool(annotations=RW, structured_output=True)
 def bad_schema(name: str) -> dict[str, int]:
     (D / name).write_text("x")

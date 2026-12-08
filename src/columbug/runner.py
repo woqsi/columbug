@@ -16,6 +16,7 @@ import anyio
 
 from columbug.config import Spec, Step, expand
 from columbug.hook import HookError, HookRunner
+from columbug.normalize import IDENTITY, PathNorm
 from columbug.proxy import EgressProxy
 from columbug.server import Connection, Outcome, StartupFailed, ToolInfo
 from columbug.transport import ServerProcess
@@ -58,6 +59,8 @@ class CallRecord:
     duration_ms: int = 0
     unknown: bool = False
     raw_args: str | None = None  # model driver: the arguments as the model sent them
+    sent_args: Any = None  # the arguments exactly as sent (raw paths); args holds the normalised form (§16.4)
+    text_raw: str = ""  # the result text exactly as received; text holds the normalised form
 
     @property
     def is_error(self) -> bool:
@@ -150,6 +153,9 @@ class RunResult:
     skipped: str | None = None
     duration_ms: int = 0
     model_run: bool = False
+    norm: Any = None  # PathNorm for this run (§16.4)
+    model_final_text: str | None = None
+    replay_of_repeat: int | None = None
 
     def fail(self, text: str, detail: list[str] | None = None) -> None:
         self.messages.append(Message("fail", text, detail or []))
@@ -251,6 +257,7 @@ class Run:
         self.n = 0
         self.hook: HookRunner | None = None
         self.current: dict = {}
+        self.norm: PathNorm = IDENTITY
         self.proc_turn = 0  # alternation counter for second_process
 
     # ---- timeline ---------------------------------------------------------------------------
@@ -344,7 +351,7 @@ class Run:
     async def send(self, conn: Connection, tool: str, args: dict, step: int | None, turn: int | None,
                    duplicate: bool = False) -> CallRecord:
         self.n += 1
-        rec = CallRecord(self.n, step, turn, tool, args, duplicate, conn.proc.label)
+        rec = CallRecord(self.n, step, turn, tool, self.norm.value(args), duplicate, conn.proc.label, sent_args=args)
         self.res.calls.append(rec)
         if tool not in self.res.tools:
             rec.unknown = True
@@ -357,12 +364,13 @@ class Run:
         if duplicate:
             self.ev("fault", fault="duplicate_call", n=rec.n, of=rec.n - 1)
         out: Outcome = await conn.call(tool, args, timeout)
-        rec.status, rec.text, rec.structured, rec.schema_error, rec.duration_ms = (
+        rec.status, rec.text_raw, rec.structured, rec.schema_error, rec.duration_ms = (
             out.status, out.text, out.structured, out.schema_error, out.duration_ms)
+        rec.text = self.norm.text(out.text)
         if out.status == "timeout":
             rec.timeout_s = timeout  # type: ignore[attr-defined]
             rec.run_cap = timeout < self.spec.timeout_s  # type: ignore[attr-defined]
-        self.ev("result", n=rec.n, status=rec.status, is_error=rec.is_error, text=rec.text[:2048], ms=rec.duration_ms)
+        self.ev("result", n=rec.n, status=rec.status, is_error=rec.is_error, text=rec.text_raw[:2048], ms=rec.duration_ms)
         return rec
 
     def check_outcome(self, rec: CallRecord, conn: Connection | None) -> None:
@@ -489,9 +497,13 @@ class Run:
                 shutil.copytree(spec.sandbox, self.sandbox, symlinks=True)
             else:
                 self.sandbox.mkdir()
+            raw_sandbox = str(self.sandbox)
             self.sandbox = self.sandbox.resolve()
             home.mkdir()
             tmp.mkdir()
+            self.folders = {"{sandbox}": str(self.sandbox), "{home}": str(home.resolve()), "{tmp}": str(tmp.resolve())}
+            self.norm = PathNorm({"{sandbox}": raw_sandbox, "{home}": str(home), "{tmp}": str(tmp)})
+            res.norm = self.norm
             self.skip = sqlite_skip(spec.sqlite)
             proxy = EgressProxy(spec.egress, lambda: self.label, self.t0)
             await proxy.start()

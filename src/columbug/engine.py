@@ -140,7 +140,20 @@ def _applies_after(res: RunResult, fault: str) -> str | None:
 
 
 def _final(spec: Spec, res: RunResult) -> dict:
-    return apply_mask(res.after, spec.mask)
+    """The final world for cross-run comparison: this run's paths normalised (§16.4), then masked."""
+    after = res.norm.value(res.after) if res.norm is not None else res.after
+    return apply_mask(after, spec.mask)
+
+
+def finalize(res: RunResult) -> None:
+    """Normalise this run's paths in every message and the model's text (§16.4)."""
+    n = res.norm
+    if n is None:
+        return
+    for m in res.messages:
+        m.text = n.text(m.text)
+        m.detail = [n.text(d) for d in m.detail]
+    res.model_text = [n.text(t) for t in res.model_text]
 
 
 def _read_results(spec: Spec, res: RunResult) -> list[tuple]:
@@ -213,6 +226,7 @@ class SerialBaselines:
             for order in _orders(self.spec):
                 r = _do(self.spec, "baseline", 0, order)
                 check_run(self.spec, r)  # §15.13: a serial run that FAILs or ERRORs can't judge serializability
+                finalize(r)
                 self._runs.append(r)
         return self._runs
 
@@ -298,6 +312,7 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
     for r in range(1, n + 1):
         res = go("baseline", r)
         check_run(spec, res)
+        finalize(res)
         base.runs.append(res)
     tools = next((r.tools for r in base.runs if r.tools), None)
     serial = SerialBaselines(spec)
@@ -323,6 +338,7 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
             check_run(spec, res)
             b = base.runs[r - 1] if r - 1 < len(base.runs) else None
             _compare(spec, fault, res, b, serial)
+            finalize(res)
             v.runs.append(res)
     return tr
 

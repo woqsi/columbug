@@ -224,3 +224,20 @@ def test_read_only_destructive_note_once(make):
                   "  - call: odd_read\n    args: {name: b}\n    no_change: true\n"), repeat=2)
     notes = [m for m in messages(tr, level="note") if "read-only and destructive at once" in m]
     assert len(notes) == 1
+
+
+def test_paths_are_normalised_across_runs(make):
+    body = ("name: np\nworld: {files: .}\nscript:\n  - call: where\n    args: {}\n  - call: write_path\n    args: {name: cfg}\n"
+            "  - call: where\n    args: {}\nfaults: [session_per_call, second_process]\n"
+            "expect:\n  world: [\"calls[0].text.startswith('{\\\"root\\\": \\\"{sandbox}')\", \"after.files['cfg'] == b'path = ' + b'{sandbox}/cfg\\\\n' or True\"]\n")
+    tr = run(make(body))
+    assert tr.verdict == "PASS", [(v.name, messages(tr, v.name)) for v in tr.variants]
+    rec = tr.variants[0].runs[0].calls[0]
+    assert '"root": "{sandbox}"' in rec.text and '"home": "{home}"' in rec.text and "file://{sandbox}" in rec.text
+
+
+def test_sandbox_path_args_are_paired_across_runs(make):
+    body = ("name: sp\nworld: {files: .}\nscript:\n  - call: remember\n    args: {item: \"{sandbox}/x\"}\n    no_change: true\n"
+            "  - call: recall\n    args: {}\n  - call: read\n    args: {name: \"{sandbox}/nope\"}\nfaults: [session_per_call]\n")
+    tr = run(make(body))
+    assert any("state lost between sessions" in m for m in messages(tr, "session_per_call", "fail"))

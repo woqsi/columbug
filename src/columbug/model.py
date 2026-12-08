@@ -309,7 +309,7 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
                     results.append((use, "invalid arguments: not a JSON object", True))
                     continue
                 rec = await run.call_tool(use.name, use.args, turn, tg)
-                results.append((use, rec.text, rec.is_error))
+                results.append((use, rec.text_raw, rec.is_error))
             convo += prov.results(results)
 
 

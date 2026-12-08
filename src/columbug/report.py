@@ -283,6 +283,10 @@ def _where(label: str) -> str:
     return m.group(0) if m else label
 
 
+def _norm_text(r: RunResult, s: str) -> str:
+    return r.norm.text(s) if r.norm is not None else s
+
+
 def run_json(r: RunResult) -> dict:
     from columbug.world import changed_paths
 
@@ -297,7 +301,8 @@ def run_json(r: RunResult) -> dict:
         "verdict": r.verdict.lower(),
         "messages": [{"level": m.level, "text": "\n".join(message_lines(m))} for m in r.messages],
         "calls": [{
-            "n": c.n, "step": c.step, "turn": c.turn, "tool": c.tool, "args": c.args if c.raw_args is None else c.raw_args,
+            "n": c.n, "step": c.step, "turn": c.turn, "tool": c.tool,
+            "args": c.args if c.raw_args is None else _norm_text(r, c.raw_args),
             "duplicate": c.duplicate, "is_error": c.is_error, "text": cut_utf8(c.text), "duration_ms": c.duration_ms,
             "process": c.process,
         } for c in r.calls],
