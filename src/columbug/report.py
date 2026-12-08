@@ -14,6 +14,8 @@ from xml.sax.saxutils import escape, quoteattr
 from columbug import __version__
 from columbug.engine import TestResult, VariantResult
 from columbug.runner import Message, RunResult
+from columbug.textsafe import escape as escape_text
+from columbug.textsafe import escape_cut
 
 EGRESS_LIMIT = ("Network capture sees only traffic that honours proxy settings (not Node before 22.21/24.5, not aiohttp by "
                 "default, not raw sockets or DNS). It is not a sandbox.")
@@ -50,44 +52,14 @@ def use_color(stream) -> bool:
     return hasattr(stream, "isatty") and stream.isatty()
 
 
-_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-
-
 def safe(s: str) -> str:
-    """Text safe for a terminal and logs: control bytes escaped, API keys removed."""
-    s = _CTRL.sub(lambda m: f"\\x{ord(m.group()):02x}", s)
-    return redact(s)
-
-
-# Every character that some terminal or viewer treats as a line break (k26).
-_LINE_BREAKS = {"\r\n": "\\r\\n", "\n": "\\n", "\r": "\\r", "\v": "\\v", "\f": "\\f",
-                "\x1c": "\\x1c", "\x1d": "\\x1d", "\x1e": "\\x1e",
-                "\u0085": "\\u0085", "\u2028": "\\u2028", "\u2029": "\\u2029"}
-_LINE_BREAK_RX = re.compile("|".join(re.escape(k) for k in sorted(_LINE_BREAKS, key=len, reverse=True)))
+    """Untrusted text, safe for a terminal and logs: every control character and line break escaped, API keys removed."""
+    return redact(escape_text(s))
 
 
 def one_line(s: str, limit: int | None = None) -> str:
-    """Free text that must print on one line (§16.10): every line break shown as an escape.
-
-    With `limit`, the result is cut to at most that many UTF-8 bytes, never inside an escape or a character,
-    and ends with "…" when it was cut.
-    """
-    if limit is None:
-        return _LINE_BREAK_RX.sub(lambda m: _LINE_BREAKS[m.group(0)], s)
-    out: list[str] = []
-    size = 0
-    i = 0
-    while i < len(s):
-        two = s[i:i + 2]
-        tok = two if two == "\r\n" else s[i]
-        piece = _LINE_BREAKS.get(tok, tok)
-        n = len(piece.encode("utf-8", "surrogatepass"))
-        if size + n > limit:
-            return "".join(out) + "…"
-        out.append(piece)
-        size += n
-        i += len(tok)
-    return "".join(out)
+    """Free text that must print on one line (§16.10, §16.11). With `limit`, cut on whole characters and escapes."""
+    return escape_text(s) if limit is None else escape_cut(s, limit)
 
 
 def redact(s: str) -> str:
@@ -334,11 +306,11 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
 def _jsonable(v: Any) -> Any:
     if isinstance(v, bytes):
         try:
-            return safe(v.decode("utf-8"))
+            return redact(v.decode("utf-8"))  # json.dumps(ensure_ascii=True) escapes every control character
         except UnicodeDecodeError:
             return v.decode("latin-1").encode("unicode_escape").decode("ascii")
     if isinstance(v, str):
-        return safe(v.encode("utf-8", "surrogateescape").decode("utf-8", "replace"))
+        return redact(v.encode("utf-8", "surrogateescape").decode("utf-8", "replace"))
     if isinstance(v, dict):
         return {str(_jsonable(k)): _jsonable(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -449,7 +421,8 @@ _XML_BAD = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
 
 
 def _x(s: str) -> str:
-    return _XML_BAD.sub("", safe(s))
+    """XML text: each line made safe on its own (the body keeps its line breaks), then XML-illegal characters dropped."""
+    return _XML_BAD.sub("", "\n".join(safe(line) for line in s.split("\n")))
 
 
 def junit_report(results: list[TestResult]) -> str:

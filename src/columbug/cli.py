@@ -203,7 +203,9 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_init(args, argv)
         return {"run": cmd_run, "check": cmd_check, "demo": cmd_demo}[args.cmd](args)
     except UsageError as e:
-        sys.stderr.write(f"columbug: {e}\n")
+        from columbug.textsafe import escape
+
+        sys.stderr.write("".join(f"{escape(line)}\n" for line in f"columbug: {e}".split("\n")))
         return EXIT_USAGE
     except KeyboardInterrupt:
         sys.stderr.write("columbug: interrupted\n")

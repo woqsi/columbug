@@ -17,6 +17,7 @@ import anyio
 from columbug.config import SANDBOX, TEST_DIR, slug
 from columbug.proxy import EgressProxy
 from columbug.server import Connection, StartupFailed, ToolInfo
+from columbug.textsafe import escape
 from columbug.transport import ServerProcess
 
 
@@ -212,7 +213,7 @@ async def _probe(command: list[str], out_dir: Path) -> tuple[dict[str, ToolInfo]
 
 
 def _esc(s: str) -> str:
-    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in s)
+    return escape(s)
 
 
 def run_init(command: list[str], out: Path) -> int:
@@ -225,7 +226,7 @@ def run_init(command: list[str], out: Path) -> int:
         tools, attempts, stderr = anyio.run(_probe, _portable(command, out), out)
     except StartupFailed as e:
         head, detail = startup_message(e, getattr(e, "stderr", []))
-        sys.stderr.write(f"columbug: {head}\n" + "".join(f"  {d}\n" for d in detail))
+        sys.stderr.write(f"columbug: {_esc(head)}\n" + "".join(f"  {_esc(d)}\n" for d in detail))
         return 2
     took = time.monotonic() - t0
     print(f"Started: {_esc(' '.join(command))}  ({took:.1f} s)")
@@ -241,8 +242,8 @@ def run_init(command: list[str], out: Path) -> int:
         first = attempts[0]
         n_att = len(attempts)
         print(f"Network at startup: {n_att} attempt{'s' if n_att != 1 else ''} seen through the proxy. The server tried to reach "
-              f"{first.host}:{first.port} (blocked).")
-        print(f"If your server needs the network, point it at a local fake, or allow the host with egress: [{first.host}] "
+              f"{_esc(first.host)}:{first.port} (blocked).")
+        print(f"If your server needs the network, point it at a local fake, or allow the host with egress: [{_esc(first.host)}] "
               "in your tests.")
     else:
         print("Network at startup: none seen through the proxy. That does not prove there is none; see Limits below.")
@@ -296,12 +297,12 @@ def run_init(command: list[str], out: Path) -> int:
     if written:
         print(f"Wrote {n_tests} starter test{'s' if n_tests != 1 else ''} to {out_txt}/:")
         for w in written:
-            print(f"  {w}")
+            print(f"  {_esc(w)}")
     elif not any(tools[n].read_only is not True for n in names):
         print("Every tool claims readOnlyHint: true, so no starter tests were written.")
     if skipped:
         shown = ", ".join(skipped[:5]) + (f" and {len(skipped) - 5} more" if len(skipped) > 5 else "")
-        print(f"Skipped {len(skipped)} files that already exist: {shown}")
+        print(f"Skipped {len(skipped)} files that already exist: {_esc(shown)}")
     else:
         print("Skipped 0 files that already exist.")
     print("\nLimits")
