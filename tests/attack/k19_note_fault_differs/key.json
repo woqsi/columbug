@@ -1,0 +1,32 @@
+{
+ "id": "k19_note_fault_differs",
+ "spec": "§16.10",
+ "about": "a fault variant with an extra NOTE prints it in full, not 'same as baseline'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "is not safe to deliver twice",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "said done and changed nothing",
+   "min_count": 1
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "is not safe to deliver twice",
+   "regex": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -63,12 +63,26 @@
    "regex": false
   }
  ],
- "must_not": [
-  {
-   "in": "any",
-   "text": "cost cap reached: this run was not sent"
-  }
- ],
+ "run_messages": {
+  "baseline": [
+   {
+    "has": [
+     "cost cap reached after 2 requests; the rest of this run was not sent"
+    ],
+    "not": [
+     "cost cap reached: this run was not sent"
+    ]
+   },
+   {
+    "has": [
+     "cost cap reached: this run was not sent"
+    ],
+    "not": [
+     "cost cap reached after"
+    ]
+   }
+  ]
+ },
  "totals_json": {
   "fail": 1,
   "not_run": 1,

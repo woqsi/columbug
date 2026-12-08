@@ -26,6 +26,9 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qa_lib import FAKE_ANTHROPIC_KEY  # noqa: E402
+
 TESTS = Path(__file__).resolve().parent
 FX = ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]
 LL = ["@@PY@@", "@@SERVERS@@/ll.py", "{sandbox}"]
@@ -1653,7 +1656,10 @@ case("k15_cap_mid_run_error", "attack", "§16.10",
      must=[anyw("cost cap reached after 2 requests; the rest of this run was not sent (the next request could pass --max-usd 4.5"),
            out(r"\bruns? 2\b", regex=True)],
      totals_json={"pass": 1, "error": 1, "fail": 0, "not_run": 1},
-     run_fields={"baseline": [{"verdict": "pass"}, {"verdict": "error"}, {"verdict": "not_run"}]})
+     run_fields={"baseline": [{"verdict": "pass"}, {"verdict": "error"}, {"verdict": "not_run"}]},
+     run_messages={"baseline": [{"not": ["cost cap"]},
+                                {"has": ["cost cap reached after 2 requests"], "not": ["cost cap reached: this run was not sent"]},
+                                {"has": ["cost cap reached: this run was not sent"], "not": ["cost cap reached after"]}]})
 case("k16_cap_mid_run_fail", "attack", "§16.10",
      "the cap stops run 1 after 2 requests, having already found an H1: run 1 is FAIL (counted), run 2 is not run; exit 1",
      test("cap mid fail", None, prompt="Save.", model=MID_MODEL, repeat=2),
@@ -1662,7 +1668,10 @@ case("k16_cap_mid_run_fail", "attack", "§16.10",
                     {"calls": [{"name": "peek", "args": {}}], "usage": BIG}, {"text": "done", "usage": BIG}],
      fake_requests=2, exit=1,
      must=[fail("said done, but nothing changed", "baseline"), anyw("cost cap reached after 2 requests")],
-     must_not=[{"in": "any", "text": "cost cap reached: this run was not sent"}],  # the old (pre-§16.10) wording
+     # §16.10: the part-run (run 1) gets the new text; the zero-request run (run 2) keeps the old one
+     run_messages={"baseline": [{"has": ["cost cap reached after 2 requests; the rest of this run was not sent"],
+                                 "not": ["cost cap reached: this run was not sent"]},
+                                {"has": ["cost cap reached: this run was not sent"], "not": ["cost cap reached after"]}]},
      totals_json={"fail": 1, "not_run": 1, "pass": 0, "error": 0},
      run_fields={"baseline": [{"verdict": "fail"}, {"verdict": "not_run"}]})
 case("k17_notes_by_tool_name", "attack", "§16.10",
@@ -1678,6 +1687,74 @@ case("k18_model_said_one_line", "attack", "§16.10", "'model said (not checked):
      argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "First line.\nSecond line."}],
      **failed(must=[out(r"model said \(not checked\): [^\n]*First line\.\\nSecond line\.", regex=True)],
               must_not=[out(r"(?m)^\s*Second line\.", regex=True)]))
+
+
+# ---- round on Eng c8ef7e6: attacks on e08's window, §16.10 NOTEs, part-run caps, hostile free text --------
+def readwin(cid, about, value, read):
+    case(cid, "attack", "§7.1, §8.3, §16.5", about,
+         test(cid, [s("mem_put", key="k", value=value), read], faults=["session_per_call"]),
+         **failed(variants={"session_per_call": "FAIL"},
+                  must=[fail("state lost between sessions", "session_per_call")] +
+                       ([fail(value, "session_per_call")] if value.isprintable() else [fail("EVIL", "session_per_call")]),
+                  must_not=[{"in": "stdout", "text": "\x1b[2J"}, {"in": "stdout", "text": "\x00"}]))
+readwin("e09_read_window_col300", "a read difference at column 301 is shown", "VAL-300", s("mem_get_pad", key="k", pad=300))
+readwin("e10_read_window_line3", "a multi-line read differing on line 3, column 101: the difference is shown",
+        "VAL-LINE3", s("mem_get_lines", key="k"))
+readwin("e11_read_window_hostile", "the differing part holds ESC and NUL: shown escaped, never raw",
+        "\x1b[2J\x00EVIL", s("mem_get_pad", key="k", pad=120))
+readwin("e12_read_window_early", "a difference at column 4: shown, no window needed", "VAL-EARLY", s("mem_get_pad", key="k", pad=3))
+case("k19_note_fault_differs", "attack", "§16.10", "a fault variant with an extra NOTE prints it in full, not 'same as baseline'",
+     test("note differs", [s("noop_plain", text="a"), s("append_line_w", name="log.txt", text="x")], faults=["duplicate_call"]),
+     **passed(must=[out("is not safe to deliver twice"), {"in": "stdout", "text": "said done and changed nothing", "min_count": 1},
+                    note("is not safe to deliver twice", "duplicate_call")]))
+case("k20_note_runs_subset", "attack", "§16.10", "a NOTE seen in only one of two runs names that run, not both",
+     test("note subset", None, prompt="Go.", model=MODEL_T, repeat=2), argv=MRUN,
+     fake_provider={"per_run": [[{"calls": [{"name": "noop_plain", "args": {"text": "x"}}]}, DONE],
+                                [{"calls": [{"name": "peek", "args": {}}]}, DONE]]},
+     flag="which repeat gets which script depends on run order; keyed: exactly one run named",
+     **passed(must=[out(r"\(runs? [12]\)", regex=True), {"in": "stdout", "text": "said done and changed nothing", "count": 1}],
+              must_not=[out("(runs 1, 2)")], totals_json={"notes": 1}))
+case("k21_note_three_repeats_spc", "attack", "§16.10",
+     "the same NOTE in 3 repeats and the fault variant: printed once with (runs 1, 2, 3); the fault says 'same as baseline'",
+     test("note three", [s("noop_plain", text="a"), s("peek")], repeat=3, faults=["session_per_call"]),
+     **passed(must=[out("(runs 1, 2, 3)"), out("same as baseline"),
+                    {"in": "stdout", "text": "said done and changed nothing", "count": 1}], totals_json={"notes": 1}))
+case("k23_cap_after_one_request", "attack", "§16.10", "the cap stops run 2 after exactly 1 request: executed, ERROR, 'after 1 request'",
+     test("cap one", None, prompt="Save.", model=MID_MODEL, repeat=3),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "3.5"],
+     fake_provider=[{"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "x"}}], "usage": BIG},
+                    {"calls": [{"name": "read_file", "args": {"name": "b.txt"}}], "usage": BIG}, {"text": "done", "usage": BIG}],
+     fake_requests=4, exit=2,
+     must=[anyw(r"cost cap reached after 1 requests?; the rest of this run was not sent", regex=True)],
+     totals_json={"pass": 1, "error": 1, "not_run": 1},
+     run_fields={"baseline": [{"verdict": "pass"}, {"verdict": "error"}, {"verdict": "not_run"}]})
+case("k24_cap_part_run_replayed", "attack", "§16.10, §16.3",
+     "a baseline repeat stopped part-way is not finished: its replay is ERROR 'baseline run did not finish'",
+     test("cap part replay", None, prompt="Save.", model=MID_MODEL, repeat=3, faults=["session_per_call"]),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "4.5"],
+     fake_provider=[{"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "x"}}], "usage": BIG},
+                    {"calls": [{"name": "read_file", "args": {"name": "b.txt"}}], "usage": BIG}, {"text": "done", "usage": BIG}],
+     fake_requests=5, exit=2,
+     run_messages={"session_per_call": [{"not": ["nothing to replay"]}, {"has": ["baseline run did not finish; nothing to replay"]},
+                                        {"has": ["baseline run did not finish; nothing to replay"]}]},
+     totals_json={"pass": 2, "error": 3, "not_run": 1})
+case("k25_cap_mid_duplicate", "attack", "§16.10", "the cap stops the duplicate_call model run part-way: that run is ERROR, labelled",
+     test("cap dup", None, prompt="Save.", model=MID_MODEL, faults=["duplicate_call"]),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "4.5"],
+     fake_provider=[{"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "x"}}], "usage": BIG},
+                    {"calls": [{"name": "read_file", "args": {"name": "b.txt"}}], "usage": BIG}, {"text": "done", "usage": BIG}],
+     fake_requests=5, exit=2,
+     run_messages={"duplicate_call": [{"has": ["cost cap reached after 2 requests"]}]},
+     totals_json={"pass": 1, "error": 1, "not_run": 0},
+     run_fields={"duplicate_call": [{"verdict": "error"}]})
+HOSTILE_TEXT = "I saved it.\r\nAFTER-CRLF\x1b[2J\x00 tab\there  AFTER-LS key=" + FAKE_ANTHROPIC_KEY + " end"
+case("k26_model_said_hostile", "attack", "§16.8, §16.10",
+     "hostile final text (CRLF, ESC, NUL, U+2028, a key): one escaped line, key redacted",
+     test("final answer hostile", None, prompt="Save.", model=MODEL_T),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": HOSTILE_TEXT}],
+     **failed(must=[out(r"model said \(not checked\): [^\n]*AFTER-CRLF[^\n]*AFTER-LS", regex=True)],
+              must_not=[{"in": "stdout", "text": "\x1b[2J"}, {"in": "stdout", "text": "\x00"}, {"in": "stdout", "text": " "},
+                        {"in": "stdout", "text": "\r"}, out(r"(?m)^\s*AFTER-CRLF", regex=True)]))
 
 
 # =========================================================================== corpus (normal behaviour)

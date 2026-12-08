@@ -1,0 +1,44 @@
+{
+ "id": "e12_read_window_early",
+ "spec": "§7.1, §8.3, §16.5",
+ "about": "a difference at column 4: shown, no window needed",
+ "flag": null,
+ "variants": {
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "VAL-EARLY",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b[2J"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

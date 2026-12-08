@@ -770,7 +770,8 @@ def _anywhere(want: dict, tree: Any) -> bool:
 def check_raw_json(key: dict, out: CaseOutcome) -> None:
     """Checks on the raw §15.6/§16 JSON: exact totals, variant and run fields, and subsets anywhere."""
     obj = out.json_obj
-    wants = key.get("totals_json") or key.get("variant_fields") or key.get("run_fields") or key.get("json_has")
+    wants = (key.get("totals_json") or key.get("variant_fields") or key.get("run_fields") or key.get("json_has")
+             or key.get("run_messages"))
     if not wants:
         return
     if not isinstance(obj, dict):
@@ -795,6 +796,17 @@ def check_raw_json(key: dict, out: CaseOutcome) -> None:
             for k, val in fields.items():
                 if r.get(k, "MISSING") != val:
                     out.add("MISMATCH", f"variant {vname}.runs[{i}].{k}", f"want {val!r}, got {r.get(k, 'MISSING')!r}")
+    # per-run message text: {variant: [{"has": [...], "not": [...]} for run 1, run 2, …]}
+    for vname, per_run in (key.get("run_messages") or {}).items():
+        runs = (variants.get(vname) or {}).get("runs") or []
+        for i, want in enumerate(per_run):
+            text = "\n".join(m.get("text", "") for m in (runs[i] if i < len(runs) else {}).get("messages") or [])
+            for t in want.get("has", []):
+                if t not in text:
+                    out.add("MISMATCH", f"variant {vname}.runs[{i}] messages", f"missing {t!r}")
+            for t in want.get("not", []):
+                if t in text:
+                    out.add("MISMATCH", f"variant {vname}.runs[{i}] messages", f"must not contain {t!r}")
     for want in key.get("json_has") or []:
         if not _anywhere(want, obj):
             out.add("MISMATCH", "--json", f"nothing in the report matches {want}")

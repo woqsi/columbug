@@ -1,0 +1,20 @@
+name: cap one
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 100
+  price_per_mtok:
+    input: 10
+    output: 10
+repeat: 3

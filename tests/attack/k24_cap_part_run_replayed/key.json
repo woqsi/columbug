@@ -1,0 +1,78 @@
+{
+ "id": "k24_cap_part_run_replayed",
+ "spec": "§16.10, §16.3",
+ "about": "a baseline repeat stopped part-way is not finished: its replay is ERROR 'baseline run did not finish'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "4.5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "x"
+     }
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "name": "b.txt"
+     }
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "text": "done",
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  }
+ ],
+ "fake_requests": 5,
+ "exit": 2,
+ "run_messages": {
+  "session_per_call": [
+   {
+    "not": [
+     "nothing to replay"
+    ]
+   },
+   {
+    "has": [
+     "baseline run did not finish; nothing to replay"
+    ]
+   },
+   {
+    "has": [
+     "baseline run did not finish; nothing to replay"
+    ]
+   }
+  ]
+ },
+ "totals_json": {
+  "pass": 2,
+  "error": 3,
+  "not_run": 1
+ }
+}

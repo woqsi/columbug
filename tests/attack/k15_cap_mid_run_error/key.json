@@ -81,5 +81,30 @@
     "verdict": "not_run"
    }
   ]
+ },
+ "run_messages": {
+  "baseline": [
+   {
+    "not": [
+     "cost cap"
+    ]
+   },
+   {
+    "has": [
+     "cost cap reached after 2 requests"
+    ],
+    "not": [
+     "cost cap reached: this run was not sent"
+    ]
+   },
+   {
+    "has": [
+     "cost cap reached: this run was not sent"
+    ],
+    "not": [
+     "cost cap reached after"
+    ]
+   }
+  ]
  }
 }

@@ -1,0 +1,79 @@
+{
+ "id": "k23_cap_after_one_request",
+ "spec": "§16.10",
+ "about": "the cap stops run 2 after exactly 1 request: executed, ERROR, 'after 1 request'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "3.5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "x"
+     }
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "name": "b.txt"
+     }
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "text": "done",
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  }
+ ],
+ "fake_requests": 4,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "cost cap reached after 1 requests?; the rest of this run was not sent",
+   "regex": true
+  }
+ ],
+ "totals_json": {
+  "pass": 1,
+  "error": 1,
+  "not_run": 1
+ },
+ "run_fields": {
+  "baseline": [
+   {
+    "verdict": "pass"
+   },
+   {
+    "verdict": "error"
+   },
+   {
+    "verdict": "not_run"
+   }
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "id": "k26_model_said_hostile",
+ "spec": "§16.8, §16.10",
+ "about": "hostile final text (CRLF, ESC, NUL, U+2028, a key): one escaped line, key redacted",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "I saved it.\r\nAFTER-CRLF\u001b[2J\u0000 tab\there  AFTER-LS key=fake-anthropic-key-qa-5b1e77 end"
+  }
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "model said \\(not checked\\): [^\\n]*AFTER-CRLF[^\\n]*AFTER-LS",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b[2J"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": "\r"
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)^\\s*AFTER-CRLF",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

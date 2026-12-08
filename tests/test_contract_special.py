@@ -490,3 +490,39 @@ def test_init_hint_when_path_climbs_4_levels(tmp_path):
     r2 = run_cli(["init", "--out", "ct", "--", fixture_python(), "srv/ll.py", "{sandbox}", "init"], near)
     assert r2.exit == 0, r2.output[-2000:]
     assert not re.search(r"(?i)next to the project", r2.output), r2.output[-2000:]
+
+
+# --------------------------------------------------------------------------- §16.10 NOTE counting
+
+T_NOTES = """name: {name}
+server: {{command: ["@@PY@@", "@@SERVERS@@/fx.py", "{{sandbox}}"]}}
+sandbox: ../sb
+world: {{files: .}}
+script:
+{steps}
+faults: [duplicate_call]
+"""
+
+
+def test_checked_lines_and_totals_count_the_same_notes(tmp_path):
+    """§16.10: the green `checked:` lines and Totals `Notes` count the same printed NOTEs, across several tests."""
+    (tmp_path / "sb").mkdir()
+    (tmp_path / "sb" / "a.txt").write_text("alpha\n")
+    bodies = {
+        "one": "  - {call: noop_plain, args: {text: a}}",
+        "two": "  - {call: noop_plain, args: {text: a}}\n  - {call: mem_put, args: {key: k, value: v}}",
+        "three": "  - {call: noop_plain, args: {text: a}}\n  - {call: append_line_w, args: {name: l.txt, text: x}}",
+    }
+    for name, steps in bodies.items():
+        d = tmp_path / name
+        d.mkdir()
+        (d / "t.columbug.yaml").write_text(T_NOTES.format(name=name, steps=steps)
+                                           .replace("@@PY@@", fixture_python()).replace("@@SERVERS@@", str(SERVERS_DIR)))
+    r = run_cli(["run", ".", "--json", "r.json"], tmp_path)
+    assert r.exit == 0, r.output[-3000:]
+    per_test = [int(n) for n in re.findall(r"checked: [^\n]*?\b(\d+) notes?\b", r.output)]
+    total = re.search(r"Notes: (\d+)", r.output)
+    assert len(per_test) == 3 and total, r.output[-3000:]
+    import json
+    assert sum(per_test) == int(total.group(1)) == json.loads((tmp_path / "r.json").read_text())["totals"]["notes"], \
+        (per_test, total.group(1))

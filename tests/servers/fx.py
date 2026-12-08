@@ -396,6 +396,18 @@ def mem_get_long(key: str) -> str:
 
 
 @app.tool(annotations=RO)
+def mem_get_pad(key: str, pad: int) -> str:
+    """A read whose result differs only after `pad` characters."""
+    return "x" * pad + "|" + _MEM.get(key, "")
+
+
+@app.tool(annotations=RO)
+def mem_get_lines(key: str) -> str:
+    """A multi-line read whose difference is on line 3, column 101."""
+    return "line one\nline two\n" + "y" * 100 + _MEM.get(key, "") + "\nline four\n"
+
+
+@app.tool(annotations=RO)
 def mem_get(key: str) -> str:
     return _MEM.get(key, "")
 
