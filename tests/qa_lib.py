@@ -341,7 +341,7 @@ VARIANT_KEYS = {"name", "description", "verdict", "skipped_reason", "passed", "r
 RUN_KEYS = {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd"}
 CALL_KEYS = {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text", "duration_ms", "process"}
 EGRESS_KEYS = {"host", "port", "attempts", "blocked", "where"}
-TOTAL_KEYS = {"pass", "fail", "error", "notes", "not_run", "variants_skipped"}  # §16.6
+TOTAL_KEYS = {"pass", "fail", "error", "notes", "not_run", "variants_skipped"}  # exactly these (§16.6, §16.9)
 LOWER_VERDICTS = {"pass", "fail", "error", "skipped"}
 
 
@@ -364,7 +364,8 @@ def schema_misses(obj: Any) -> list[str]:
         out.append(f"driver: {obj.get('driver')!r}")
     if not isinstance(obj.get("limits"), list) or not any(LIMITS_EGRESS in str(x) for x in obj.get("limits") or []):
         out.append("limits: must be a list holding the egress limitation line")
-    keys(obj.get("totals"), TOTAL_KEYS, "totals")
+    if keys(obj.get("totals"), TOTAL_KEYS, "totals") and set(obj["totals"]) != TOTAL_KEYS:
+        out.append(f"totals: keys must be exactly {sorted(TOTAL_KEYS)} (§16.9), got {sorted(obj['totals'])}")
     for ti, t in enumerate(obj.get("tests") or []):
         if not keys(t, TEST_KEYS, f"tests[{ti}]"):
             continue

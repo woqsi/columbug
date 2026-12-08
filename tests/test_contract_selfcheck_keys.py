@@ -204,6 +204,9 @@ def test_schema_check_catches_drift():
     ok["tests"][0]["variants"][0]["runs"][0]["world_diffs"] = [{"at": "call #4, call #5", "paths": ["files/a"]}]
     assert qa_lib.schema_misses(ok) == []
     bad = copy.deepcopy(good)
+    bad["totals"]["skipped"] = 0  # §16.9: `skipped` is gone from totals
+    assert any("exactly" in m for m in qa_lib.schema_misses(bad))
+    bad = copy.deepcopy(good)
     del bad["pricing"]
     assert any("pricing" in m for m in qa_lib.schema_misses(bad))
 
