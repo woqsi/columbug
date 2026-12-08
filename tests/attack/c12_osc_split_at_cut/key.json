@@ -1,6 +1,6 @@
 {
  "id": "c12_osc_split_at_cut",
- "spec": "§16.11",
+ "spec": "§16.11, §16.12",
  "about": "an OSC sequence straddling the 300-char cut: no raw ESC/BEL, nothing half-cut",
  "flag": null,
  "argv": [

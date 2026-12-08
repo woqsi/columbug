@@ -1,6 +1,6 @@
 {
  "id": "c18_test_name",
- "spec": "§16.11",
+ "spec": "§16.11, §16.12",
  "about": "a test name holding ESC/CSI is printed escaped too (no raw ESC anywhere)",
  "flag": null,
  "allow_name_overlap": true,

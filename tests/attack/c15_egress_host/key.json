@@ -1,6 +1,6 @@
 {
  "id": "c15_egress_host",
- "spec": "§16.11",
+ "spec": "§16.11, §16.12",
  "about": "a CONNECT target holding ESC/CSI: the 'tried to reach …' line is escaped",
  "flag": null,
  "must": [

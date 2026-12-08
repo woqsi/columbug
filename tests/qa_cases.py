@@ -1844,7 +1844,10 @@ ctl("c10_ctl_file_diff", "a file diff explainer over bytes holding controls is e
 # ---- round on Eng 1980334: more escape attacks (§16.11) ------------------------------------------------
 OSC = "\x1b]8;;http://evil.invalid\x1b\\LINK\x1b]8;;\x1b\\ \x1b]0;PWNED\x07 \x9d0;TITLE\x9c \x90qDCS\x9c \x1bPq\x1b\\ EVIL"
 RAW2 = [{"in": "stdout", "text": ch} for ch in ("\x1b", "\x9b", "\x9d", "\x90", "\x9c", "\x07", "\x00")]
-BIDI = [{"in": "stdout", "text": ch} for ch in ("\u202e", "\u202c", "\u2066", "\u2069")]
+# §16.12: every bidi control is escaped (hard)
+BIDI_CHARS = ("\u200e", "\u200f", "\u202a", "\u202b", "\u202c", "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069")
+BIDI = [{"in": "stdout", "text": ch} for ch in BIDI_CHARS]
+BIDI_TEXT = "safe " + "".join(f"{c}B{i}" for i, c in enumerate(BIDI_CHARS)) + " EVIL"
 
 
 def ctl2(cid, about, t, printed=True, bidi=False, **key):
@@ -1852,9 +1855,7 @@ def ctl2(cid, about, t, printed=True, bidi=False, **key):
     if printed:
         key["must"] = key["must"] + [out("EVIL")]
     key["must_not"] = key.get("must_not", []) + RAW2 + (BIDI if bidi else [])
-    if bidi:
-        key["flag"] = "strict: bidi overrides (Trojan-Source style) are Cf, not C0/C1; keyed as escaped beyond §16.11"
-    case(cid, "attack", "§16.11", about, t, **key)
+    case(cid, "attack", "§16.11, §16.12", about, t, **key)
 
 
 ctl2("c11_osc_dcs_model_said", "OSC (incl. an OSC 8 hyperlink and 8-bit OSC/ST) and DCS in model said: escaped",
@@ -1882,18 +1883,34 @@ ctl2("c17_sqlite_value", "a SQLite row value holding ESC/CSI/OSC: the rows-added
      sandbox={"shop.db": sqlite_bytes(ITEMS)}, printed=False, **failed())  # the row line is cut before EVIL
 ctl2("c18_test_name", "a test name holding ESC/CSI is printed escaped too (no raw ESC anywhere)",
      test("EVIL name \x1b[2J\x9b31m", [s("peek")]), allow_name_overlap=True, **passed())
-ctl2("c19_bidi_model_said", "bidi overrides (U+202E, U+2066/2069) in model said: shown escaped, not live",
+ctl2("c19_bidi_model_said", "every bidi control (U+200E/F, 202A–202E, 2066–2069) in model said: escaped (§16.12)",
      test("bidi final answer", None, prompt="Save.", model=MODEL_T), argv=MRUN, bidi=True,
-     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "safe \u202eEVIL\u202c \u2066x\u2069"}],
+     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": BIDI_TEXT}],
      **failed())
 
 
-case("c20_args_summary_cut_escape", "attack", "§7.2, §16.11",
+case("c20_args_summary_cut_escape", "attack", "§7.2, §16.12",
      "an escaped control straddling the ≤60-char args summary cut, at every offset 30–60: never left half-cut before '…)'",
      test("args cut escape", [s("noop_write", text="a" * k + "\x1bZ" + "b" * 40) for k in range(30, 61)]),
-     flag="strict, by analogy to §16.10's whole-escape cut for 'model said': a summary never ends in a half escape",
      **failed(must=[fail("said done, but nothing changed")],
               must_not=[out(r'\\(?:u[0-9a-fA-F]{0,3}|x[0-9a-fA-F]?|U[0-9a-fA-F]{0,7})?…\)', regex=True)]))
+
+
+# ---- §16.12 (hard): bidi on more paths; every cut falls after escaping --------------------------------
+ctl2("c21_bidi_tool_args", "bidi controls in tool args, in an H1 call summary: escaped",
+     test("bidi tool args", [s("noop_write", text=BIDI_TEXT)]), bidi=True, printed=False,
+     **failed(must=[fail("said done, but nothing changed")]))
+ctl2("c22_bidi_result_excerpt", "bidi controls in a read result printed in a cross-run diff: escaped",
+     test("bidi result", [s("mem_put", key="k", value=BIDI_TEXT), s("mem_get_pad", key="k", pad=5)], faults=["session_per_call"]),
+     bidi=True, printed=False, **failed(variants={"session_per_call": "FAIL"}))
+# a half-cut escape at either end of a window: a trailing "\u00…" or a leading "…01b\u"
+HALF_CUT = r'\\(?:u[0-9a-fA-F]{0,3}|x[0-9a-fA-F]?|U[0-9a-fA-F]{0,7})?…|…[0-9a-fA-F]{1,3}\\[uxU]|…u[0-9a-fA-F]{4}'
+for pad in (48, 49, 50, 51, 52, 53):
+    case(f"c23_result_window_cut_{pad}", "attack", "§16.5, §16.12",
+         f"a read result whose window edge falls inside a run of escaped controls (pad {pad}): never split an escape",
+         test(f"window cut {pad}", [s("mem_put", key="k", value="\x1b" * 100 + "Z"), s("mem_get_pad", key="k", pad=pad)],
+              faults=["session_per_call"]),
+         **failed(variants={"session_per_call": "FAIL"}, must_not=[out(HALF_CUT, regex=True)] + RAW2))
 
 
 # =========================================================================== corpus (normal behaviour)

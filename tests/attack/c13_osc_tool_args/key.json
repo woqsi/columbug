@@ -1,6 +1,6 @@
 {
  "id": "c13_osc_tool_args",
- "spec": "§16.11",
+ "spec": "§16.11, §16.12",
  "about": "OSC/DCS in tool args, in an H1 call summary: escaped",
  "flag": null,
  "must": [

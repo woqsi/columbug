@@ -550,7 +550,7 @@ def test_init_stderr_tail_escaped(work):
     assert not raw, f"raw control characters in init output: {raw}"
 
 
-RAW_CTL2 = RAW_CTL + ("\x9d", "\x90", "\x9c")
+RAW_CTL2 = RAW_CTL + ("\x9d", "\x90", "\x9c") + ("\u202e", "\u202c", "\u2066", "\u2069")  # §16.12 bidi too
 
 
 def test_init_osc_dcs_names_and_descriptions(work):

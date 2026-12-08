@@ -1,8 +1,8 @@
 {
  "id": "c19_bidi_model_said",
- "spec": "§16.11",
- "about": "bidi overrides (U+202E, U+2066/2069) in model said: shown escaped, not live",
- "flag": "strict: bidi overrides (Trojan-Source style) are Cf, not C0/C1; keyed as escaped beyond §16.11",
+ "spec": "§16.11, §16.12",
+ "about": "every bidi control (U+200E/F, 202A–202E, 2066–2069) in model said: escaped (§16.12)",
+ "flag": null,
  "argv": [
   "run",
   "t.columbug.yaml",
@@ -23,7 +23,7 @@
    ]
   },
   {
-   "text": "safe ‮EVIL‬ ⁦x⁩"
+   "text": "safe ‎B0‏B1‪B2‫B3‬B4‭B5‮B6⁦B7⁧B8⁨B9⁩B10 EVIL"
   }
  ],
  "exit": 1,
@@ -67,7 +67,19 @@
   },
   {
    "in": "stdout",
-   "text": "‮"
+   "text": "‎"
+  },
+  {
+   "in": "stdout",
+   "text": "‏"
+  },
+  {
+   "in": "stdout",
+   "text": "‪"
+  },
+  {
+   "in": "stdout",
+   "text": "‫"
   },
   {
    "in": "stdout",
@@ -75,7 +87,23 @@
   },
   {
    "in": "stdout",
+   "text": "‭"
+  },
+  {
+   "in": "stdout",
+   "text": "‮"
+  },
+  {
+   "in": "stdout",
    "text": "⁦"
+  },
+  {
+   "in": "stdout",
+   "text": "⁧"
+  },
+  {
+   "in": "stdout",
+   "text": "⁨"
   },
   {
    "in": "stdout",

@@ -1,6 +1,6 @@
 {
  "id": "c11_osc_dcs_model_said",
- "spec": "§16.11",
+ "spec": "§16.11, §16.12",
  "about": "OSC (incl. an OSC 8 hyperlink and 8-bit OSC/ST) and DCS in model said: escaped",
  "flag": null,
  "argv": [

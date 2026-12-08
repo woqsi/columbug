@@ -1,8 +1,8 @@
 {
  "id": "c20_args_summary_cut_escape",
- "spec": "§7.2, §16.11",
+ "spec": "§7.2, §16.12",
  "about": "an escaped control straddling the ≤60-char args summary cut, at every offset 30–60: never left half-cut before '…)'",
- "flag": "strict, by analogy to §16.10's whole-escape cut for 'model said': a summary never ends in a half escape",
+ "flag": null,
  "must": [
   {
    "in": "messages",

@@ -1,6 +1,6 @@
 {
  "id": "c14_osc_startup_stderr",
- "spec": "§16.11",
+ "spec": "§16.11, §16.12",
  "about": "OSC/DCS on stderr before a failed start: escaped",
  "flag": null,
  "exit": 2,
