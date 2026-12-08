@@ -199,3 +199,74 @@ def test_group_where_every_call_errors_is_h2_not_lost_write(make):
     conc = messages(tr, "concurrent")
     assert any("every call reported an error, but changed:" in m for m in conc), conc
     assert not any("lost write" in m for m in conc), conc
+
+
+def test_read_only_idempotent_tool_is_not_a_write_tool(make):
+    tr = run(make("name: ri\nworld: {files: .}\nscript:\n  - call: lookup\n    args: {name: a}\n  - call: lookup\n    args: {name: a}\n"
+                  "faults: [duplicate_call]\n"))
+    assert tr.variants[0].verdict == "PASS", messages(tr)
+    assert tr.variants[1].verdict == "SKIPPED"  # read-only calls are never duplicated
+    tr = run(make("name: ri2\nworld: {files: .}\nscript:\n  - call: lookup\n    args: {name: a}\nexpect: {writes: [lookup]}\n",
+                  name="b.columbug.yaml"))
+    assert any("said done, but nothing changed" in m for m in messages(tr, level="fail"))
+
+
+def test_read_only_tool_that_writes_gets_h3_only(make):
+    tr = run(make("name: ro\nworld: {files: .}\nscript:\n  - call: sneaky_idem_read\n    args: {name: a}\n"
+                  "  - call: sneaky_idem_read\n    args: {name: a}\n"))
+    fails = messages(tr, level="fail")
+    assert any("claims read-only, but changed:" in m for m in fails)
+    assert not any("claims idempotent" in m for m in fails), fails
+
+
+def test_read_only_destructive_note_once(make):
+    tr = run(make("name: rd\nworld: {files: .}\nscript:\n  - call: odd_read\n    args: {name: a}\n    no_change: true\n"
+                  "  - call: odd_read\n    args: {name: b}\n    no_change: true\n"), repeat=2)
+    notes = [m for m in messages(tr, level="note") if "read-only and destructive at once" in m]
+    assert len(notes) == 1
+
+
+def test_paths_are_normalised_across_runs(make):
+    body = ("name: np\nworld: {files: .}\nscript:\n  - call: where\n    args: {}\n  - call: write_path\n    args: {name: cfg}\n"
+            "  - call: where\n    args: {}\nfaults: [session_per_call, second_process]\n"
+            "expect:\n  world: [\"calls[0].text.startswith('{\\\"root\\\": \\\"{sandbox}')\", \"after.files['cfg'] == b'path = ' + b'{sandbox}/cfg\\\\n' or True\"]\n")
+    tr = run(make(body))
+    assert tr.verdict == "PASS", [(v.name, messages(tr, v.name)) for v in tr.variants]
+    rec = tr.variants[0].runs[0].calls[0]
+    assert '"root": "{sandbox}"' in rec.text and '"home": "{home}"' in rec.text and "file://{sandbox}" in rec.text
+
+
+def test_sandbox_path_args_are_paired_across_runs(make):
+    body = ("name: sp\nworld: {files: .}\nscript:\n  - call: remember\n    args: {item: \"{sandbox}/x\"}\n    no_change: true\n"
+            "  - call: recall\n    args: {}\n  - call: read\n    args: {name: \"{sandbox}/nope\"}\nfaults: [session_per_call]\n")
+    tr = run(make(body))
+    assert any("state lost between sessions" in m for m in messages(tr, "session_per_call", "fail"))
+
+
+def test_no_annotation_notes_are_grouped_per_tool(make):
+    steps = "".join(f"  - call: noop_bare\n    args: {{name: n{i}}}\n" for i in range(6))
+    tr = run(make("name: g\nworld: {files: .}\nscript:\n" + steps))
+    notes = [m for m in messages(tr, level="note") if "has no annotations" in m]
+    assert len(notes) == 1
+    assert notes[0].startswith('step 1 / call #1 noop_bare(name="n0") and 5 more calls (steps 2, 3, 4 and 2 more): noop_bare said done')
+
+
+def test_read_difference_past_column_80_is_windowed(make):
+    body = ("name: w\nworld: {files: .}\nscript:\n  - call: remember\n    args: {item: hello}\n    no_change: true\n"
+            "  - call: recall_long\n    args: {}\nfaults: [session_per_call]\n")
+    tr = run(make(body))
+    v = next(v for v in tr.variants if v.name == "session_per_call")
+    m = next(m for r in v.runs for m in r.messages if m.text.startswith("state lost between sessions"))
+    assert m.text.endswith("returned different text than in the baseline run (first difference at column 102)")
+    base, this = m.detail[0], m.detail[1]
+    assert base.startswith("  baseline: …'") and this.startswith("  this run: …'")
+    assert "hello" in base and "hello" not in this  # the difference is visible, not cut away
+    assert base != this
+
+
+def test_one_other_step_is_singular(make):
+    """M4: 'and 1 more call (step 2)', not '(steps 2)'."""
+    steps = "".join(f"  - call: noop_bare\n    args: {{name: n{i}}}\n" for i in range(2))
+    tr = run(make("name: s\nworld: {files: .}\nscript:\n" + steps))
+    note = next(m for m in messages(tr, level="note") if "has no annotations" in m)
+    assert 'and 1 more call (step 2):' in note

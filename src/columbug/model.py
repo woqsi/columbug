@@ -25,6 +25,20 @@ PRICING: dict[str, tuple[float, float]] = {
 }
 
 
+def pricing_used(specs) -> dict:
+    """§16.7: the prices actually used, per model, with where they came from."""
+    models: dict = {}
+    for s in specs:
+        m = getattr(s, "model", None)
+        if not m:
+            continue
+        p = price_for(m)
+        if p is None:
+            continue
+        models[m["name"]] = {"input": p[0], "output": p[1], "source": "override" if m.get("price") is not None else "table"}
+    return {"date": PRICING_DATE, "models": models}
+
+
 def pricing_table() -> dict:
     return {"date": PRICING_DATE, "usd_per_million_tokens": {k: {"input": v[0], "output": v[1]} for k, v in PRICING.items()}}
 
@@ -75,6 +89,8 @@ class Reply:
     uses: list[ToolUse]
     usage: tuple[int, int]
     items: list[Any]  # what to append to the conversation
+    stopped: str | None = None  # None when finished; else "max_tokens", "refusal" or another reason (§16.2)
+    cached: int = 0  # cached input tokens (§16.7)
 
 
 class Anthropic:
@@ -112,8 +128,10 @@ class Anthropic:
                 uses.append(ToolUse(str(b.get("id")), str(b.get("name")), inp if ok else None, json.dumps(inp), not ok))
         u = data.get("usage") or {}
         inp_t = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        reason = data.get("stop_reason")
+        stopped = None if reason in ("end_turn", "tool_use", "stop_sequence") else str(reason or "no stop reason given")
         return Reply("\n".join(texts), uses, (inp_t, int(u.get("output_tokens") or 0)),
-                     [{"role": "assistant", "content": content}])
+                     [{"role": "assistant", "content": content}], stopped, int(u.get("cache_read_input_tokens") or 0))
 
     def results(self, results: list[tuple[ToolUse, str, bool]]) -> list:
         blocks = []
@@ -151,6 +169,7 @@ class OpenAIResponses:
         if not isinstance(output, list):
             raise ValueError("not an OpenAI Responses response")
         texts, uses = [], []
+        refused = False
         for item in output:
             if not isinstance(item, dict):
                 continue
@@ -158,6 +177,8 @@ class OpenAIResponses:
                 for c in item.get("content") or []:
                     if isinstance(c, dict) and c.get("type") == "output_text":
                         texts.append(str(c.get("text", "")))
+                    elif isinstance(c, dict) and c.get("type") == "refusal":
+                        refused = True
             elif item.get("type") == "function_call":
                 raw = item.get("arguments")
                 args, bad = None, True
@@ -170,7 +191,21 @@ class OpenAIResponses:
                         pass
                 uses.append(ToolUse(str(item.get("call_id")), str(item.get("name")), args, str(raw), bad))
         u = data.get("usage") or {}
-        return Reply("\n".join(texts), uses, (int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)), output)
+        status = data.get("status")
+        details = data.get("incomplete_details") if isinstance(data.get("incomplete_details"), dict) else {}
+        if refused:
+            stopped = "refusal"
+        elif status == "completed":
+            stopped = None
+        elif status == "incomplete" and details.get("reason") == "max_output_tokens":
+            stopped = "max_tokens"
+        elif status == "incomplete":
+            stopped = str(details.get("reason") or "incomplete")
+        else:
+            stopped = str(status or "no status given")
+        cached = (u.get("input_tokens_details") or {}).get("cached_tokens") if isinstance(u.get("input_tokens_details"), dict) else 0
+        return Reply("\n".join(texts), uses, (int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)), output,
+                     stopped, int(cached or 0))
 
     def results(self, results: list[tuple[ToolUse, str, bool]]) -> list:
         # The Responses API has no error flag on a function result, so an error is marked in the text.
@@ -182,7 +217,32 @@ PROVIDERS = {"anthropic_messages": Anthropic, "openai_responses": OpenAIResponse
 
 
 class ModelError(Exception):
-    pass
+    def __init__(self, message: str, detail: list[str] | None = None):
+        super().__init__(message)
+        self.detail = detail or []
+
+
+HINTS = {401: "Check that {key} is set to a valid key.", 403: "Check that {key} is set to a valid key.",
+         404: "Check model.name.", 429: "Rate limited: try again, or run fewer tests at once."}
+
+
+def provider_error(status: int, body: bytes, key_env: str = "the API key variable") -> tuple[str, list[str]]:
+    """One line: `<status> <error.message>`, whitespace collapsed, never the raw JSON (§16.8)."""
+    msg = ""
+    try:
+        data = json.loads(body.decode("utf-8", "replace"))
+        err = data.get("error") if isinstance(data, dict) else None
+        if isinstance(err, dict):
+            msg = str(err.get("message") or "")
+        elif isinstance(err, str):
+            msg = err
+        elif isinstance(data, dict) and isinstance(data.get("message"), str):
+            msg = data["message"]
+    except ValueError:
+        msg = body.decode("utf-8", "replace")
+    msg = " ".join(msg.split())[:200]
+    hint = HINTS.get(status)
+    return (f"the model provider answered with an error: {status} {msg}".rstrip(), [hint.format(key=key_env)] if hint else [])
 
 
 def _post(url: str, headers: dict, body: dict) -> dict:
@@ -192,12 +252,7 @@ def _post(url: str, headers: dict, body: dict) -> dict:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_S) as r:  # noqa: S310 - provider URL from config/env
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        detail = ""
-        try:
-            detail = e.read().decode("utf-8", "replace")[:300]
-        except Exception:  # noqa: BLE001
-            pass
-        raise ModelError(f"the model provider answered with an error: HTTP {e.code} {detail[:200]}".strip()) from None
+        raise ModelError(*provider_error(e.code, e.read() if hasattr(e, "read") else b"")) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ModelError(f"the model provider could not be reached: {e}") from None
 
@@ -245,14 +300,24 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             est_in = len(json.dumps(body)) // 3 + 1
             estimate = cost_of(price, est_in, m["max_tokens"])
             if not cost.allow(estimate):
-                res.set_error(f"cost cap reached: the next request could pass --max-usd {cost.cap:g}, so it was not sent.",
-                              ["This run and every later model run were skipped as ERROR."])
+                res.cap_stopped = True
+                sent = res.usage["requests"]
+                if sent == 0:  # §16.10: only a run that sent nothing is "not run"
+                    res.cost_capped = True
+                    res.set_error(f"cost cap reached: this run was not sent (the next request could pass --max-usd {cost.cap:g})")
+                else:
+                    res.set_error(f"cost cap reached after {sent} request{'s' if sent != 1 else ''}; the rest of this run was not "
+                                  f"sent (the next request could pass --max-usd {cost.cap:g})")
                 raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, request=True)
             try:
                 data = await anyio.to_thread.run_sync(_post, prov.url(base), prov.headers(key), body)
                 reply = prov.parse(data)
-            except (ModelError, ValueError) as e:
+            except ModelError as e:
+                detail = [d.replace("the API key variable", prov.key_env) for d in e.detail]
+                res.set_error(_redact(str(e), key), [_redact(d, key) for d in detail])
+                raise _Stop() from None
+            except ValueError as e:
                 res.set_error(_redact(str(e), key))
                 raise _Stop() from None
             c = cost_of(price, *reply.usage)
@@ -261,11 +326,27 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             res.usage["output_tokens"] += reply.usage[1]
             res.usage["cost_usd"] += c
             res.usage["requests"] += 1
+            res.usage["cached_input_tokens"] = res.usage.get("cached_input_tokens", 0) + reply.cached
             if reply.text:
                 res.model_text.append(reply.text)
+            if reply.stopped is not None:  # §16.2: never send a cut-off reply's calls
+                n_sent = len([c for c in res.calls if c.sent and not c.duplicate])
+                if reply.stopped == "max_tokens":
+                    msg = f"the model's reply was cut off at max_tokens ({m['max_tokens']}); raise model.max_tokens"
+                elif reply.stopped == "refusal":
+                    msg = "the model refused to answer, so there is nothing to check"
+                else:
+                    msg = f"the model stopped: {reply.stopped}"
+                run.ev("model_turn", turn=turn, step=steps, stopped=reply.stopped)
+                detail = [f"It had made {n_sent} call{'s' if n_sent != 1 else ''} before it stopped."]
+                if reply.uses:
+                    detail.append("The calls in that reply were not sent.")
+                res.set_error(msg, detail)
+                raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, tool_calls=[u.name for u in reply.uses], text=reply.text[:2048])
             convo += reply.items
             if not reply.uses:
+                res.final_answer = reply.text
                 break
             results = []
             for use in reply.uses:
@@ -276,7 +357,7 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
                     results.append((use, "invalid arguments: not a JSON object", True))
                     continue
                 rec = await run.call_tool(use.name, use.args, turn, tg)
-                results.append((use, rec.text, rec.is_error))
+                results.append((use, rec.text_raw, rec.is_error))
             convo += prov.results(results)
 
 

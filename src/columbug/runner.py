@@ -16,6 +16,7 @@ import anyio
 
 from columbug.config import Spec, Step, expand
 from columbug.hook import HookError, HookRunner
+from columbug.normalize import IDENTITY, PathNorm
 from columbug.proxy import EgressProxy
 from columbug.server import Connection, Outcome, StartupFailed, ToolInfo
 from columbug.transport import ServerProcess
@@ -40,6 +41,7 @@ class Message:
     level: str  # "fail" | "error" | "note"
     text: str
     detail: list[str] = field(default_factory=list)
+    key: tuple | None = None  # §16.10: messages with the same key print once per variant (no-annotation NOTEs: the tool)
 
 
 @dataclass
@@ -58,6 +60,8 @@ class CallRecord:
     duration_ms: int = 0
     unknown: bool = False
     raw_args: str | None = None  # model driver: the arguments as the model sent them
+    sent_args: Any = None  # the arguments exactly as sent (raw paths); args holds the normalised form (§16.4)
+    text_raw: str = ""  # the result text exactly as received; text holds the normalised form
 
     @property
     def is_error(self) -> bool:
@@ -94,12 +98,14 @@ def _arg_value(v: Any) -> str:
 
 
 def args_summary(args: Any) -> str:
+    """`key="value", n=1` for messages: escaped first, then cut to 60 characters on whole escapes (§16.12)."""
+    from columbug.textsafe import cut_escaped, escape
+
     if isinstance(args, dict):
-        s = ", ".join(f"{k}={_arg_value(v)}" for k, v in args.items())
+        s = ", ".join(f"{escape(str(k))}={escape(_arg_value(v))}" for k, v in args.items())
     else:
-        s = str(args)
-    s = s.replace("\n", "\\n")
-    return s if len(s) <= 60 else s[:59] + "…"
+        s = escape(str(args))
+    return cut_escaped(s, 60)
 
 
 @dataclass
@@ -143,18 +149,25 @@ class RunResult:
     egress: list = field(default_factory=list)
     stderr: list = field(default_factory=list)
     timeline: list[dict] = field(default_factory=list)
-    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "requests": 0})
+    usage: dict = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0, "cached_input_tokens": 0,
+                                                 "cost_usd": 0.0, "requests": 0})
     model_text: list[str] = field(default_factory=list)
     attempted: list[str] = field(default_factory=list)  # model driver: every attempted tool name
     skipped: str | None = None
     duration_ms: int = 0
     model_run: bool = False
+    cost_capped: bool = False  # §16.6: not run because of the cost cap (it sent no request)
+    cap_stopped: bool = False  # §16.10: the cost cap stopped this run, before or after its first request
+    norm: Any = None  # PathNorm for this run (§16.4)
+    model_final_text: str | None = None
+    final_answer: str | None = None  # the model's last finished reply text
+    replay_of_repeat: int | None = None
 
     def fail(self, text: str, detail: list[str] | None = None) -> None:
         self.messages.append(Message("fail", text, detail or []))
 
-    def note(self, text: str, detail: list[str] | None = None) -> None:
-        self.messages.append(Message("note", text, detail or []))
+    def note(self, text: str, detail: list[str] | None = None, key: tuple | None = None) -> None:
+        self.messages.append(Message("note", text, detail or [], key))
 
     def set_error(self, text: str, detail: list[str] | None = None) -> None:
         if self.error is None:
@@ -162,9 +175,18 @@ class RunResult:
             self.messages.append(Message("error", text, detail or []))
 
     @property
-    def verdict(self) -> str:
+    def not_run_reason(self) -> str | None:
+        """§16.6: a run that was due but didn't happen."""
+        if self.cost_capped:
+            return "cost cap"
         if self.skipped:
-            return "SKIPPED"
+            return "not applicable"
+        return None
+
+    @property
+    def verdict(self) -> str:
+        if self.not_run_reason:
+            return "NOT RUN"
         if any(m.level == "fail" for m in self.messages):
             return "FAIL"
         if self.error:
@@ -250,6 +272,7 @@ class Run:
         self.n = 0
         self.hook: HookRunner | None = None
         self.current: dict = {}
+        self.norm: PathNorm = IDENTITY
         self.proc_turn = 0  # alternation counter for second_process
 
     # ---- timeline ---------------------------------------------------------------------------
@@ -343,7 +366,7 @@ class Run:
     async def send(self, conn: Connection, tool: str, args: dict, step: int | None, turn: int | None,
                    duplicate: bool = False) -> CallRecord:
         self.n += 1
-        rec = CallRecord(self.n, step, turn, tool, args, duplicate, conn.proc.label)
+        rec = CallRecord(self.n, step, turn, tool, self.norm.value(args), duplicate, conn.proc.label, sent_args=args)
         self.res.calls.append(rec)
         if tool not in self.res.tools:
             rec.unknown = True
@@ -356,12 +379,13 @@ class Run:
         if duplicate:
             self.ev("fault", fault="duplicate_call", n=rec.n, of=rec.n - 1)
         out: Outcome = await conn.call(tool, args, timeout)
-        rec.status, rec.text, rec.structured, rec.schema_error, rec.duration_ms = (
+        rec.status, rec.text_raw, rec.structured, rec.schema_error, rec.duration_ms = (
             out.status, out.text, out.structured, out.schema_error, out.duration_ms)
+        rec.text = self.norm.text(out.text)
         if out.status == "timeout":
             rec.timeout_s = timeout  # type: ignore[attr-defined]
             rec.run_cap = timeout < self.spec.timeout_s  # type: ignore[attr-defined]
-        self.ev("result", n=rec.n, status=rec.status, is_error=rec.is_error, text=rec.text[:2048], ms=rec.duration_ms)
+        self.ev("result", n=rec.n, status=rec.status, is_error=rec.is_error, text=rec.text_raw[:2048], ms=rec.duration_ms)
         return rec
 
     def check_outcome(self, rec: CallRecord, conn: Connection | None) -> None:
@@ -488,9 +512,13 @@ class Run:
                 shutil.copytree(spec.sandbox, self.sandbox, symlinks=True)
             else:
                 self.sandbox.mkdir()
+            raw_sandbox = str(self.sandbox)
             self.sandbox = self.sandbox.resolve()
             home.mkdir()
             tmp.mkdir()
+            self.folders = {"{sandbox}": str(self.sandbox), "{home}": str(home.resolve()), "{tmp}": str(tmp.resolve())}
+            self.norm = PathNorm({"{sandbox}": raw_sandbox, "{home}": str(home), "{tmp}": str(tmp)})
+            res.norm = self.norm
             self.skip = sqlite_skip(spec.sqlite)
             proxy = EgressProxy(spec.egress, lambda: self.label, self.t0)
             await proxy.start()

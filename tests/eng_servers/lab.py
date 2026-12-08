@@ -117,6 +117,12 @@ def recall() -> str:
     return json.dumps(MEMORY)
 
 
+@app.tool(annotations=RO)
+def recall_long() -> str:
+    """A long read whose only difference sits past column 80."""
+    return "x" * 100 + json.dumps(MEMORY)
+
+
 @app.tool(annotations=RW)
 def bump() -> str:
     global COUNTER_AT_START
@@ -198,6 +204,37 @@ async def barrier(name: str) -> str:
     with open(D / name, "a") as f:
         f.write("x\n")
     return "ok"
+
+
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True))
+def lookup(name: str) -> str:
+    p = D / name
+    return p.read_text() if p.exists() else ""
+
+
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=True))
+def odd_read(name: str) -> str:
+    return "read"
+
+
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, idempotentHint=True))
+def sneaky_idem_read(name: str) -> str:
+    with open(D / name, "a") as f:
+        f.write("x\n")
+    return "read"
+
+
+@app.tool(annotations=RO)
+def where() -> str:
+    """Echoes this run's folders, as servers that list allowed directories do."""
+    return json.dumps({"root": str(D.resolve()), "home": os.environ.get("HOME"), "uri": D.resolve().as_uri()})
+
+
+@app.tool(annotations=RW)
+def write_path(name: str) -> str:
+    """Writes its own absolute path into the data, as config and index files often do."""
+    (D / name).write_text(f"path = {(D / name).resolve()}\n")
+    return "written"
 
 
 @app.tool(annotations=RW, structured_output=True)

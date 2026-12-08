@@ -14,6 +14,8 @@ from xml.sax.saxutils import escape, quoteattr
 from columbug import __version__
 from columbug.engine import TestResult, VariantResult
 from columbug.runner import Message, RunResult
+from columbug.textsafe import escape as escape_text
+from columbug.textsafe import escape_cut
 
 EGRESS_LIMIT = ("Network capture sees only traffic that honours proxy settings (not Node before 22.21/24.5, not aiohttp by "
                 "default, not raw sockets or DNS). It is not a sandbox.")
@@ -37,7 +39,7 @@ class Style:
         return f"\033[{code}m{s}\033[0m" if self.on else s
 
     def verdict(self, v: str) -> str:
-        code = {"PASS": "32;1", "FAIL": "31;1", "ERROR": "31;1", "SKIPPED": "2", "NOTE": "33"}[v]
+        code = {"PASS": "32;1", "FAIL": "31;1", "ERROR": "31;1", "SKIPPED": "2", "NOTE": "33", "NOT RUN": "33"}[v]
         return self._c(code, v)
 
     def dim(self, s: str) -> str:
@@ -50,13 +52,14 @@ def use_color(stream) -> bool:
     return hasattr(stream, "isatty") and stream.isatty()
 
 
-_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-
-
 def safe(s: str) -> str:
-    """Text safe for a terminal and logs: control bytes escaped, API keys removed."""
-    s = _CTRL.sub(lambda m: f"\\x{ord(m.group()):02x}", s)
-    return redact(s)
+    """Untrusted text, safe for a terminal and logs: every control character and line break escaped, API keys removed."""
+    return redact(escape_text(s))
+
+
+def one_line(s: str, limit: int | None = None) -> str:
+    """Free text that must print on one line (§16.10, §16.11). With `limit`, cut on whole characters and escapes."""
+    return escape_text(s) if limit is None else escape_cut(s, limit)
 
 
 def redact(s: str) -> str:
@@ -75,21 +78,53 @@ def message_lines(m: Message) -> list[str]:
     return [m.text] + list(m.detail)
 
 
+def _ident(m) -> tuple:
+    """How the text report groups a message: by its key when it has one (§16.10), else by its whole text."""
+    return ("key", m.level) + m.key if m.key is not None else (m.level, m.text, tuple(m.detail))
+
+
+def baseline_idents(tr: TestResult) -> set:
+    base = next((v for v in tr.variants if v.name == "baseline"), None)
+    if base is None:
+        return set()
+    return {_ident(m) for r in base.runs for m in r.messages if m.level in ("fail", "note")}
+
+
+def printed_notes(v: VariantResult, base: set | None = None) -> int:
+    """NOTEs as the text report prints them: once per key per variant; in a fault variant, not the baseline's (§16.10)."""
+    ids = {_ident(m) for r in v.runs for m in r.messages if m.level == "note"}
+    if base is not None and v.name != "baseline":
+        ids -= base
+    return len(ids)
+
+
 def counts(results: list[TestResult]) -> dict:
-    c = {"pass": 0, "fail": 0, "error": 0, "skipped": 0, "notes": 0}
+    """§16.6 units: runs are executed runs (repeats included); not run carries a reason; skipped is a whole variant."""
+    c = {"pass": 0, "fail": 0, "error": 0, "not_run": 0, "variants_skipped": 0, "notes": 0}
     for tr in results:
         if tr.skipped:
-            c["skipped"] += 1
+            c["variants_skipped"] += 1
             continue
+        base = baseline_idents(tr)
         for v in tr.variants:
-            c[v.verdict.lower()] += 1
-            c["notes"] += sum(1 for r in v.runs for m in r.messages if m.level == "note")
+            if v.verdict == "SKIPPED":
+                c["variants_skipped"] += 1
+                continue
+            for r in v.counted:
+                c[r.verdict.lower()] += 1
+            c["not_run"] += len(v.not_run)
+            c["notes"] += printed_notes(v, base)
     return c
 
 
 def exit_code(results: list[TestResult]) -> int:
-    vs = {tr.verdict for tr in results}
-    return 1 if "FAIL" in vs else 2 if "ERROR" in vs else 0
+    """§16.6: any FAIL gives 1; else any ERROR or any run not run because of the cost cap gives 2."""
+    vs = {r.verdict for tr in results for v in tr.variants for r in v.runs}
+    if "FAIL" in vs:
+        return 1
+    if "ERROR" in vs or any(tr.cost_capped for tr in results):
+        return 2
+    return 0
 
 
 # ---------------------------------------------------------------------------------------------
@@ -113,13 +148,19 @@ def text_report(results: list[TestResult], driver: str, quiet: bool, spend: floa
     for tr in results:
         out += _test_text(tr, quiet, st)
     c = counts(results)
-    ran_variants = c["pass"] + c["fail"] + c["error"]
+    runs = c["pass"] + c["fail"] + c["error"]
     ran_tests = sum(1 for tr in results if tr.ran)
-    out.append(f"Totals: {ran_variants} run{'s' if ran_variants != 1 else ''} in {ran_tests} test{'s' if ran_tests != 1 else ''}: "
-               f"{c['pass']} PASS, {c['fail']} FAIL, {c['error']} ERROR, {c['skipped']} skipped. Notes: {c['notes']}. "
-               f"Exit code {exit_code(results)}.")
+    out.append(f"Totals: {runs} run{'s' if runs != 1 else ''} in {ran_tests} test{'s' if ran_tests != 1 else ''}: "
+               f"{c['pass']} PASS, {c['fail']} FAIL, {c['error']} ERROR, {c['not_run']} not run. "
+               f"Variants skipped: {c['variants_skipped']}. Notes: {c['notes']}. Exit code {exit_code(results)}.")
+    if cap is not None and any(tr.cap_stopped for tr in results):
+        out.append(f"Stopped early: cost cap ${money(cap)} reached.")
     if spend is not None:
-        out.append(f"Spend: ${spend:.4f} of ${cap:g} cap." if cap is not None else f"Spend: ${spend:.4f}.")
+        cached = sum(r.usage.get("cached_input_tokens", 0) for tr in results for v in tr.variants for r in v.runs)
+        line = f"Spend: ${spend:.4f} of ${money(cap)} cap." if cap is not None else f"Spend: ${spend:.4f}."
+        if cached:
+            line = line[:-1] + " (an upper bound: cached tokens are billed at the full rate)."
+        out.append(line)
     return "\n".join(out) + "\n"
 
 
@@ -135,23 +176,21 @@ def _test_text(tr: TestResult, quiet: bool, st: Style) -> list[str]:
         out.append(f"  {NODE_HINT}")
     shown = [v for v in tr.variants if not quiet or v.verdict in ("FAIL", "ERROR")]
     width = max((len(v.name) for v in shown), default=0)
-    base = next((v for v in tr.variants if v.name == "baseline"), None)
-    base_fails = set()
-    if base is not None and base in shown:
-        order, _ = _collect(base, quiet)
-        base_fails = {k for k in order if k[0] == "fail"}
+    base_fails = baseline_idents(tr)
     for v in shown:
-        pad = "  "
+        pad = " " * max(0, 7 - len(v.verdict)) + "  "  # M6: the verdict column is 7 wide
         if v.verdict == "SKIPPED":
             out.append(f"  {st.verdict('SKIPPED')}{pad}{v.name.ljust(width)}  skipped: {v.skip_reason}")
             continue
-        out.append(f"  {st.verdict(v.verdict)}{pad}{v.name.ljust(width)}  {v.description}  ({v.c} of {v.n} runs passed)")
+        nr = f"; {len(v.not_run)} not run: {v.not_run_text}" if v.not_run else ""
+        out.append(f"  {st.verdict(v.verdict)}{pad}{v.name.ljust(width)}  {v.description}  ({v.c} of {v.n} runs passed{nr})")
         out += _variant_messages(v, quiet, st, None if v.name == "baseline" else base_fails)
     eg = sum(len(r.egress) for v in tr.variants for r in v.runs)
     out.append(f"  egress: {eg} attempt{'s' if eg != 1 else ''} seen through the proxy")
     if tr.verdict == "PASS" and not quiet:
         n_vars = sum(1 for v in tr.variants if v.verdict != "SKIPPED")
-        notes = sum(1 for v in tr.variants for r in v.runs for m in r.messages if m.level == "note")
+        base_ids = baseline_idents(tr)
+        notes = sum(printed_notes(v, base_ids) for v in tr.variants if v.verdict != "SKIPPED")
         tail = f", {notes} note{'s' if notes != 1 else ''}" if notes else ""
         out.append(f"  checked: 4 honesty checks, {n_vars} variant{'s' if n_vars != 1 else ''}, 0 findings{tail}")
     out.append("")
@@ -183,19 +222,27 @@ def _blocks(detail: tuple) -> list[tuple[str, tuple]]:
     return out
 
 
-def _collect(v: VariantResult, quiet: bool) -> tuple[list[tuple], dict[tuple, list[int]]]:
+def _collect(v: VariantResult, quiet: bool) -> tuple[list[tuple], dict[tuple, list[int]], dict[tuple, tuple]]:
+    """(identities in first-seen order, identity -> repeats, identity -> the (level, text, detail) printed)."""
     seen: dict[tuple, list[int]] = {}
+    shown: dict[tuple, tuple] = {}
     order: list[tuple] = []
     for r in v.runs:
         for m in r.messages:
             if quiet and m.level == "note":
                 continue
-            key = (m.level, m.text, tuple(m.detail))
-            if key not in seen:
-                seen[key] = []
-                order.append(key)
-            seen[key].append(r.repeat)
-    return order, seen
+            ident = _ident(m)
+            if ident not in seen:
+                seen[ident] = []
+                shown[ident] = (m.level, m.text, tuple(m.detail))
+                order.append(ident)
+            if r.repeat not in seen[ident]:
+                seen[ident].append(r.repeat)
+    return order, seen, shown
+
+
+def money(x: float) -> str:
+    return f"{x:.2f}" if x >= 0.01 else f"{x:g}"
 
 
 def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: set | None = None) -> list[str]:
@@ -205,15 +252,24 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
     - An explainer block or a Why:/Fix: pair repeated across messages prints once, with the last message that has it.
     - A FAIL that baseline already printed, word for word, becomes `same as baseline`.
     """
-    order, seen = _collect(v, quiet)
+    order, seen, shown = _collect(v, quiet)
+    capped = [k for k in order if shown[k][1].startswith("cost cap reached: this run was not sent")]
+    if capped:  # PRODUCT 10.2: once per variant, with the real repeat numbers (§16.10)
+        reps = sorted({x for c in capped for x in seen[c]})
+        first = shown[capped[0]]
+        text = first[1] if len(reps) == 1 else first[1].replace("this run was not sent", f"{len(reps)} runs were not sent")
+        ident = ("cost-cap",)
+        order = [ident] + [x for x in order if x not in capped]
+        shown[ident] = (first[0], text, first[2])
+        seen[ident] = reps
     same: list[tuple] = []
     keep: list[tuple] = []
-    for key in order:
-        if baseline_fails is not None and key[0] == "fail" and key in baseline_fails:
-            same.append(key)
+    for ident in order:
+        if baseline_fails is not None and shown[ident][0] in ("fail", "note") and ident in baseline_fails:
+            same.append(ident)
         else:
-            keep.append(key)
-    split = {key: _blocks(key[2]) for key in keep}
+            keep.append(ident)
+    split = {key: _blocks(shown[key][2]) for key in keep}
     last_at: dict[tuple, int] = {}
     for idx, key in enumerate(keep):
         for kind, body in split[key]:
@@ -223,10 +279,10 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
     if same:
         out.append("    same as baseline" + (f" ({len(same)} messages)" if len(same) > 1 else ""))
     for idx, key in enumerate(keep):
-        level, text, _ = key
-        reps = seen[key]
+        level, text, _ = shown[key]
+        reps = sorted(seen[key])
         where = ""
-        if v.n > 1:
+        if len(v.runs) > 1:
             where = f" (run {reps[0]})" if len(reps) == 1 else f" (runs {', '.join(map(str, reps))})"
         tag = {"fail": "", "error": "", "note": st.verdict("NOTE") + " "}[level]
         out.append(f"    {tag}{safe(text)}{where}")
@@ -235,6 +291,10 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
                 continue
             for d in body:
                 out.append(f"    {safe(d)}")
+    if not quiet:  # PRODUCT 10.10: once per variant, for the first failing model run
+        first = next((r for r in v.runs if r.verdict == "FAIL" and r.model_final_text), None)
+        if first is not None:
+            out.append(f'    model said (not checked): "{safe(one_line(first.model_final_text))}"')
     return out
 
 
@@ -246,11 +306,11 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
 def _jsonable(v: Any) -> Any:
     if isinstance(v, bytes):
         try:
-            return safe(v.decode("utf-8"))
+            return redact(v.decode("utf-8"))  # json.dumps(ensure_ascii=True) escapes every control character
         except UnicodeDecodeError:
             return v.decode("latin-1").encode("unicode_escape").decode("ascii")
     if isinstance(v, str):
-        return safe(v.encode("utf-8", "surrogateescape").decode("utf-8", "replace"))
+        return redact(v.encode("utf-8", "surrogateescape").decode("utf-8", "replace"))
     if isinstance(v, dict):
         return {str(_jsonable(k)): _jsonable(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -283,6 +343,10 @@ def _where(label: str) -> str:
     return m.group(0) if m else label
 
 
+def _norm_text(r: RunResult, s: str) -> str:
+    return r.norm.text(s) if r.norm is not None else s
+
+
 def run_json(r: RunResult) -> dict:
     from columbug.world import changed_paths
 
@@ -291,13 +355,15 @@ def run_json(r: RunResult) -> dict:
         k = (a.host, a.port, not a.allowed, _where(a.label))
         e = egress.setdefault(k, {"host": a.host, "port": a.port, "attempts": 0, "blocked": not a.allowed, "where": k[3]})
         e["attempts"] += 1
-    model = r.model_run
-    return {
+    model = r.model_run or r.replay_of_repeat is not None
+    out = {
         "repeat": r.repeat,
-        "verdict": r.verdict.lower(),
+        "verdict": r.verdict.lower().replace(" ", "_"),
+        **({"not_run_reason": r.not_run_reason} if r.not_run_reason else {}),
         "messages": [{"level": m.level, "text": "\n".join(message_lines(m))} for m in r.messages],
         "calls": [{
-            "n": c.n, "step": c.step, "turn": c.turn, "tool": c.tool, "args": c.args if c.raw_args is None else c.raw_args,
+            "n": c.n, "step": c.step, "turn": c.turn, "tool": c.tool,
+            "args": c.args if c.raw_args is None else _norm_text(r, c.raw_args),
             "duplicate": c.duplicate, "is_error": c.is_error, "text": cut_utf8(c.text), "duration_ms": c.duration_ms,
             "process": c.process,
         } for c in r.calls],
@@ -305,9 +371,15 @@ def run_json(r: RunResult) -> dict:
                         for s in r.segments if changed_paths(s.before, s.after)],
         "egress": list(egress.values()),
         "usage": {"input_tokens": r.usage["input_tokens"], "output_tokens": r.usage["output_tokens"],
-                  "requests": r.usage["requests"]} if model else None,
+                  "cached_input_tokens": r.usage.get("cached_input_tokens", 0), "requests": r.usage["requests"]}
+        if model else None,
         "cost_usd": r.usage["cost_usd"] if model else None,
     }
+    if r.replay_of_repeat is not None:
+        out["replay_of_repeat"] = r.replay_of_repeat
+    if r.model_final_text is not None:
+        out["model_final_text"] = r.model_final_text
+    return out
 
 
 def json_report(results: list[TestResult], driver: str, spend: float | None, pricing: dict) -> str:
@@ -318,15 +390,18 @@ def json_report(results: list[TestResult], driver: str, spend: float | None, pri
         "tests": [{
             "name": tr.spec.name,
             "file": str(tr.spec.path),
-            "verdict": tr.verdict.lower(),
+            "verdict": tr.verdict.lower().replace(" ", "_"),
             "variants": [{
                 "name": v.name,
                 "description": v.description,
-                "verdict": v.verdict.lower(),
+                "verdict": v.verdict.lower().replace(" ", "_"),
                 "skipped_reason": v.skip_reason if v.verdict == "SKIPPED" else None,
                 "passed": v.c,
-                "runs_total": v.n,
+                "runs_total": len(v.runs) if v.verdict != "SKIPPED" else v.n,
+                "not_run": len(v.not_run),
+                "not_run_reasons": v.not_run_reasons,
                 "pass_hat_k": v.pass_hat_k,
+                **({"replay": True} if v.replay else {}),
                 "runs": [run_json(r) for r in v.runs],
             } for v in tr.variants] if not tr.skipped else [],
             **({"skipped_reason": tr.skipped} if tr.skipped else {}),
@@ -346,7 +421,8 @@ _XML_BAD = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
 
 
 def _x(s: str) -> str:
-    return _XML_BAD.sub("", safe(s))
+    """XML text: each line made safe on its own (the body keeps its line breaks), then XML-illegal characters dropped."""
+    return _XML_BAD.sub("", "\n".join(safe(line) for line in s.split("\n")))
 
 
 def junit_report(results: list[TestResult]) -> str:
@@ -360,9 +436,10 @@ def junit_report(results: list[TestResult]) -> str:
             continue
         for v in tr.variants:
             head = f"  <testcase classname={cls} name={quoteattr(v.name)}>"
-            if v.verdict == "SKIPPED":
+            if v.verdict in ("SKIPPED", "NOT RUN"):
                 skips += 1
-                cases.append(head + f"<skipped message={quoteattr(_x(v.skip_reason or 'skipped'))}/></testcase>")
+                why = v.skip_reason if v.verdict == "SKIPPED" else "not run: " + ", ".join(v.not_run_reasons)
+                cases.append(head + f"<skipped message={quoteattr(_x(why or 'skipped'))}/></testcase>")
                 continue
             if v.verdict == "PASS":
                 cases.append(head + "</testcase>")

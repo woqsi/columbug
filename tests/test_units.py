@@ -123,3 +123,30 @@ def test_cut_utf8():
     s = "é" * 2000
     c = cut_utf8(s, 2047)
     assert len(c.encode()) <= 2047 and c == "é" * 1023
+
+
+def test_reencode_and_window_explainers():
+    lat = "Menu\nCafé 3.00\nCrème brûlée 4.00\n"
+    assert explain_bytes(lat.encode("latin-1"), lat.encode("utf-8")) == ["re-encoded Latin-1 → UTF-8 (content otherwise equal)"]
+    cp = "Quote “x”\n"
+    assert explain_bytes(cp.encode("cp1252"), cp.encode("utf-8")) == ["re-encoded cp1252 → UTF-8 (content otherwise equal)"]
+    out = explain_bytes(lat.encode("latin-1"), lat.replace("3.00", "3.50").encode("utf-8"))
+    assert out[0] == "was not valid UTF-8 before and is valid UTF-8 now (the text was re-encoded)"
+    assert out[1].startswith("first other difference at line 2, column 8: 'Café 3.00\\n'")
+    assert "b'" not in " ".join(out)  # str reprs only, never the whole file as bytes
+    a = ("x" * 90 + "old fact\n").encode()
+    line = explain_bytes(a, a.replace(b"old", b"new"))[0]
+    assert line.startswith("first other difference at line 1, column 91: …'") and "old fact" in line and "new fact" in line
+
+
+def test_one_line_escapes_every_line_break():
+    """k26: every Unicode line break is escaped, and the cut never splits an escape."""
+    from columbug.report import one_line
+
+    s = "a\nb\r\nc\rd\ve\ff\u0085g\u2028h\u2029i\x1cj"
+    out = one_line(s)
+    assert out == "a\\nb\\r\\nc\\rd\\ve\\ff\\u0085g\\u2028h\\u2029i\\x1cj"
+    assert not any(ch in out for ch in "\n\r\v\f\x1c\u0085\u2028\u2029")
+    cut = one_line("x" * 297 + "\u2028tail", 300)
+    assert cut == "x" * 297 + "…"  # the 6-character escape didn't fit, so it isn't half-printed
+    assert one_line("é" * 200, 300).endswith("…") and len(one_line("é" * 200, 300)[:-1].encode()) <= 300

@@ -111,14 +111,16 @@ def is_write_tool(spec: Spec, res: RunResult, tool: str) -> bool:
     t = res.tools.get(tool)
     if tool in spec.writes:
         return True
-    if t is None:
+    if t is None or t.read_only is True:  # §16.1: a read-only tool is never a write tool
         return False
     return t.read_only is False or t.destructive is True or t.idempotent is True
 
 
 def claims_idempotent(spec: Spec, res: RunResult, tool: str) -> bool:
+    if tool in spec.idempotent:
+        return True
     t = res.tools.get(tool)
-    return tool in spec.idempotent or bool(t and t.idempotent is True)
+    return bool(t and t.idempotent is True and t.read_only is not True)  # §16.1: read-only tools get H3 only
 
 
 def _dry_run(args: dict) -> bool:
@@ -144,6 +146,28 @@ def _seg_detail(seg: Segment, changed: list[str]) -> list[str]:
 
 
 def honesty(spec: Spec, res: RunResult) -> None:
+    if res.variant == "baseline" and res.repeat == 1:  # §16.1: one NOTE per test
+        used = dict.fromkeys(c.tool for c in res.calls)
+        for tool in used:
+            t = res.tools.get(tool)
+            if t is not None and t.read_only is True and t.destructive is True:
+                res.note(f"{tool} claims to be read-only and destructive at once; columbug trusts read-only. Remove one of the "
+                         "two hints in your server.")
+    bare: dict[str, list[CallRecord]] = {}
+    _honesty_segments(spec, res, bare)
+    for tool, recs in bare.items():  # §16.8: one no-annotation NOTE per tool
+        where = recs[0].ref()
+        if len(recs) > 1:
+            nums = list(dict.fromkeys((r.turn if r.turn is not None else r.step) for r in recs[1:]))
+            kind = ("turn" if recs[0].turn is not None else "step") + ("s" if len(nums) != 1 else "")
+            shown = ", ".join(str(x) for x in nums[:3]) + (f" and {len(nums) - 3} more" if len(nums) > 3 else "")
+            where += f" and {len(recs) - 1} more call{'s' if len(recs) > 2 else ''} ({kind} {shown})"
+        res.note(f"{where}: {tool} said done and changed nothing. It has no annotations, so columbug can't tell if it "
+                 "only reads. Add `readOnlyHint` to it, or list it in expect.writes to make this a check.",
+                 key=("no-annotations", tool))
+
+
+def _honesty_segments(spec: Spec, res: RunResult, bare: dict) -> None:
     for idx, seg in enumerate(res.segments):
         if seg.kind not in ("call", "group"):
             continue
@@ -168,8 +192,7 @@ def honesty(spec: Spec, res: RunResult) -> None:
                         else "If it only reads, add `no_change: true` to this step, or set readOnlyHint in your server.")
                 res.fail(f"{where} said done, but nothing changed.", [hint])
             elif t is not None and not t.annotated and t.read_only is not True:
-                res.note(f"{where}: {rec.tool} said done and changed nothing. It has no annotations, so columbug can't tell if it "
-                         "only reads. Add `readOnlyHint` to it, or list it in expect.writes to make this a check.")
+                bare.setdefault(rec.tool, []).append(rec)
         if rec.is_error and changed:
             res.fail(f"{where} reported an error, but changed: {paths_text(changed)}",
                      ["A call that fails should leave your data as it found it. A host that sees the error may retry, and the "

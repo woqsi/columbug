@@ -15,6 +15,24 @@ from columbug.runner import FAULT_DESCRIPTIONS, RunResult, execute
 from columbug.world import apply_mask, changed_paths
 
 MAX_SERIAL_ORDERS = 24
+REPLAYED = ("session_per_call", "second_process")
+
+
+def replay_calls(base: RunResult) -> list[tuple[str, dict, int | None]]:
+    """The baseline calls that were really sent, in send order, with their turns (§16.3)."""
+    return [(c.tool, c.args, c.turn) for c in base.calls
+            if c.sent and not c.duplicate and not c.unknown and c.status not in ("timeout", "closed")]
+
+
+def replay_driver(calls: list[tuple[str, dict, int | None]], repeat: int):
+    from columbug.normalize import expand_tokens
+
+    async def drive(run, tg) -> None:
+        run.res.replay_of_repeat = repeat
+        for tool, args, turn in calls:
+            await run.call_tool(tool, expand_tokens(args, run.folders), turn, tg)
+
+    return drive
 
 
 @dataclass
@@ -25,19 +43,46 @@ class VariantResult:
     driver: str = "scripted"
 
     @property
+    def replay(self) -> bool:
+        """§16.3: under the model driver these faults replay the baseline's calls."""
+        return self.driver == "model" and self.name in REPLAYED
+
+    @property
     def description(self) -> str:
         if self.name == "baseline" and self.driver == "model":
             return "the model's own calls, one at a time"
+        if self.replay:
+            return FAULT_DESCRIPTIONS[self.name] + "; the baseline run's calls, replayed (no model)"
         return FAULT_DESCRIPTIONS[self.name]
 
     @property
     def counted(self) -> list[RunResult]:
-        return [r for r in self.runs if r.verdict != "SKIPPED"]
+        """Executed runs (§16.6)."""
+        return [r for r in self.runs if r.verdict != "NOT RUN"]
+
+    @property
+    def not_run(self) -> list[RunResult]:
+        return [r for r in self.runs if r.verdict == "NOT RUN"]
+
+    @property
+    def not_run_reasons(self) -> list[str]:
+        """The units (SPEC §16.6): "cost cap" or "not applicable"."""
+        return list(dict.fromkeys(r.not_run_reason for r in self.not_run))
+
+    @property
+    def not_run_text(self) -> str:
+        """The reasons as the report prints them (PRODUCT 10.1)."""
+        return ", ".join(dict.fromkeys(("cost cap" if r.cost_capped else
+                                        f"not applicable ({r.skipped})" if r.skipped else "not applicable") for r in self.not_run))
 
     @property
     def verdict(self) -> str:
-        if self.skipped is not None or not self.counted:
+        if self.skipped is not None:
             return "SKIPPED"
+        if not self.counted:
+            if not self.runs or all(r.not_run_reason == "not applicable" for r in self.runs):
+                return "SKIPPED"
+            return "ERROR"  # every run was stopped by the cost cap: exit 2, as for an ERROR (§16.6)
         vs = [r.verdict for r in self.counted]
         return "FAIL" if "FAIL" in vs else "ERROR" if "ERROR" in vs else "PASS"
 
@@ -77,7 +122,18 @@ class TestResult:
         vs = [v.verdict for v in self.variants if v.verdict != "SKIPPED"]
         if not vs:
             return "SKIPPED"
-        return "FAIL" if "FAIL" in vs else "ERROR" if "ERROR" in vs else "PASS"
+        for v in ("FAIL", "ERROR"):
+            if v in vs:
+                return v
+        return "PASS"
+
+    @property
+    def cost_capped(self) -> bool:
+        return any(r.not_run_reason == "cost cap" for v in self.variants for r in v.runs)
+
+    @property
+    def cap_stopped(self) -> bool:
+        return any(r.cap_stopped for v in self.variants for r in v.runs)
 
     @property
     def ran(self) -> bool:
@@ -133,14 +189,32 @@ def _applies_after(res: RunResult, fault: str) -> str | None:
     if res.error and not res.calls:
         return None
     if fault == "duplicate_call" and not any(c.duplicate for c in res.calls):
-        return "no call to a tool that may write"
+        return "the model made no call that writes"
     if fault in ("session_per_call", "second_process") and len([c for c in res.calls if c.sent]) < 2:
         return "needs at least 2 calls"
     return None
 
 
 def _final(spec: Spec, res: RunResult) -> dict:
-    return apply_mask(res.after, spec.mask)
+    """The final world for cross-run comparison: this run's paths normalised (§16.4), then masked."""
+    after = res.norm.value(res.after) if res.norm is not None else res.after
+    return apply_mask(after, spec.mask)
+
+
+def finalize(res: RunResult) -> None:
+    """Normalise this run's paths in every message and the model's text (§16.4)."""
+    n = res.norm
+    if n is None:
+        return
+    for m in res.messages:
+        m.text = n.text(m.text)
+        m.detail = [n.text(d) for d in m.detail]
+    res.model_text = [n.text(t) for t in res.model_text]
+    final = res.final_answer
+    if final:
+        from columbug.report import one_line, safe
+
+        res.model_final_text = safe(one_line(n.text(final), 300))  # §16.10: one line, cut at 300
 
 
 def _read_results(spec: Spec, res: RunResult) -> list[tuple]:
@@ -158,18 +232,20 @@ def _read_results(spec: Spec, res: RunResult) -> list[tuple]:
     return out
 
 
-def _cut(s: str, n: int = 80) -> str:
-    r = repr(s)
-    return r if len(r) <= n else r[: n - 1] + "…"
+def compare_reads(spec: Spec, base: RunResult, res: RunResult) -> list[tuple[str, int, list[str]]]:
+    """(where, column, [baseline line, this-run line]) for each read whose text differs from the baseline.
 
+    Both sides show the §16.5 window around the first differing column, so a difference past
+    column 80 is never hidden.
+    """
+    from columbug.explain import _window
 
-def compare_reads(spec: Spec, base: RunResult, res: RunResult) -> list[tuple[str, list[str]]]:
-    """(where, [baseline line, this-run line]) for each read call whose text differs from the baseline."""
     a, b = _read_results(spec, base), _read_results(spec, res)
     out = []
     for x, y in zip(a, b):
         if x[0] == y[0] and x[1] == y[1] and x[2] != y[2]:
-            out.append((y[3].ref(), [f"  baseline: {_cut(x[2])}", f"  this run: {_cut(y[2])}"]))
+            col, wx, wy = _window(x[2], y[2])
+            out.append((y[3].ref(), col, [f"  baseline: {wx}", f"  this run: {wy}"]))
     return out
 
 
@@ -213,6 +289,7 @@ class SerialBaselines:
             for order in _orders(self.spec):
                 r = _do(self.spec, "baseline", 0, order)
                 check_run(self.spec, r)  # §15.13: a serial run that FAILs or ERRORs can't judge serializability
+                finalize(r)
                 self._runs.append(r)
         return self._runs
 
@@ -298,6 +375,7 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
     for r in range(1, n + 1):
         res = go("baseline", r)
         check_run(spec, res)
+        finalize(res)
         base.runs.append(res)
     tools = next((r.tools for r in base.runs if r.tools), None)
     serial = SerialBaselines(spec)
@@ -313,6 +391,16 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
             v.skipped = reason
             continue
         for r in range(1, n + 1):
+            if v.replay:
+                res = _replay(spec, fault, r, base.runs[r - 1] if r - 1 < len(base.runs) else None, on_run)
+                if res.skipped or (res.error and not res.segments):
+                    v.runs.append(res)
+                    continue
+                check_run(spec, res)
+                _compare(spec, fault, res, base.runs[r - 1], serial)
+                finalize(res)
+                v.runs.append(res)
+                continue
             res = go(fault, r)
             if driver == "model":
                 why = _applies_after(res, fault)
@@ -323,8 +411,31 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
             check_run(spec, res)
             b = base.runs[r - 1] if r - 1 < len(base.runs) else None
             _compare(spec, fault, res, b, serial)
+            finalize(res)
             v.runs.append(res)
     return tr
+
+
+def _replay(spec: Spec, fault: str, r: int, base: RunResult | None, on_run) -> RunResult:
+    """Replay baseline repeat r's sent calls under the fault, with no model (§16.3)."""
+    if base is None or base.error or base.stopped_early or base.skipped:
+        res = RunResult(spec.name, fault, r)
+        res.replay_of_repeat = r
+        res.set_error("baseline run did not finish; nothing to replay",
+                      [f"Why: the baseline run for repeat {r} ended in an error or a timeout, so there are no calls to replay.",
+                       "Fix: fix the baseline run first."])
+        return res
+    calls = replay_calls(base)
+    if len(calls) < 2:
+        res = RunResult(spec.name, fault, r)
+        res.replay_of_repeat = r
+        res.skipped = "needs at least 2 calls"
+        return res
+    res = _do(spec, fault, r, None, replay_driver(calls, r))
+    res.replay_of_repeat = r
+    if on_run:
+        on_run(res)
+    return res
 
 
 def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, serial: SerialBaselines) -> None:
@@ -363,5 +474,6 @@ def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, ser
     world = [] if grouped else compare_world(spec, ref, res)
     if world:
         res.fail(f"{key}: the final data differs from the baseline run", world + why)
-    for where, lines in compare_reads(spec, ref, res):
-        res.fail(f"{key}: {where} returned different text than in the baseline run", lines + why)
+    for where, col, lines in compare_reads(spec, ref, res):
+        res.fail(f"{key}: {where} returned different text than in the baseline run (first difference at column {col})",
+                 lines + why)
