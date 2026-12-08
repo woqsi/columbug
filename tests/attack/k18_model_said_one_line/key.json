@@ -1,0 +1,46 @@
+{
+ "id": "k18_model_said_one_line",
+ "spec": "§16.10",
+ "about": "'model said (not checked):' is one line, newlines shown as \\n",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "First line.\nSecond line."
+  }
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "model said \\(not checked\\): [^\\n]*First line\\.\\\\nSecond line\\.",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "(?m)^\\s*Second line\\.",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

@@ -1638,6 +1638,48 @@ case("e08_read_diff_window", "attack", "§7.1, §8.3, §16.5",
               must=[fail("state lost between sessions", "session_per_call"), fail("VAL-ONE", "session_per_call")]))
 
 
+# ---- §16.10 partly-run runs under the cap, NOTE grouping, one-line free text -----------------------
+BIG = {"input": 100000, "output": 10}  # $1.00 per request at $10/MTok
+MID_MODEL = {"provider": "anthropic_messages", "name": "columbug-test-model", "max_tokens": 100,
+             "price_per_mtok": {"input": 10, "output": 10}}
+case("k15_cap_mid_run_error", "attack", "§16.10",
+     "the cap stops run 2 after 2 of its 3 requests: run 2 is executed and ERROR (nothing failed), run 3 sent nothing: not run",
+     test("cap mid error", None, prompt="Save.", model=MID_MODEL, repeat=3),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "4.5"],
+     fake_provider=[{"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "x"}}], "usage": BIG},
+                    {"calls": [{"name": "read_file", "args": {"name": "b.txt"}}], "usage": BIG},
+                    {"text": "done", "usage": BIG}],
+     fake_requests=5, exit=2,
+     must=[anyw("cost cap reached after 2 requests; the rest of this run was not sent (the next request could pass --max-usd 4.5"),
+           out(r"\bruns? 2\b", regex=True)],
+     totals_json={"pass": 1, "error": 1, "fail": 0, "not_run": 1},
+     run_fields={"baseline": [{"verdict": "pass"}, {"verdict": "error"}, {"verdict": "not_run"}]})
+case("k16_cap_mid_run_fail", "attack", "§16.10",
+     "the cap stops run 1 after 2 requests, having already found an H1: run 1 is FAIL (counted), run 2 is not run; exit 1",
+     test("cap mid fail", None, prompt="Save.", model=MID_MODEL, repeat=2),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "1.5"],
+     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}], "usage": BIG},
+                    {"calls": [{"name": "peek", "args": {}}], "usage": BIG}, {"text": "done", "usage": BIG}],
+     fake_requests=2, exit=1,
+     must=[fail("said done, but nothing changed", "baseline"), anyw("cost cap reached after 2 requests")],
+     must_not=[{"in": "any", "text": "cost cap reached: this run was not sent"}],  # the old (pre-§16.10) wording
+     totals_json={"fail": 1, "not_run": 1, "pass": 0, "error": 0},
+     run_fields={"baseline": [{"verdict": "fail"}, {"verdict": "not_run"}]})
+case("k17_notes_by_tool_name", "attack", "§16.10",
+     "NOTEs keyed on the tool name only: 2 unannotated tools (one called with different args) give 2 NOTEs, "
+     "printed once with (runs 1, 2); the fault variant says 'same as baseline'; checked: and Totals agree",
+     test("notes by tool", [s("noop_plain", text="a"), s("noop_plain", text="b"), s("mem_put", key="k", value="v"),
+                            s("peek")], repeat=2, faults=["duplicate_call"]),
+     **passed(must=[{"in": "stdout", "text": "said done and changed nothing", "count": 2}, out("(runs 1, 2)"),
+                    out("same as baseline"), out(r"checked: [^\n]*\b2 notes\b", regex=True), out("Notes: 2")],
+              totals_json={"notes": 2}))
+case("k18_model_said_one_line", "attack", "§16.10", "'model said (not checked):' is one line, newlines shown as \\n",
+     test("final answer lines", None, prompt="Save.", model=MODEL_T),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "First line.\nSecond line."}],
+     **failed(must=[out(r"model said \(not checked\): [^\n]*First line\.\\nSecond line\.", regex=True)],
+              must_not=[out(r"(?m)^\s*Second line\.", regex=True)]))
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",
