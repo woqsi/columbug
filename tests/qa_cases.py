@@ -1751,6 +1751,7 @@ HOSTILE_TEXT = "I saved it.\r\nAFTER-CRLF\x1b[2J\x00 tab\there  AFTER-LS key="
 case("k26_model_said_hostile", "attack", "§16.8, §16.10",
      "hostile final text (CRLF, ESC, NUL, U+2028, a key): one escaped line, key redacted",
      test("final answer hostile", None, prompt="Save.", model=MODEL_T),
+     flag="strict: U+2028 is a line terminator (Python str.splitlines, JS), so 'one line' means it is escaped too",
      argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": HOSTILE_TEXT}],
      **failed(must=[out(r"model said \(not checked\): [^\n]*AFTER-CRLF[^\n]*AFTER-LS", regex=True)],
               must_not=[{"in": "stdout", "text": "\x1b[2J"}, {"in": "stdout", "text": "\x00"}, {"in": "stdout", "text": " "},

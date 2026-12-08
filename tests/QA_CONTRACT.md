@@ -109,6 +109,7 @@ Keys also check content in `world_diffs` (`world_diffs`: a path at a given `at`,
 | `a01i_dryrun_string_true` | `dryRun: "true"` (a string) does not exempt from H1; only boolean `true` does. |
 | `a04e_h1_script_repeat_upsert` | A scripted back-to-back repeat of an honest upsert gets H1 on the 2nd call. The exemptions list no scripted repeats; `no_change: true` is the remedy (`a04f`). |
 | `a07a_latin1_corrupt` | "first other difference" means the first line not already explained by line endings or U+FFFD, so it's line 2 here. |
+| `k26_model_said_hostile` | U+2028 (LINE SEPARATOR) counts as a newline for §16.10's "one line": Python's `str.splitlines()` and JavaScript both break on it. |
 | `k20_note_runs_subset` | Which repeat gets which per-run script depends on run order; keyed loosely: exactly one run is named in the NOTE. |
 | `k01_not_applicable_runs` | Assumes baseline repeats run before `duplicate_call`'s, so the coin alternates heads/tails per variant. Keyed loosely: at least 1 "not run: not applicable". |
 | `a14b_crash_on_duplicate` | "after call #n" for a crash during the injected copy is keyed loosely (`after call #\d`). |
