@@ -57,12 +57,31 @@ class VariantResult:
 
     @property
     def counted(self) -> list[RunResult]:
-        return [r for r in self.runs if r.verdict != "SKIPPED"]
+        """Executed runs (§16.6)."""
+        return [r for r in self.runs if r.verdict != "NOT RUN"]
+
+    @property
+    def not_run(self) -> list[RunResult]:
+        return [r for r in self.runs if r.verdict == "NOT RUN"]
+
+    @property
+    def not_run_reasons(self) -> list[str]:
+        """The units (SPEC §16.6): "cost cap" or "not applicable"."""
+        return list(dict.fromkeys(r.not_run_reason for r in self.not_run))
+
+    @property
+    def not_run_text(self) -> str:
+        """The reasons as the report prints them (PRODUCT 10.1)."""
+        return ", ".join(dict.fromkeys(("cost cap" if r.cost_capped else (r.skipped or "not applicable")) for r in self.not_run))
 
     @property
     def verdict(self) -> str:
-        if self.skipped is not None or not self.counted:
+        if self.skipped is not None:
             return "SKIPPED"
+        if not self.counted:
+            if not self.runs or all(r.not_run_reason == "not applicable" for r in self.runs):
+                return "SKIPPED"
+            return "NOT RUN"
         vs = [r.verdict for r in self.counted]
         return "FAIL" if "FAIL" in vs else "ERROR" if "ERROR" in vs else "PASS"
 
@@ -102,7 +121,14 @@ class TestResult:
         vs = [v.verdict for v in self.variants if v.verdict != "SKIPPED"]
         if not vs:
             return "SKIPPED"
-        return "FAIL" if "FAIL" in vs else "ERROR" if "ERROR" in vs else "PASS"
+        for v in ("FAIL", "ERROR", "NOT RUN"):
+            if v in vs:
+                return v
+        return "PASS"
+
+    @property
+    def cost_capped(self) -> bool:
+        return any(r.not_run_reason == "cost cap" for v in self.variants for r in v.runs)
 
     @property
     def ran(self) -> bool:
@@ -158,7 +184,7 @@ def _applies_after(res: RunResult, fault: str) -> str | None:
     if res.error and not res.calls:
         return None
     if fault == "duplicate_call" and not any(c.duplicate for c in res.calls):
-        return "no call to a tool that may write"
+        return "the model made no call that writes"
     if fault in ("session_per_call", "second_process") and len([c for c in res.calls if c.sent]) < 2:
         return "needs at least 2 calls"
     return None
@@ -179,6 +205,13 @@ def finalize(res: RunResult) -> None:
         m.text = n.text(m.text)
         m.detail = [n.text(d) for d in m.detail]
     res.model_text = [n.text(t) for t in res.model_text]
+    final = res.final_answer
+    if final:
+        from columbug.report import cut_utf8, safe
+
+        text = n.text(final)
+        cut = cut_utf8(text, 300)
+        res.model_final_text = safe(cut + ("…" if len(cut) < len(text) else ""))
 
 
 def _read_results(spec: Spec, res: RunResult) -> list[tuple]:
@@ -383,7 +416,9 @@ def _replay(spec: Spec, fault: str, r: int, base: RunResult | None, on_run) -> R
     if base is None or base.error or base.stopped_early or base.skipped:
         res = RunResult(spec.name, fault, r)
         res.replay_of_repeat = r
-        res.set_error("baseline run did not finish; nothing to replay")
+        res.set_error("baseline run did not finish; nothing to replay",
+                      [f"Why: the baseline run for repeat {r} ended in an error or a timeout, so there are no calls to replay.",
+                       "Fix: fix the baseline run first."])
         return res
     calls = replay_calls(base)
     if len(calls) < 2:

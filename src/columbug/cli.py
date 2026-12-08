@@ -163,10 +163,11 @@ def cmd_run(args) -> int:
         raise UsageError(f"nothing ran: {n} test{'s were' if n != 1 else ' was'} skipped.\n" + "".join(f"  {r}\n" for r in reasons)
                          + "Run tests with a prompt using --driver model, or add a script.")
     sys.stdout.write(report.text_report(results, args.driver, args.quiet, spend, st, args.max_usd))
-    from columbug.model import pricing_table
+    from columbug.model import pricing_table, pricing_used
 
     if args.json:
-        report.write_file(args.json, report.json_report(results, args.driver, spend, pricing_table()))
+        report.write_file(args.json, report.json_report(results, args.driver, spend,
+                                                        pricing_used(specs) if args.driver == "model" else pricing_table()))
     if args.junit:
         report.write_file(args.junit, report.junit_report(results))
     return report.exit_code(results)

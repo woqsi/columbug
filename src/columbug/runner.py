@@ -153,8 +153,10 @@ class RunResult:
     skipped: str | None = None
     duration_ms: int = 0
     model_run: bool = False
+    cost_capped: bool = False  # §16.6: not run because of the cost cap
     norm: Any = None  # PathNorm for this run (§16.4)
     model_final_text: str | None = None
+    final_answer: str | None = None  # the model's last finished reply text
     replay_of_repeat: int | None = None
 
     def fail(self, text: str, detail: list[str] | None = None) -> None:
@@ -169,9 +171,18 @@ class RunResult:
             self.messages.append(Message("error", text, detail or []))
 
     @property
-    def verdict(self) -> str:
+    def not_run_reason(self) -> str | None:
+        """§16.6: a run that was due but didn't happen."""
+        if self.cost_capped:
+            return "cost cap"
         if self.skipped:
-            return "SKIPPED"
+            return "not applicable"
+        return None
+
+    @property
+    def verdict(self) -> str:
+        if self.not_run_reason:
+            return "NOT RUN"
         if any(m.level == "fail" for m in self.messages):
             return "FAIL"
         if self.error:

@@ -241,3 +241,11 @@ def test_sandbox_path_args_are_paired_across_runs(make):
             "  - call: recall\n    args: {}\n  - call: read\n    args: {name: \"{sandbox}/nope\"}\nfaults: [session_per_call]\n")
     tr = run(make(body))
     assert any("state lost between sessions" in m for m in messages(tr, "session_per_call", "fail"))
+
+
+def test_no_annotation_notes_are_grouped_per_tool(make):
+    steps = "".join(f"  - call: noop_bare\n    args: {{name: n{i}}}\n" for i in range(6))
+    tr = run(make("name: g\nworld: {files: .}\nscript:\n" + steps))
+    notes = [m for m in messages(tr, level="note") if "has no annotations" in m]
+    assert len(notes) == 1
+    assert notes[0].startswith('step 1 / call #1 noop_bare(name="n0") and 5 more calls (steps 2, 3, 4 and 2 more): noop_bare said done')

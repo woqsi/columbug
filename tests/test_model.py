@@ -161,7 +161,9 @@ def test_unfinished_replies_are_error_and_never_sent(make, monkeypatch, kind, pr
     run = tr.variants[0].runs[0]
     assert run.calls == []  # the cut-off reply's tool calls were never sent
     err = next(m for m in run.messages if m.level == "error")
-    assert needle in err.text and err.detail == ["It had made 0 calls before it stopped."]
+    assert needle in err.text and err.detail[0] == "It had made 0 calls before it stopped."
+    had_calls = bool(reply.get("content") or [o for o in reply.get("output", []) if o.get("type") == "function_call"])
+    assert ("The calls in that reply were not sent." in err.detail) == had_calls
     assert len(fake.requests) == 1
     fake.srv.shutdown()
 
@@ -218,4 +220,62 @@ def test_replay_with_one_call_is_skipped(make, monkeypatch):
     tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
     v = next(v for v in tr.variants if v.name == "second_process")
     assert v.verdict == "SKIPPED" and v.skip_reason == "needs at least 2 calls"
+    fake.srv.shutdown()
+
+
+def test_cost_cap_is_not_run_with_exit_2(make, monkeypatch, capsys):
+    fake = Fake("anthropic")
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    p = make("name: m\nworld: {files: .}\nprompt: hi\nmodel: {provider: anthropic_messages, name: columbug-test-model}\nrepeat: 3\n")
+    assert main(["run", str(p), "--driver", "model", "--max-usd", "0.0001"]) == 2
+    out = capsys.readouterr().out
+    assert "cost cap reached: 3 runs were not sent (the next request could pass --max-usd 0.0001)" in out
+    assert "(0 of 0 runs passed; 3 not run: cost cap)" in out
+    assert "0 PASS, 0 FAIL, 0 ERROR, 3 not run. Variants skipped: 0." in out
+    assert "Stopped early: cost cap $0.0001 reached." in out and "skipped as ERROR" not in out
+    fake.srv.shutdown()
+
+
+def test_provider_error_is_one_line_with_a_hint(make, monkeypatch):
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            body = json.dumps({"error": {"message": "The model `gpt-9`\n   does not exist", "type": "invalid_request_error"}},
+                              indent=2).encode()
+            self.send_response(404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("COLUMBUG_OPENAI_BASE_URL", f"http://127.0.0.1:{srv.server_address[1]}")
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-key-123")
+    body = "name: m\nworld: {files: .}\nprompt: hi\nmodel: {provider: openai_responses, name: columbug-test-model}\n"
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    err = next(m for m in tr.variants[0].runs[0].messages if m.level == "error")
+    assert err.text == "the model provider answered with an error: 404 The model `gpt-9` does not exist"
+    assert err.detail == ["Check model.name."]
+    srv.shutdown()
+
+
+def test_model_said_shows_once_under_a_failing_variant(make, monkeypatch, capsys):
+    fake = Fake("anthropic")
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    p = make("name: m\nworld: {files: .}\nprompt: write\nmodel: {provider: anthropic_messages, name: columbug-test-model}\n"
+             "repeat: 2\nexpect: {world: [\"len(after.files) == 99\"]}\n")
+    assert main(["run", str(p), "--driver", "model", "--max-usd", "1", "--json", str(p.parent / "o.json")]) == 1
+    out = capsys.readouterr().out
+    assert out.count('model said (not checked): "Done."') == 1
+    doc = json.loads((p.parent / "o.json").read_text())
+    run = doc["tests"][0]["variants"][0]["runs"][0]
+    assert run["model_final_text"] == "Done." and not any("model said" in m["text"] for m in run["messages"])
     fake.srv.shutdown()

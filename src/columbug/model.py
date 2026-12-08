@@ -25,6 +25,20 @@ PRICING: dict[str, tuple[float, float]] = {
 }
 
 
+def pricing_used(specs) -> dict:
+    """§16.7: the prices actually used, per model, with where they came from."""
+    models: dict = {}
+    for s in specs:
+        m = getattr(s, "model", None)
+        if not m:
+            continue
+        p = price_for(m)
+        if p is None:
+            continue
+        models[m["name"]] = {"input": p[0], "output": p[1], "source": "override" if m.get("price") is not None else "table"}
+    return {"date": PRICING_DATE, "models": models}
+
+
 def pricing_table() -> dict:
     return {"date": PRICING_DATE, "usd_per_million_tokens": {k: {"input": v[0], "output": v[1]} for k, v in PRICING.items()}}
 
@@ -203,7 +217,32 @@ PROVIDERS = {"anthropic_messages": Anthropic, "openai_responses": OpenAIResponse
 
 
 class ModelError(Exception):
-    pass
+    def __init__(self, message: str, detail: list[str] | None = None):
+        super().__init__(message)
+        self.detail = detail or []
+
+
+HINTS = {401: "Check that {key} is set to a valid key.", 403: "Check that {key} is set to a valid key.",
+         404: "Check model.name.", 429: "Rate limited: try again, or run fewer tests at once."}
+
+
+def provider_error(status: int, body: bytes, key_env: str = "the API key variable") -> tuple[str, list[str]]:
+    """One line: `<status> <error.message>`, whitespace collapsed, never the raw JSON (§16.8)."""
+    msg = ""
+    try:
+        data = json.loads(body.decode("utf-8", "replace"))
+        err = data.get("error") if isinstance(data, dict) else None
+        if isinstance(err, dict):
+            msg = str(err.get("message") or "")
+        elif isinstance(err, str):
+            msg = err
+        elif isinstance(data, dict) and isinstance(data.get("message"), str):
+            msg = data["message"]
+    except ValueError:
+        msg = body.decode("utf-8", "replace")
+    msg = " ".join(msg.split())[:200]
+    hint = HINTS.get(status)
+    return (f"the model provider answered with an error: {status} {msg}".rstrip(), [hint.format(key=key_env)] if hint else [])
 
 
 def _post(url: str, headers: dict, body: dict) -> dict:
@@ -213,12 +252,7 @@ def _post(url: str, headers: dict, body: dict) -> dict:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_S) as r:  # noqa: S310 - provider URL from config/env
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        detail = ""
-        try:
-            detail = e.read().decode("utf-8", "replace")[:300]
-        except Exception:  # noqa: BLE001
-            pass
-        raise ModelError(f"the model provider answered with an error: HTTP {e.code} {detail[:200]}".strip()) from None
+        raise ModelError(*provider_error(e.code, e.read() if hasattr(e, "read") else b"")) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise ModelError(f"the model provider could not be reached: {e}") from None
 
@@ -266,14 +300,18 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             est_in = len(json.dumps(body)) // 3 + 1
             estimate = cost_of(price, est_in, m["max_tokens"])
             if not cost.allow(estimate):
-                res.set_error(f"cost cap reached: the next request could pass --max-usd {cost.cap:g}, so it was not sent.",
-                              ["This run and every later model run were skipped as ERROR."])
+                res.cost_capped = True
+                res.set_error(f"cost cap reached: this run was not sent (the next request could pass --max-usd {cost.cap:g})")
                 raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, request=True)
             try:
                 data = await anyio.to_thread.run_sync(_post, prov.url(base), prov.headers(key), body)
                 reply = prov.parse(data)
-            except (ModelError, ValueError) as e:
+            except ModelError as e:
+                detail = [d.replace("the API key variable", prov.key_env) for d in e.detail]
+                res.set_error(_redact(str(e), key), [_redact(d, key) for d in detail])
+                raise _Stop() from None
+            except ValueError as e:
                 res.set_error(_redact(str(e), key))
                 raise _Stop() from None
             c = cost_of(price, *reply.usage)
@@ -294,11 +332,15 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
                 else:
                     msg = f"the model stopped: {reply.stopped}"
                 run.ev("model_turn", turn=turn, step=steps, stopped=reply.stopped)
-                res.set_error(msg, [f"It had made {n_sent} call{'s' if n_sent != 1 else ''} before it stopped."])
+                detail = [f"It had made {n_sent} call{'s' if n_sent != 1 else ''} before it stopped."]
+                if reply.uses:
+                    detail.append("The calls in that reply were not sent.")
+                res.set_error(msg, detail)
                 raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, tool_calls=[u.name for u in reply.uses], text=reply.text[:2048])
             convo += reply.items
             if not reply.uses:
+                res.final_answer = reply.text
                 break
             results = []
             for use in reply.uses:

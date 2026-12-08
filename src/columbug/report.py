@@ -37,7 +37,7 @@ class Style:
         return f"\033[{code}m{s}\033[0m" if self.on else s
 
     def verdict(self, v: str) -> str:
-        code = {"PASS": "32;1", "FAIL": "31;1", "ERROR": "31;1", "SKIPPED": "2", "NOTE": "33"}[v]
+        code = {"PASS": "32;1", "FAIL": "31;1", "ERROR": "31;1", "SKIPPED": "2", "NOTE": "33", "NOT RUN": "33"}[v]
         return self._c(code, v)
 
     def dim(self, s: str) -> str:
@@ -75,21 +75,37 @@ def message_lines(m: Message) -> list[str]:
     return [m.text] + list(m.detail)
 
 
+def printed_notes(v: VariantResult) -> int:
+    """Notes as the text report prints them: identical ones across repeats once (§16.8)."""
+    return len({(m.text, tuple(m.detail)) for r in v.runs for m in r.messages if m.level == "note"})
+
+
 def counts(results: list[TestResult]) -> dict:
-    c = {"pass": 0, "fail": 0, "error": 0, "skipped": 0, "notes": 0}
+    """§16.6 units: runs are executed runs (repeats included); not run carries a reason; skipped is a whole variant."""
+    c = {"pass": 0, "fail": 0, "error": 0, "not_run": 0, "variants_skipped": 0, "notes": 0}
     for tr in results:
         if tr.skipped:
-            c["skipped"] += 1
+            c["variants_skipped"] += 1
             continue
         for v in tr.variants:
-            c[v.verdict.lower()] += 1
-            c["notes"] += sum(1 for r in v.runs for m in r.messages if m.level == "note")
+            if v.verdict == "SKIPPED":
+                c["variants_skipped"] += 1
+                continue
+            for r in v.counted:
+                c[r.verdict.lower()] += 1
+            c["not_run"] += len(v.not_run)
+            c["notes"] += printed_notes(v)
     return c
 
 
 def exit_code(results: list[TestResult]) -> int:
-    vs = {tr.verdict for tr in results}
-    return 1 if "FAIL" in vs else 2 if "ERROR" in vs else 0
+    """§16.6: any FAIL gives 1; else any ERROR or any run not run because of the cost cap gives 2."""
+    vs = {r.verdict for tr in results for v in tr.variants for r in v.runs}
+    if "FAIL" in vs:
+        return 1
+    if "ERROR" in vs or any(tr.cost_capped for tr in results):
+        return 2
+    return 0
 
 
 # ---------------------------------------------------------------------------------------------
@@ -113,13 +129,19 @@ def text_report(results: list[TestResult], driver: str, quiet: bool, spend: floa
     for tr in results:
         out += _test_text(tr, quiet, st)
     c = counts(results)
-    ran_variants = c["pass"] + c["fail"] + c["error"]
+    runs = c["pass"] + c["fail"] + c["error"]
     ran_tests = sum(1 for tr in results if tr.ran)
-    out.append(f"Totals: {ran_variants} run{'s' if ran_variants != 1 else ''} in {ran_tests} test{'s' if ran_tests != 1 else ''}: "
-               f"{c['pass']} PASS, {c['fail']} FAIL, {c['error']} ERROR, {c['skipped']} skipped. Notes: {c['notes']}. "
-               f"Exit code {exit_code(results)}.")
+    out.append(f"Totals: {runs} run{'s' if runs != 1 else ''} in {ran_tests} test{'s' if ran_tests != 1 else ''}: "
+               f"{c['pass']} PASS, {c['fail']} FAIL, {c['error']} ERROR, {c['not_run']} not run. "
+               f"Variants skipped: {c['variants_skipped']}. Notes: {c['notes']}. Exit code {exit_code(results)}.")
+    if cap is not None and any(tr.cost_capped for tr in results):
+        out.append(f"Stopped early: cost cap ${money(cap)} reached.")
     if spend is not None:
-        out.append(f"Spend: ${spend:.4f} of ${cap:g} cap." if cap is not None else f"Spend: ${spend:.4f}.")
+        cached = sum(r.usage.get("cached_input_tokens", 0) for tr in results for v in tr.variants for r in v.runs)
+        line = f"Spend: ${spend:.4f} of ${money(cap)} cap." if cap is not None else f"Spend: ${spend:.4f}."
+        if cached:
+            line = line[:-1] + " (an upper bound: cached tokens are billed at the full rate)."
+        out.append(line)
     return "\n".join(out) + "\n"
 
 
@@ -145,7 +167,8 @@ def _test_text(tr: TestResult, quiet: bool, st: Style) -> list[str]:
         if v.verdict == "SKIPPED":
             out.append(f"  {st.verdict('SKIPPED')}{pad}{v.name.ljust(width)}  skipped: {v.skip_reason}")
             continue
-        out.append(f"  {st.verdict(v.verdict)}{pad}{v.name.ljust(width)}  {v.description}  ({v.c} of {v.n} runs passed)")
+        nr = f"; {len(v.not_run)} not run: {v.not_run_text}" if v.not_run else ""
+        out.append(f"  {st.verdict(v.verdict)}{pad}{v.name.ljust(width)}  {v.description}  ({v.c} of {v.n} runs passed{nr})")
         out += _variant_messages(v, quiet, st, None if v.name == "baseline" else base_fails)
     eg = sum(len(r.egress) for v in tr.variants for r in v.runs)
     out.append(f"  egress: {eg} attempt{'s' if eg != 1 else ''} seen through the proxy")
@@ -198,6 +221,10 @@ def _collect(v: VariantResult, quiet: bool) -> tuple[list[tuple], dict[tuple, li
     return order, seen
 
 
+def money(x: float) -> str:
+    return f"{x:.2f}" if x >= 0.01 else f"{x:g}"
+
+
 def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: set | None = None) -> list[str]:
     """Messages for one variant (SPEC §15.14, text only).
 
@@ -206,6 +233,14 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
     - A FAIL that baseline already printed, word for word, becomes `same as baseline`.
     """
     order, seen = _collect(v, quiet)
+    capped = [k for k in order if k[1].startswith("cost cap reached: this run was not sent")]
+    if capped:  # PRODUCT 10.2: once per variant
+        k = sum(len(seen[c]) for c in capped)
+        first = capped[0]
+        text = first[1] if k == 1 else first[1].replace("this run was not sent", f"{k} runs were not sent")
+        order = [x for x in order if x not in capped]
+        order.insert(0, (first[0], text, first[2]))
+        seen[order[0]] = [1]
     same: list[tuple] = []
     keep: list[tuple] = []
     for key in order:
@@ -235,6 +270,10 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
                 continue
             for d in body:
                 out.append(f"    {safe(d)}")
+    if not quiet:  # PRODUCT 10.10: once per variant, for the first failing model run
+        first = next((r for r in v.runs if r.verdict == "FAIL" and r.model_final_text), None)
+        if first is not None:
+            out.append(f'    model said (not checked): "{safe(first.model_final_text)}"')
     return out
 
 
@@ -298,7 +337,8 @@ def run_json(r: RunResult) -> dict:
     model = r.model_run or r.replay_of_repeat is not None
     out = {
         "repeat": r.repeat,
-        "verdict": r.verdict.lower(),
+        "verdict": r.verdict.lower().replace(" ", "_"),
+        **({"not_run_reason": r.not_run_reason} if r.not_run_reason else {}),
         "messages": [{"level": m.level, "text": "\n".join(message_lines(m))} for m in r.messages],
         "calls": [{
             "n": c.n, "step": c.step, "turn": c.turn, "tool": c.tool,
@@ -329,14 +369,16 @@ def json_report(results: list[TestResult], driver: str, spend: float | None, pri
         "tests": [{
             "name": tr.spec.name,
             "file": str(tr.spec.path),
-            "verdict": tr.verdict.lower(),
+            "verdict": tr.verdict.lower().replace(" ", "_"),
             "variants": [{
                 "name": v.name,
                 "description": v.description,
-                "verdict": v.verdict.lower(),
+                "verdict": v.verdict.lower().replace(" ", "_"),
                 "skipped_reason": v.skip_reason if v.verdict == "SKIPPED" else None,
                 "passed": v.c,
                 "runs_total": v.n,
+                "not_run": len(v.not_run),
+                "not_run_reasons": v.not_run_reasons,
                 "pass_hat_k": v.pass_hat_k,
                 **({"replay": True} if v.replay else {}),
                 "runs": [run_json(r) for r in v.runs],
@@ -372,9 +414,10 @@ def junit_report(results: list[TestResult]) -> str:
             continue
         for v in tr.variants:
             head = f"  <testcase classname={cls} name={quoteattr(v.name)}>"
-            if v.verdict == "SKIPPED":
+            if v.verdict in ("SKIPPED", "NOT RUN"):
                 skips += 1
-                cases.append(head + f"<skipped message={quoteattr(_x(v.skip_reason or 'skipped'))}/></testcase>")
+                why = v.skip_reason if v.verdict == "SKIPPED" else "not run: " + ", ".join(v.not_run_reasons)
+                cases.append(head + f"<skipped message={quoteattr(_x(why or 'skipped'))}/></testcase>")
                 continue
             if v.verdict == "PASS":
                 cases.append(head + "</testcase>")

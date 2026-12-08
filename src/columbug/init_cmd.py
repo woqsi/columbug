@@ -232,6 +232,11 @@ def run_init(command: list[str], out: Path) -> int:
     rewritten = [b for a, b in zip(command, _portable(command, out)) if a != b]
     if rewritten:
         print(f"In the starters the server path is written as {_esc(rewritten[0])}.")
+        climb = max(x.count("../") for x in rewritten)
+        if climb >= 4:
+            folder = str(out).rstrip("/") + "/"
+            print(f"Hint: the server path climbs {climb} folders up from {folder}. Move {folder} next to your project, or use "
+                  "--out with a folder inside it.")
     if attempts:
         first = attempts[0]
         n_att = len(attempts)
