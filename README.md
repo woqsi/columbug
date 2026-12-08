@@ -334,7 +334,7 @@ expect:
 ```text
 {"columbug", "driver", "limits": [str], "tests": [...], "totals": {...}, "spend_usd": float|null,
  "pricing": {"date", "models": {<name>: {"input", "output", "source": "table"|"override"}}}}
-test:    {"name", "file", "verdict": "pass"|"fail"|"error"|"not_run"|"skipped", "variants": [...]}
+test:    {"name", "file", "verdict": "pass"|"fail"|"error"|"skipped", "variants": [...]}
 variant: {"name": "baseline"|<fault>, "description", "verdict", "skipped_reason", "passed", "runs_total", "not_run",
           "not_run_reasons": ["cost cap"|"not applicable"], "pass_hat_k", "replay": true (model-run replays only), "runs": [...]}
 run:     {"repeat", "verdict": "pass"|"fail"|"error"|"not_run", "not_run_reason", "messages": [{"level": "fail"|"error"|"note", "text"}],
@@ -343,7 +343,8 @@ run:     {"repeat", "verdict": "pass"|"fail"|"error"|"not_run", "not_run_reason"
 call:    {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text" (first 2 KB), "duration_ms", "process": "A"|"B"}
 world diff: {"at": "call #n" (or "call #4, call #5" for a group sent at once)|"startup"|"shutdown", "paths": [str]}
 egress:  {"host", "port", "attempts", "blocked", "where"}
-totals:  {"pass", "fail", "error", "not_run", "variants_skipped", "notes"}   (runs, repeats included; skipped counts whole variants)
+totals:  {"pass", "fail", "error", "not_run", "variants_skipped", "notes"}   (exactly these keys; runs, repeats included;
+          variants_skipped counts whole variants. A variant whose runs were all stopped by the cost cap is "error")
 ```
 
 `pass_hat_k` is C(passed, 2) / C(runs_total, 2) when there are 2 or more runs, else null.

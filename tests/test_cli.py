@@ -284,3 +284,11 @@ def test_init_keeps_a_symlinked_interpreter_a_symlink(tmp_path, monkeypatch, cap
     text = next(out.glob("write-*.columbug.yaml")).read_text()
     first = text.split("command: [", 1)[1].split(",", 1)[0]
     assert first.startswith('"{test_dir}/') and first.endswith('/bin/' + Path(sys.executable).name + '"'), first
+
+
+def test_json_totals_keys_are_exact(make, tmp_path):
+    """SPEC §16.9: totals is exactly {pass, fail, error, not_run, variants_skipped, notes}."""
+    p = make(OK)
+    main(["run", str(p), "--json", str(tmp_path / "r.json")])
+    doc = json.loads((tmp_path / "r.json").read_text())
+    assert set(doc["totals"]) == {"pass", "fail", "error", "not_run", "variants_skipped", "notes"}
