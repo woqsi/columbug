@@ -1,0 +1,17 @@
+{
+ "id": "n04_state_with_paths",
+ "spec": "§16.4",
+ "about": "a state file holding per-run paths: equal across runs, raw within a run",
+ "flag": null,
+ "variants": {
+  "session_per_call": "PASS",
+  "second_process": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

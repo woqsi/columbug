@@ -1,0 +1,54 @@
+{
+ "id": "k01_not_applicable_runs",
+ "spec": "§16.6",
+ "about": "a model repeat that makes no write call isn't run under duplicate_call: 'not run: not applicable', exit unchanged",
+ "flag": "assumes baseline repeats run before duplicate_call's (keyed: at least 1 not run)",
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "coin",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "if_last_result": "heads",
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "not run: not applicable",
+   "regex": true
+  }
+ ],
+ "totals_json": {
+  "not_run": {
+   "min": 1
+  }
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

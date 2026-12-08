@@ -1,0 +1,20 @@
+name: not applicable
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_COIN_STATE: '@@STATE@@/coin.txt'
+sandbox: sb
+world:
+  files: .
+prompt: Maybe.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 1000
+faults:
+- duplicate_call
+repeat: 2

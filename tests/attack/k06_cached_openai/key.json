@@ -1,0 +1,42 @@
+{
+ "id": "k06_cached_openai",
+ "spec": "§16.7",
+ "about": "cached input tokens are read and flagged as an upper bound (openai_responses)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "hi",
+   "usage": {
+    "input": 500,
+    "output": 10,
+    "cached": 400
+   }
+  }
+ ],
+ "fake_requests": 1,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "(an upper bound: cached tokens are billed at the full rate)",
+   "regex": false
+  }
+ ],
+ "json_has": [
+  {
+   "usage": {
+    "cached_input_tokens": 400
+   }
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

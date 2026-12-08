@@ -1,0 +1,18 @@
+name: reencode cp
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: reencode_file
+  args:
+    name: p.txt
+    src: cp1252
+expect:
+  unchanged_except: []

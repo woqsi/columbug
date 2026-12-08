@@ -1,0 +1,29 @@
+{
+ "id": "n02_rules_see_placeholders",
+ "spec": "§16.4",
+ "about": "rules and JSON see {sandbox}, {home} and {tmp}, never raw paths",
+ "flag": null,
+ "calls": {
+  "baseline": [
+   {
+    "index": 0,
+    "field": "text",
+    "equals": "{sandbox}"
+   },
+   {
+    "index": 3,
+    "field": "args",
+    "equals": {
+     "name": "{sandbox}/a.txt"
+    }
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

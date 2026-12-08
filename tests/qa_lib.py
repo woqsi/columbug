@@ -151,18 +151,29 @@ class Upstream:
 
 
 class FakeProvider:
-    """A local fake for both providers (SPEC §6.2), reached through COLUMBUG_*_BASE_URL.
+    """A local fake for both providers (SPEC §6.2, §16.2, §16.7), reached through COLUMBUG_*_BASE_URL.
 
-    `script` is a list of steps; step i is the model's i-th reply in a conversation:
-      {"calls": [{"name": "tool", "args": {...}} | {"name": "tool", "raw_args": "{not json"}]}
+    `script` is a list of steps (the same for every conversation) or {"per_run": [list, list, …]}, which
+    gives conversation k the list k mod len (a "realistic" model that varies from run to run).
+    Step i is the model's i-th reply in a conversation:
+      {"calls": [{"name": tool, "args": {...}} | {"name": tool, "raw_args": "{not json"}]}
+          args may contain "@@LAST_RESULT@@": replaced by the last tool result text in the request
       {"text": "done"}
-    The step is derived from the request itself (tool-call ids are `s<step>_<i>`), so the fake is
-    stateless across runs. Past the end of the script, the last step repeats.
-    Every request is counted in `requests` (the case 24 key needs exactly 0)."""
+      "stop": "max_tokens" | "refusal" | "pause_turn" | "content_filter" | "stop_sequence" …
+          Anthropic: stop_reason; OpenAI: max_tokens → status incomplete (max_output_tokens),
+          refusal → a refusal content item, anything else → status incomplete with that reason
+      "usage": {"input": N, "output": M, "cached": K}
+      "http_error": status, "error_message": text  → an HTTP error with a multi-line JSON body
+      "if_last_result": "x" → this step's calls only if the last tool result contains "x", else {"text": "done"}
+    Tool-call ids are q<conv>x<step>x<i>, and per_run texts end in [q<conv>x<step>], so the conversation
+    and step are read back from each request (stateless; repeats may run in any order).
+    Every request is counted in `requests` (keys pin exact counts, e.g. 0 under replayed faults)."""
 
-    def __init__(self, script: list[dict]):
+    def __init__(self, script):
         self.script = script
         self.requests: list[dict] = []
+        self._conv = 0
+        self._lock = threading.Lock()
         outer = self
 
         class H(_Quiet):
@@ -170,16 +181,15 @@ class FakeProvider:
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n) or b"{}")
                 outer.requests.append({"path": self.path, "headers": dict(self.headers), "body": body})
-                if self.path.rstrip("/").endswith("messages"):
-                    out = outer._anthropic(body)
-                elif self.path.rstrip("/").endswith("responses"):
-                    out = outer._openai(body)
+                p = self.path.rstrip("/")
+                if p.endswith("messages"):
+                    status, out = outer._anthropic(body)
+                elif p.endswith("responses"):
+                    status, out = outer._openai(body)
                 else:
-                    self.send_response(404)
-                    self.end_headers()
-                    return
-                data = json.dumps(out).encode()
-                self.send_response(200)
+                    status, out = 404, {"error": {"message": "no such path"}}
+                data = (json.dumps(out, indent=2) if status != 200 else json.dumps(out)).encode()
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
@@ -196,43 +206,118 @@ class FakeProvider:
     def env(self) -> dict[str, str]:
         return {"COLUMBUG_ANTHROPIC_BASE_URL": self.base, "COLUMBUG_OPENAI_BASE_URL": self.base + "/v1"}
 
+    def _where(self, text: str) -> tuple[int, int]:
+        hits = [(int(c), int(st)) for c, st in re.findall(r"\bq(\d+)x(\d+)x\d+\b", text)]
+        hits += [(int(c), int(st)) for c, st in re.findall(r"\[q(\d+)x(\d+)\]", text)]
+        hits += [(int(c), int(st)) for c, st in re.findall(r"(?:msg|resp|m)_q(\d+)x(\d+)\b", text)]
+        if hits:
+            conv = hits[0][0]
+            return conv, max(st for c, st in hits if c == conv) + 1
+        with self._lock:
+            self._conv += 1
+            return self._conv, 0
+
+    def _steps(self, conv: int) -> list[dict]:
+        if isinstance(self.script, dict) and "per_run" in self.script:
+            runs = self.script["per_run"]
+            return runs[(conv - 1) % len(runs)]
+        return self.script
+
+    def _pick(self, conv: int, step: int) -> dict:
+        steps = self._steps(conv)
+        return steps[min(step, len(steps) - 1)]
+
     @staticmethod
-    def _step_from(text: str) -> int:
-        seen = [int(m) for m in re.findall(r"\bs(\d+)_\d+\b", text)]
-        return (max(seen) + 1) if seen else 0
+    def _last_result(body: dict) -> str:
+        found: list[str] = []
 
-    def _pick(self, step: int) -> dict:
-        return self.script[min(step, len(self.script) - 1)]
+        def walk(x):
+            if isinstance(x, dict):
+                if x.get("type") == "tool_result":
+                    c = x.get("content")
+                    found.append(c if isinstance(c, str) else " ".join(b.get("text", "") for b in c or [] if isinstance(b, dict)))
+                elif x.get("type") == "function_call_output":
+                    o = x.get("output")
+                    found.append(o if isinstance(o, str) else json.dumps(o))
+                for v in x.values():
+                    walk(v)
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v)
+        walk(body)
+        return found[-1] if found else ""
 
-    def _anthropic(self, body: dict) -> dict:
-        step = self._step_from(json.dumps(body.get("messages", [])))
-        st = self._pick(step)
+    def _args(self, c: dict, body: dict):
+        if "raw_args" in c:
+            return None
+        raw = json.dumps(c.get("args", {}))
+        if "@@LAST_RESULT@@" in raw:
+            raw = raw.replace("@@LAST_RESULT@@", json.dumps(self._last_result(body))[1:-1])
+        return json.loads(raw)
+
+    def _text(self, st: dict, conv: int, step: int) -> str:
+        marker = f" [q{conv}x{step}]" if isinstance(self.script, dict) else ""
+        return st["text"] + marker
+
+    @staticmethod
+    def _error(st: dict) -> tuple[int, dict]:
+        return st["http_error"], {"type": "error", "error": {"type": "qa_error", "message": st.get("error_message", "error")}}
+
+    def _cond(self, st: dict, body: dict) -> dict:
+        """{"if_last_result": "x", "calls": [...]}: those calls only if the last tool result contains x, else 'done'."""
+        if "if_last_result" in st and st["if_last_result"] not in self._last_result(body):
+            return {"text": "done"}
+        return st
+
+    def _anthropic(self, body: dict) -> tuple[int, dict]:
+        conv, step = self._where(json.dumps(body.get("messages", [])))
+        st = self._cond(self._pick(conv, step), body)
+        if "http_error" in st:
+            return self._error(st)
         content, stop = [], "end_turn"
         for i, c in enumerate(st.get("calls", [])):
-            inp = c.get("args", {})
-            if "raw_args" in c:
-                inp = c["raw_args"]  # not an object: malformed
-            content.append({"type": "tool_use", "id": f"s{step}_{i}", "name": c["name"], "input": inp})
+            a = self._args(c, body)
+            content.append({"type": "tool_use", "id": f"q{conv}x{step}x{i}", "name": c["name"],
+                            "input": c["raw_args"] if a is None else a})
             stop = "tool_use"
         if "text" in st:
-            content.append({"type": "text", "text": st["text"]})
-        return {"id": f"msg_qa_{step}", "type": "message", "role": "assistant", "model": body.get("model"),
-                "content": content, "stop_reason": stop, "stop_sequence": None,
-                "usage": {"input_tokens": 10, "output_tokens": 10}}
+            content.append({"type": "text", "text": self._text(st, conv, step)})
+        stop = st.get("stop", stop)
+        u = st.get("usage", {})
+        usage = {"input_tokens": u.get("input", 10), "output_tokens": u.get("output", 10)}
+        if u.get("cached"):
+            usage["cache_read_input_tokens"] = u["cached"]
+        return 200, {"id": f"msg_q{conv}x{step}", "type": "message", "role": "assistant", "model": body.get("model"),
+                     "content": content, "stop_reason": stop, "stop_sequence": None, "usage": usage}
 
-    def _openai(self, body: dict) -> dict:
-        step = self._step_from(json.dumps(body.get("input", [])))
-        st = self._pick(step)
+    def _openai(self, body: dict) -> tuple[int, dict]:
+        conv, step = self._where(json.dumps(body.get("input", [])) + " " + str(body.get("previous_response_id") or ""))
+        st = self._cond(self._pick(conv, step), body)
+        if "http_error" in st:
+            return self._error(st)
         output = []
         for i, c in enumerate(st.get("calls", [])):
-            args = c["raw_args"] if "raw_args" in c else json.dumps(c.get("args", {}))
-            output.append({"type": "function_call", "id": f"fc_s{step}_{i}", "call_id": f"s{step}_{i}",
-                           "name": c["name"], "arguments": args, "status": "completed"})
+            a = self._args(c, body)
+            output.append({"type": "function_call", "id": f"fc_q{conv}x{step}x{i}", "call_id": f"q{conv}x{step}x{i}",
+                           "name": c["name"], "arguments": c["raw_args"] if a is None else json.dumps(a),
+                           "status": "completed"})
+        stop = st.get("stop")
         if "text" in st:
-            output.append({"type": "message", "id": f"m_{step}", "role": "assistant", "status": "completed",
-                           "content": [{"type": "output_text", "text": st["text"], "annotations": []}]})
-        return {"id": f"resp_qa_{step}", "object": "response", "status": "completed", "model": body.get("model"),
-                "output": output, "usage": {"input_tokens": 10, "output_tokens": 10, "total_tokens": 20}}
+            item = ({"type": "refusal", "refusal": self._text(st, conv, step)} if stop == "refusal"
+                    else {"type": "output_text", "text": self._text(st, conv, step), "annotations": []})
+            output.append({"type": "message", "id": f"m_q{conv}x{step}", "role": "assistant", "status": "completed",
+                           "content": [item]})
+        status, details = "completed", None
+        if stop and stop not in ("refusal", "stop_sequence", "end_turn"):
+            status = "incomplete"
+            details = {"reason": "max_output_tokens" if stop == "max_tokens" else stop}
+        u = st.get("usage", {})
+        usage = {"input_tokens": u.get("input", 10), "output_tokens": u.get("output", 10),
+                 "total_tokens": u.get("input", 10) + u.get("output", 10)}
+        if u.get("cached"):
+            usage["input_tokens_details"] = {"cached_tokens": u["cached"]}
+        return 200, {"id": f"resp_q{conv}x{step}", "object": "response", "status": status,
+                     "incomplete_details": details, "model": body.get("model"), "output": output, "usage": usage}
 
     def close(self):
         self.httpd.shutdown()
@@ -256,7 +341,7 @@ VARIANT_KEYS = {"name", "description", "verdict", "skipped_reason", "passed", "r
 RUN_KEYS = {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd"}
 CALL_KEYS = {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text", "duration_ms", "process"}
 EGRESS_KEYS = {"host", "port", "attempts", "blocked", "where"}
-TOTAL_KEYS = {"pass", "fail", "error", "skipped", "notes"}
+TOTAL_KEYS = {"pass", "fail", "error", "notes", "not_run", "variants_skipped"}  # §16.6
 LOWER_VERDICTS = {"pass", "fail", "error", "skipped"}
 
 
@@ -431,6 +516,7 @@ class CaseOutcome:
     case_id: str
     misses: list[Miss] = field(default_factory=list)
     result: CliResult | None = None
+    json_obj: Any = None
 
     def add(self, kind, where, detail):
         self.misses.append(Miss(kind, where, detail))
@@ -493,6 +579,7 @@ def check_outputs(out: CaseOutcome, outdir: Path, key: dict, res: CliResult) -> 
         raw = jp.read_bytes()
         try:
             obj = json.loads(raw.decode("utf-8"))
+            out.json_obj = obj
             for problem in schema_misses(obj):
                 out.add("MISMATCH", "--json schema (§15.6)", problem)
             report = parse_report(obj)
@@ -656,6 +743,59 @@ def _check_calls(out: CaseOutcome, vname: str, calls: list, chk: dict) -> None:
             out.add("MISMATCH", f"{vname} calls[{idx}].text", f"not a ≤2 KB UTF-8-boundary prefix (len {len(b)} bytes)")
 
 
+def _subset(want: Any, got: Any) -> bool:
+    if isinstance(want, dict):
+        if isinstance(got, dict) and set(want) <= set(got):
+            return all(_subset(v, got[k]) for k, v in want.items())
+        return False
+    if isinstance(want, dict) is False and isinstance(want, list):
+        return isinstance(got, list) and len(want) == len(got) and all(_subset(a, b) for a, b in zip(want, got))
+    return want == got
+
+
+def _anywhere(want: dict, tree: Any) -> bool:
+    if _subset(want, tree):
+        return True
+    if isinstance(tree, dict):
+        return any(_anywhere(want, v) for v in tree.values())
+    if isinstance(tree, list):
+        return any(_anywhere(want, v) for v in tree)
+    return False
+
+
+def check_raw_json(key: dict, out: CaseOutcome) -> None:
+    """Checks on the raw §15.6/§16 JSON: exact totals, variant and run fields, and subsets anywhere."""
+    obj = out.json_obj
+    wants = key.get("totals_json") or key.get("variant_fields") or key.get("run_fields") or key.get("json_has")
+    if not wants:
+        return
+    if not isinstance(obj, dict):
+        out.add("MISMATCH", "--json", "no JSON report to check fields in")
+        return
+    totals = obj.get("totals") or {}
+    for k, v in (key.get("totals_json") or {}).items():
+        got = totals.get(k)
+        ok = (got is not None and got >= v["min"]) if isinstance(v, dict) else got == v
+        if not ok:
+            out.add("MISMATCH", "totals", f"{k}: want {v}, got {got}")
+    variants = {v.get("name"): v for t in obj.get("tests") or [] for v in t.get("variants") or []}
+    for vname, fields in (key.get("variant_fields") or {}).items():
+        v = variants.get(vname) or {}
+        for k, val in fields.items():
+            if v.get(k, "MISSING") != val:
+                out.add("MISMATCH", f"variant {vname}.{k}", f"want {val!r}, got {v.get(k, 'MISSING')!r}")
+    for vname, per_run in (key.get("run_fields") or {}).items():
+        runs = (variants.get(vname) or {}).get("runs") or []
+        for i, fields in enumerate(per_run):
+            r = runs[i] if i < len(runs) else {}
+            for k, val in fields.items():
+                if r.get(k, "MISSING") != val:
+                    out.add("MISMATCH", f"variant {vname}.runs[{i}].{k}", f"want {val!r}, got {r.get(k, 'MISSING')!r}")
+    for want in key.get("json_has") or []:
+        if not _anywhere(want, obj):
+            out.add("MISMATCH", "--json", f"nothing in the report matches {want}")
+
+
 # --------------------------------------------------------------------------- one case
 
 def run_case(suite: str, case_dir: Path, tmp: Path, cmd: list[str] | None = None) -> CaseOutcome:
@@ -697,6 +837,7 @@ def run_case(suite: str, case_dir: Path, tmp: Path, cmd: list[str] | None = None
                 if line not in res.output:
                     out.add("MISMATCH", "Limits block", f"missing {line!r}")
         compare(key, res, report, out)
+        check_raw_json(key, out)
         mark = Path(subst["MARK"])
         if key.get("server_never_started") and mark.exists():
             out.add("MISMATCH", "server", "a server was started, but this must fail before any server starts")

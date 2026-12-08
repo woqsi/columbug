@@ -1,0 +1,20 @@
+{
+ "id": "e05_reencode_cp1252",
+ "spec": "§16.5",
+ "about": "cp1252 (€ = 0x80) → UTF-8 is named after Latin-1 fails the exact match",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "re-encoded cp1252 → UTF-8",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

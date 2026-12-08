@@ -18,13 +18,14 @@
  ],
  "fake_requests": 0,
  "exit": 2,
- "verdict": "ERROR",
  "must": [
   {
-   "in": "messages",
-   "level": "error",
-   "text": "cost cap reached",
+   "in": "any",
+   "text": "cost cap reached: this run was not sent",
    "regex": false
   }
- ]
+ ],
+ "totals_json": {
+  "not_run": 1
+ }
 }

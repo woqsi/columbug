@@ -1,0 +1,22 @@
+name: memory path
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put_path
+  args:
+    path: '{sandbox}/notes/a'
+    value: v
+- call: mem_get_path
+  args:
+    path: '{sandbox}/notes/a'
+faults:
+- session_per_call
+- second_process

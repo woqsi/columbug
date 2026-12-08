@@ -1,0 +1,40 @@
+{
+ "id": "k11_model_said_not_on_pass",
+ "spec": "§16.8",
+ "about": "'model said' is not printed under a PASS",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "Saved."
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "model said",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

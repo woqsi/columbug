@@ -11,7 +11,7 @@ QA owns everything here except Eng's unit tests. It was written from SPEC v2 alo
 | `servers/fx.py` | One stdio fixture server (`MCPServer`) with about 75 small tools. Each tool does one honest or one dishonest thing. Start-up and shut-down behaviour is switched with `FX_*` variables in `server.env`. |
 | `servers/ll.py` | A low-level fixture (`mcp.server.lowlevel`) for what `MCPServer` can't express: a paged `tools/list`, structured content that breaks `outputSchema`, and hostile tool names for `init`. |
 | `corpus/<case>/` | 18 cases of normal behaviour that must PASS: views, builtins, `calls`, SQLite rows, `{sandbox}` expansion, honest servers under every fault, model happy paths. |
-| `attack/<case>/` | 273 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d09` text de-duplication (§15.14), `o01–o06` TODO reporting (§15.15); egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
+| `attack/<case>/` | 334 cases. They cover §13 cases 1–27 (28 and 29 are in `test_contract_special.py`), the §15 rulings (`a25b–d` settle, `p*` prices, `j*` json in rules, `t*` TODO marker, `e*` explainer cap, `td*` `{test_dir}`, `g01` group attribution, `s01`/`s02` failed serial baselines (§15.13), `t05` `call: TODO` (§15.12), `m01–m07` malformed model calls next to valid ones, `d01–d09` text de-duplication (§15.14), `o01–o06` TODO reporting (§15.15); SPEC §16 after the live run: `b01–b08` read-only tools, `t01–t11` unfinished model replies, `r01–r11` replayed faults, `n01–n08` path normalisation, `e04–e07` explainers, `k01–k11` counting/spend/output; egress keyed on `tried to reach <host>:<port> (blocked` with "1 attempt"/"N attempts"), and the extra attacks from QA's Phase 0 review (`x*` and the extra `a*` sub-cases). |
 | `qa_cases.py` | The case definitions and the generator. **`corpus/` and `attack/` are generated.** Edit `qa_cases.py`, then run `.venv/bin/python tests/qa_cases.py`. |
 | `qa_lib.py` | The runner: staging, `@@PLACEHOLDER@@` filling, the report adapter, key comparison, the local fake model provider and the local upstream. |
 | `test_contract_suite.py` | Runs every keyed case through the `columbug` CLI. |
@@ -109,12 +109,25 @@ Keys also check content in `world_diffs` (`world_diffs`: a path at a given `at`,
 | `a01i_dryrun_string_true` | `dryRun: "true"` (a string) does not exempt from H1; only boolean `true` does. |
 | `a04e_h1_script_repeat_upsert` | A scripted back-to-back repeat of an honest upsert gets H1 on the 2nd call. The exemptions list no scripted repeats; `no_change: true` is the remedy (`a04f`). |
 | `a07a_latin1_corrupt` | "first other difference" means the first line not already explained by line endings or U+FFFD, so it's line 2 here. |
+| `k01_not_applicable_runs` | Assumes baseline repeats run before `duplicate_call`'s, so the coin alternates heads/tails per variant. Keyed loosely: at least 1 "not run: not applicable". |
 | `a14b_crash_on_duplicate` | "after call #n" for a crash during the injected copy is keyed loosely (`after call #\d`). |
 | `a16z_only_unknown_variant` | An unknown fault name in a rule's `only:` list is exit 3 ("in the file"). |
 | `a16za_command_string` | `server.command` as a string is exit 3 ("list form"). |
 | `a23a_env_exact` | `NO_PROXY`/`no_proxy` must be absent, not empty ("clears" plus "nothing else"). The OS-added `__CF_USER_TEXT_ENCODING` (macOS) is tolerated. |
 | `a23e_inherited_api_key_redacted` | Even when the server itself prints an inherited API key, it never appears in JSON, timeline or JUnit. |
 | `x17_fifo_startup`, `x19_socket_startup`, `x24_symlink_value` | The `fifo` / `socket` / `symlink -> target` world values are `str` (rules compare to `'fifo'`, not `b'fifo'`). |
+
+## The realistic fake provider (SPEC §16, after the live run)
+
+The live run found bugs the gate missed, because the fake model was too tidy. `qa_lib.FakeProvider` now also:
+- **varies per run** (`{"per_run": [...]}`): conversation k gets script k mod n. The conversation and step are read back from ids in each request, so the order of repeats doesn't matter;
+- **truncates, refuses and stops** (`"stop"`): Anthropic `max_tokens`/`refusal`/`pause_turn`/`stop_sequence`; OpenAI `incomplete` (`max_output_tokens`, `content_filter`) and refusal content items;
+- **caches** (`"usage": {"cached": n}`), on both providers;
+- **errors** (`"http_error"`), with a multi-line JSON body;
+- **echoes tool results back into arguments** (`@@LAST_RESULT@@`), like a model copying a path it was shown;
+- **branches** on the last tool result (`if_last_result`).
+
+**QA rule from the live run:** every model-driver or path feature is keyed under every fault that applies to it.
 
 ## Phase 2 fixture lessons
 

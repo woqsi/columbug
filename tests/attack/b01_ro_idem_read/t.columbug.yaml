@@ -1,0 +1,21 @@
+name: ro idem read
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: ro_idem_lookup
+  args: {}
+- call: ro_idem_lookup
+  args:
+    name: none.txt
+faults:
+- duplicate_call
+- session_per_call
+- second_process

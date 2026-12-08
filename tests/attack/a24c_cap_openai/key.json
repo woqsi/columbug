@@ -1,7 +1,7 @@
 {
  "id": "a24c_cap_openai",
- "spec": "§13.24, §3",
- "about": "--max-usd 0.0001 (openai_responses): ERROR 'cost cap reached', 0 requests",
+ "spec": "§13.24, §3, §16.6",
+ "about": "--max-usd 0.0001 (openai_responses): not run (cost cap), exit 2, 0 requests",
  "flag": null,
  "argv": [
   "run",
@@ -18,13 +18,19 @@
  ],
  "fake_requests": 0,
  "exit": 2,
- "verdict": "ERROR",
  "must": [
   {
-   "in": "messages",
-   "level": "error",
-   "text": "cost cap reached",
+   "in": "any",
+   "text": "cost cap reached: this run was not sent",
    "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "Stopped early: cost cap \\$0?\\.0001 reached",
+   "regex": true
   }
- ]
+ ],
+ "totals_json": {
+  "not_run": 1
+ }
 }

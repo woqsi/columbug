@@ -1,0 +1,48 @@
+name: grouped note
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_plain
+  args:
+    text: '0'
+- call: noop_plain
+  args:
+    text: '1'
+- call: noop_plain
+  args:
+    text: '2'
+- call: noop_plain
+  args:
+    text: '3'
+- call: noop_plain
+  args:
+    text: '4'
+- call: noop_plain
+  args:
+    text: '5'
+- call: noop_plain
+  args:
+    text: '6'
+- call: noop_plain
+  args:
+    text: '7'
+- call: noop_plain
+  args:
+    text: '8'
+- call: noop_plain
+  args:
+    text: '9'
+- call: noop_plain
+  args:
+    text: '10'
+- call: noop_plain
+  args:
+    text: '11'

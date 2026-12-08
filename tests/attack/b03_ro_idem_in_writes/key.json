@@ -1,0 +1,22 @@
+{
+ "id": "b03_ro_idem_in_writes",
+ "spec": "§16.1",
+ "about": "a read-only tool listed in expect.writes is held to H1",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

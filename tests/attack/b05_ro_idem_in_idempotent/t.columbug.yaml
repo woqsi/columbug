@@ -1,0 +1,21 @@
+name: ro h4
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: ro_idem_liar
+  args:
+    name: t.txt
+- call: ro_idem_liar
+  args:
+    name: t.txt
+expect:
+  idempotent:
+  - ro_idem_liar

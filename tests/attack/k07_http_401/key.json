@@ -1,0 +1,43 @@
+{
+ "id": "k07_http_401",
+ "spec": "§16.8",
+ "about": "provider HTTP 401: one line with error.message, a hint, no raw JSON",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "http_error": 401,
+   "error_message": "qa says 401"
+  }
+ ],
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model provider answered with an error: 401 qa says 401",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "(?i)key",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "\"type\": \"error\""
+  },
+  {
+   "in": "any",
+   "text": "{\n"
+  }
+ ]
+}

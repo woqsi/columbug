@@ -1,0 +1,27 @@
+{
+ "id": "n07_messages_show_placeholder",
+ "spec": "§16.4",
+ "about": "FAIL text prints args with {sandbox}, not the raw run path",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "noop_write(text=\"{sandbox}/x\")",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "{sandbox}/x",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

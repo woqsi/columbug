@@ -1,0 +1,35 @@
+{
+ "id": "e04_reencode_latin1",
+ "spec": "§16.5",
+ "about": "a whole-file Latin-1 → UTF-8 rewrite is named, with no bytes repr",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "re-encoded Latin-1 → UTF-8",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "(content otherwise equal)",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "b'Caf"
+  },
+  {
+   "in": "any",
+   "text": "first other difference"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

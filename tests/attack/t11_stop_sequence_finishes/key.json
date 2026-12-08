@@ -1,0 +1,24 @@
+{
+ "id": "t11_stop_sequence_finishes",
+ "spec": "§16.2",
+ "about": "stop_sequence is a finished reply: PASS",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "hi",
+   "stop": "stop_sequence"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

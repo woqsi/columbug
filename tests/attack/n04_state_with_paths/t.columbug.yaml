@@ -1,0 +1,23 @@
+name: state paths
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: path_state
+  args: {}
+- call: read_file
+  args:
+    name: state.json
+faults:
+- session_per_call
+- second_process
+expect:
+  world:
+  - b'{sandbox}' not in after.files['state.json'] and b'/' in after.files['state.json']

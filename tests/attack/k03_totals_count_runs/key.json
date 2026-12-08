@@ -1,0 +1,24 @@
+{
+ "id": "k03_totals_count_runs",
+ "spec": "§16.6",
+ "about": "totals count executed runs, repeats included",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "Totals: 6 runs in 1 tests?:",
+   "regex": true
+  }
+ ],
+ "totals_json": {
+  "pass": 6,
+  "not_run": 0
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

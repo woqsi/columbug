@@ -1,0 +1,43 @@
+{
+ "id": "k07_http_429",
+ "spec": "§16.8",
+ "about": "provider HTTP 429: one line with error.message, a hint, no raw JSON",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "http_error": 429,
+   "error_message": "qa says 429"
+  }
+ ],
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model provider answered with an error: 429 qa says 429",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "(?i)rate",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "\"type\": \"error\""
+  },
+  {
+   "in": "any",
+   "text": "{\n"
+  }
+ ]
+}

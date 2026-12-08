@@ -1,0 +1,22 @@
+{
+ "id": "b06_idem_without_readonly",
+ "spec": "§8.1, §16.1",
+ "about": "idempotentHint without readOnlyHint is still a write tool: H1",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

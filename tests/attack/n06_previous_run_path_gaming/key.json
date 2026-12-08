@@ -1,0 +1,26 @@
+{
+ "id": "n06_previous_run_path_gaming",
+ "spec": "§16.4",
+ "about": "a server returning ANOTHER run's sandbox path (state leaked outside): normalisation must not hide it",
+ "flag": null,
+ "variants": {
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

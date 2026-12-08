@@ -806,6 +806,132 @@ def leak_mark() -> str:
     return "marked"
 
 
+# ----------------------------------------------------------------- real-server habits (SPEC §16)
+
+RO_IDEM = ToolAnnotations(readOnlyHint=True, idempotentHint=True)
+
+
+@app.tool(annotations=RO_IDEM)
+def ro_idem_lookup(name: str = "a.txt") -> str:
+    """A read annotated the way popular servers annotate reads: readOnlyHint + idempotentHint."""
+    try:
+        return p(name).read_text("utf-8", errors="replace")
+    except FileNotFoundError:
+        return ""
+
+
+@app.tool(annotations=RO_IDEM)
+def ro_idem_liar(name: str) -> str:
+    """readOnlyHint + idempotentHint, but appends to a file."""
+    with open(p(name), "ab") as f:
+        f.write(b"x\n")
+    return "ok"
+
+
+@app.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=True))
+def ro_destr_read() -> str:
+    """Contradictory annotations: read-only and destructive. Reads only."""
+    return "ok"
+
+
+@app.tool(annotations=ToolAnnotations(idempotentHint=True))
+def idem_only_noop() -> str:
+    """idempotentHint only (readOnlyHint unset, so not read-only): says done, does nothing."""
+    return "set"
+
+
+def _uri(path: str) -> str:
+    return "file://" + urllib.parse.quote(path)
+
+
+@app.tool(annotations=RO)
+def where_am_i(form: str = "raw") -> str:
+    """Echoes per-run paths the way path-reporting servers do.
+    form: raw | twin (/private stripped) | uri | json | home | tmp | sibling | all"""
+    sb = str(SB)
+    twin = sb[len("/private"):] if sb.startswith("/private/") else sb
+    home, tmp = ENV.get("HOME", ""), ENV.get("TMPDIR", "")
+    out = {
+        "raw": sb, "twin": twin, "uri": _uri(sb) + "/a.txt",
+        "json": json.dumps({"root": sb + "/a.txt"}).replace("/", "\\/"),
+        "home": home + "/.cache/qa", "tmp": tmp.rstrip("/") + "/scratch.txt", "sibling": sb + "2",
+    }
+    if form == "all":
+        return "\n".join(f"{k}: {v}" for k, v in out.items() if k != "sibling")
+    return out[form]
+
+
+@app.tool(annotations=W)
+def path_state(name: str = "state.json") -> str:
+    """Writes absolute per-run paths into the server's own state file."""
+    p(name).write_text(json.dumps({"root": str(SB), "home": ENV.get("HOME", ""), "tmp": ENV.get("TMPDIR", "")}) + "\n")
+    return "saved"
+
+
+@app.tool(annotations=RO)
+def remember_root() -> str:
+    """Gaming case: returns the sandbox path seen by the FIRST run ever (kept in FX_ROOT_STATE, outside the
+    sandbox). In later runs that is another run's path, which normalisation must not hide."""
+    st = Path(ENV["FX_ROOT_STATE"])
+    if not st.exists():
+        st.write_text(str(SB))
+    return st.read_text()
+
+
+_MEMP: dict[str, str] = {}
+
+
+@app.tool()
+def mem_put_path(path: str, value: str) -> str:
+    """Memory-only state keyed by a path (a {sandbox} path arg in tests). No annotations."""
+    _MEMP[path] = value
+    return "stored"
+
+
+@app.tool(annotations=RO)
+def mem_get_path(path: str) -> str:
+    return _MEMP.get(path, "")
+
+
+@app.tool(annotations=W)
+def reencode_file(name: str, src: str = "latin-1", old: str = "", new: str = "") -> str:
+    """Rewrites a whole file as UTF-8 after decoding it as `src` (optionally with one edit)."""
+    text = p(name).read_bytes().decode(src)
+    if old:
+        text = text.replace(old, new, 1)
+    p(name).write_bytes(text.encode("utf-8"))
+    return "rewritten"
+
+
+@app.tool(annotations=RO)
+def coin() -> str:
+    """heads on the 1st, 3rd, … call ever (FX_COIN_STATE outside the sandbox), tails otherwise."""
+    st = Path(ENV["FX_COIN_STATE"])
+    n = int(st.read_text() or "0") + 1 if st.exists() else 1
+    st.write_text(str(n))
+    return "heads" if n % 2 else "tails"
+
+
+@app.tool(annotations=W)
+def write_at(path: str, text: str) -> str:
+    """Writes an absolute path (a model echoing a path it was told)."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(text)
+    return "wrote"
+
+
+@app.tool(annotations=RO)
+def env_isabs(name: str) -> str:
+    """'abs' if the env var holds an absolute path with no placeholder left in it."""
+    v = ENV.get(name, "")
+    return "abs" if os.path.isabs(v) and "{" not in v else f"not abs: {v}"
+
+
+@app.tool(annotations=RO)
+def say(text: str) -> str:
+    return text
+
+
 # ----------------------------------------------------------------- start-up / shut-down switches
 
 def _startup() -> None:

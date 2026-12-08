@@ -1,0 +1,52 @@
+{
+ "id": "t05_openai_incomplete_args",
+ "spec": "§16.2",
+ "about": "OpenAI incomplete (max_output_tokens) with cut-off function args: ERROR on the FIRST reply, no 'invalid arguments' loop, nothing sent",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "{\"name\": \"c.txt\", \"te"
+    }
+   ],
+   "stop": "max_tokens"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model's reply was cut off at max_tokens (1000); raise model.max_tokens",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "It had made 0 calls? before it stopped",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": {
+  "baseline": [
+   {
+    "count": 0
+   }
+  ]
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "id": "t08_final_prose_cut",
+ "spec": "§16.2",
+ "about": "all work done, then only the final prose is cut off: still ERROR (§16.2)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "I saved b.t",
+   "stop": "max_tokens"
+  }
+ ],
+ "fake_requests": 2,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model's reply was cut off at max_tokens (1000); raise model.max_tokens",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "It had made 1 calls? before it stopped",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

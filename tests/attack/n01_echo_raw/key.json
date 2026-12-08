@@ -1,0 +1,17 @@
+{
+ "id": "n01_echo_raw",
+ "spec": "§16.4",
+ "about": "a read echoing per-run paths (raw) compares equal across runs",
+ "flag": null,
+ "variants": {
+  "session_per_call": "PASS",
+  "second_process": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

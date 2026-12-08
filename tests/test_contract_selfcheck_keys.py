@@ -93,7 +93,9 @@ def test_key_consistent(suite, case_dir, tools):
             steps += st["group"] if "group" in st else [st]
         for st in steps:
             assert st["call"] in names | DELIBERATE_UNKNOWN, f"{f}: unknown fixture tool {st['call']}"
-    for st in key.get("fake_provider") or []:
+    fp = key.get("fake_provider") or []
+    scripts = fp["per_run"] if isinstance(fp, dict) else [fp]
+    for st in [st for sc in scripts for st in sc]:
         for c in st.get("calls", []):
             assert c["name"] in tools["fx"] | DELIBERATE_UNKNOWN, c["name"]
 
@@ -126,7 +128,7 @@ def _fake_obj(key, verdict: str, messages: list[dict]) -> dict:
                            "egress": [], "usage": None, "cost_usd": None}]} for v in order]
     return {"columbug": "0.1.0", "driver": "scripted", "limits": [qa_lib.LIMITS_EGRESS, qa_lib.LIMITS_SANDBOX],
             "tests": [{"name": "t", "file": "t.columbug.yaml", "verdict": lv, "variants": variants}],
-            "totals": {"pass": 0, "fail": 0, "error": 0, "skipped": 0, "notes": 0}, "spend_usd": None,
+            "totals": {"pass": 0, "fail": 0, "error": 0, "notes": 0, "not_run": 0, "variants_skipped": 0}, "spend_usd": None,
             "pricing": {"checked": "2026-12-08", "models": {}}}
 
 
@@ -233,3 +235,18 @@ def test_fake_keys_match_no_vendor_pattern_and_leaks_are_caught(tmp_path):
             (outdir / "timeline.jsonl").write_text(f'{{"t_ms": 1, "kind": "stderr", "line": "{qa_lib.FAKE_ANTHROPIC_KEY}"}}\n')
         qa_lib.check_outputs(out, outdir, {}, res)
         assert any("secret" in m.detail for m in out.misses), where
+
+
+def test_must_not_text_is_not_in_the_test_name():
+    """Phase 2 §16 lesson: a must_not on stdout matched the test's own printed name ("model said pass")."""
+    y = YAML(typ="safe")
+    for _, d in CASES:
+        key = load_key(d)
+        names = []
+        for f in d.rglob("*.columbug.yaml"):
+            doc = y.load(f.read_text())
+            if isinstance(doc, dict) and isinstance(doc.get("name"), str):
+                names.append(doc["name"])
+        for it in key.get("must_not", []):
+            if it.get("in") in ("stdout", "any") and not it.get("regex"):
+                assert not any(it["text"] in n for n in names), (key["id"], it["text"], names)

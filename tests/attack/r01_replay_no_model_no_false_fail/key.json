@@ -1,0 +1,116 @@
+{
+ "id": "r01_replay_no_model_no_false_fail",
+ "spec": "§16.3",
+ "about": "a model that varies per run: replayed faults make 0 model requests, replay repeat N of baseline, and don't false-FAIL",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "a.txt",
+        "text": "A"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "read_file",
+       "args": {
+        "name": "a.txt"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "B"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "read_file",
+       "args": {
+        "name": "b.txt"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ]
+  ]
+ },
+ "fake_requests": 6,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "PASS",
+  "second_process": "PASS"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "the baseline run's calls, replayed (no model)",
+   "regex": false
+  }
+ ],
+ "variant_fields": {
+  "session_per_call": {
+   "replay": true
+  },
+  "second_process": {
+   "replay": true
+  }
+ },
+ "run_fields": {
+  "session_per_call": [
+   {
+    "replay_of_repeat": 1,
+    "cost_usd": 0
+   },
+   {
+    "replay_of_repeat": 2,
+    "cost_usd": 0
+   }
+  ],
+  "second_process": [
+   {
+    "replay_of_repeat": 1,
+    "cost_usd": 0
+   },
+   {
+    "replay_of_repeat": 2,
+    "cost_usd": 0
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}
