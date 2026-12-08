@@ -75,9 +75,24 @@ def message_lines(m: Message) -> list[str]:
     return [m.text] + list(m.detail)
 
 
-def printed_notes(v: VariantResult) -> int:
-    """Notes as the text report prints them: identical ones across repeats once (§16.8)."""
-    return len({(m.text, tuple(m.detail)) for r in v.runs for m in r.messages if m.level == "note"})
+def _ident(m) -> tuple:
+    """How the text report groups a message: by its key when it has one (§16.10), else by its whole text."""
+    return ("key", m.level) + m.key if m.key is not None else (m.level, m.text, tuple(m.detail))
+
+
+def baseline_idents(tr: TestResult) -> set:
+    base = next((v for v in tr.variants if v.name == "baseline"), None)
+    if base is None:
+        return set()
+    return {_ident(m) for r in base.runs for m in r.messages if m.level in ("fail", "note")}
+
+
+def printed_notes(v: VariantResult, base: set | None = None) -> int:
+    """NOTEs as the text report prints them: once per key per variant; in a fault variant, not the baseline's (§16.10)."""
+    ids = {_ident(m) for r in v.runs for m in r.messages if m.level == "note"}
+    if base is not None and v.name != "baseline":
+        ids -= base
+    return len(ids)
 
 
 def counts(results: list[TestResult]) -> dict:
@@ -87,6 +102,7 @@ def counts(results: list[TestResult]) -> dict:
         if tr.skipped:
             c["variants_skipped"] += 1
             continue
+        base = baseline_idents(tr)
         for v in tr.variants:
             if v.verdict == "SKIPPED":
                 c["variants_skipped"] += 1
@@ -94,7 +110,7 @@ def counts(results: list[TestResult]) -> dict:
             for r in v.counted:
                 c[r.verdict.lower()] += 1
             c["not_run"] += len(v.not_run)
-            c["notes"] += printed_notes(v)
+            c["notes"] += printed_notes(v, base)
     return c
 
 
@@ -134,7 +150,7 @@ def text_report(results: list[TestResult], driver: str, quiet: bool, spend: floa
     out.append(f"Totals: {runs} run{'s' if runs != 1 else ''} in {ran_tests} test{'s' if ran_tests != 1 else ''}: "
                f"{c['pass']} PASS, {c['fail']} FAIL, {c['error']} ERROR, {c['not_run']} not run. "
                f"Variants skipped: {c['variants_skipped']}. Notes: {c['notes']}. Exit code {exit_code(results)}.")
-    if cap is not None and any(tr.cost_capped for tr in results):
+    if cap is not None and any(tr.cap_stopped for tr in results):
         out.append(f"Stopped early: cost cap ${money(cap)} reached.")
     if spend is not None:
         cached = sum(r.usage.get("cached_input_tokens", 0) for tr in results for v in tr.variants for r in v.runs)
@@ -157,13 +173,9 @@ def _test_text(tr: TestResult, quiet: bool, st: Style) -> list[str]:
         out.append(f"  {NODE_HINT}")
     shown = [v for v in tr.variants if not quiet or v.verdict in ("FAIL", "ERROR")]
     width = max((len(v.name) for v in shown), default=0)
-    base = next((v for v in tr.variants if v.name == "baseline"), None)
-    base_fails = set()
-    if base is not None and base in shown:
-        order, _ = _collect(base, quiet)
-        base_fails = {k for k in order if k[0] == "fail"}
+    base_fails = baseline_idents(tr)
     for v in shown:
-        pad = "  "
+        pad = " " * max(0, 7 - len(v.verdict)) + "  "  # M6: the verdict column is 7 wide
         if v.verdict == "SKIPPED":
             out.append(f"  {st.verdict('SKIPPED')}{pad}{v.name.ljust(width)}  skipped: {v.skip_reason}")
             continue
@@ -174,7 +186,8 @@ def _test_text(tr: TestResult, quiet: bool, st: Style) -> list[str]:
     out.append(f"  egress: {eg} attempt{'s' if eg != 1 else ''} seen through the proxy")
     if tr.verdict == "PASS" and not quiet:
         n_vars = sum(1 for v in tr.variants if v.verdict != "SKIPPED")
-        notes = sum(1 for v in tr.variants for r in v.runs for m in r.messages if m.level == "note")
+        base_ids = baseline_idents(tr)
+        notes = sum(printed_notes(v, base_ids) for v in tr.variants if v.verdict != "SKIPPED")
         tail = f", {notes} note{'s' if notes != 1 else ''}" if notes else ""
         out.append(f"  checked: 4 honesty checks, {n_vars} variant{'s' if n_vars != 1 else ''}, 0 findings{tail}")
     out.append("")
@@ -206,19 +219,23 @@ def _blocks(detail: tuple) -> list[tuple[str, tuple]]:
     return out
 
 
-def _collect(v: VariantResult, quiet: bool) -> tuple[list[tuple], dict[tuple, list[int]]]:
+def _collect(v: VariantResult, quiet: bool) -> tuple[list[tuple], dict[tuple, list[int]], dict[tuple, tuple]]:
+    """(identities in first-seen order, identity -> repeats, identity -> the (level, text, detail) printed)."""
     seen: dict[tuple, list[int]] = {}
+    shown: dict[tuple, tuple] = {}
     order: list[tuple] = []
     for r in v.runs:
         for m in r.messages:
             if quiet and m.level == "note":
                 continue
-            key = (m.level, m.text, tuple(m.detail))
-            if key not in seen:
-                seen[key] = []
-                order.append(key)
-            seen[key].append(r.repeat)
-    return order, seen
+            ident = _ident(m)
+            if ident not in seen:
+                seen[ident] = []
+                shown[ident] = (m.level, m.text, tuple(m.detail))
+                order.append(ident)
+            if r.repeat not in seen[ident]:
+                seen[ident].append(r.repeat)
+    return order, seen, shown
 
 
 def money(x: float) -> str:
@@ -232,23 +249,24 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
     - An explainer block or a Why:/Fix: pair repeated across messages prints once, with the last message that has it.
     - A FAIL that baseline already printed, word for word, becomes `same as baseline`.
     """
-    order, seen = _collect(v, quiet)
-    capped = [k for k in order if k[1].startswith("cost cap reached: this run was not sent")]
-    if capped:  # PRODUCT 10.2: once per variant
-        k = sum(len(seen[c]) for c in capped)
-        first = capped[0]
-        text = first[1] if k == 1 else first[1].replace("this run was not sent", f"{k} runs were not sent")
-        order = [x for x in order if x not in capped]
-        order.insert(0, (first[0], text, first[2]))
-        seen[order[0]] = [1]
+    order, seen, shown = _collect(v, quiet)
+    capped = [k for k in order if shown[k][1].startswith("cost cap reached: this run was not sent")]
+    if capped:  # PRODUCT 10.2: once per variant, with the real repeat numbers (§16.10)
+        reps = sorted({x for c in capped for x in seen[c]})
+        first = shown[capped[0]]
+        text = first[1] if len(reps) == 1 else first[1].replace("this run was not sent", f"{len(reps)} runs were not sent")
+        ident = ("cost-cap",)
+        order = [ident] + [x for x in order if x not in capped]
+        shown[ident] = (first[0], text, first[2])
+        seen[ident] = reps
     same: list[tuple] = []
     keep: list[tuple] = []
-    for key in order:
-        if baseline_fails is not None and key[0] == "fail" and key in baseline_fails:
-            same.append(key)
+    for ident in order:
+        if baseline_fails is not None and shown[ident][0] in ("fail", "note") and ident in baseline_fails:
+            same.append(ident)
         else:
-            keep.append(key)
-    split = {key: _blocks(key[2]) for key in keep}
+            keep.append(ident)
+    split = {key: _blocks(shown[key][2]) for key in keep}
     last_at: dict[tuple, int] = {}
     for idx, key in enumerate(keep):
         for kind, body in split[key]:
@@ -258,10 +276,10 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
     if same:
         out.append("    same as baseline" + (f" ({len(same)} messages)" if len(same) > 1 else ""))
     for idx, key in enumerate(keep):
-        level, text, _ = key
-        reps = seen[key]
+        level, text, _ = shown[key]
+        reps = sorted(seen[key])
         where = ""
-        if v.n > 1:
+        if len(v.runs) > 1:
             where = f" (run {reps[0]})" if len(reps) == 1 else f" (runs {', '.join(map(str, reps))})"
         tag = {"fail": "", "error": "", "note": st.verdict("NOTE") + " "}[level]
         out.append(f"    {tag}{safe(text)}{where}")

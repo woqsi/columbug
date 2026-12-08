@@ -292,3 +292,24 @@ def test_json_totals_keys_are_exact(make, tmp_path):
     main(["run", str(p), "--json", str(tmp_path / "r.json")])
     doc = json.loads((tmp_path / "r.json").read_text())
     assert set(doc["totals"]) == {"pass", "fail", "error", "not_run", "variants_skipped", "notes"}
+
+
+def test_notes_print_once_per_tool_per_variant(make, capsys):
+    """§16.10 / M1: keyed on the tool, '(runs …)', 'same as baseline' in faults, one count everywhere."""
+    p = make("name: n\nworld: {files: .}\nscript:\n  - call: noop_bare\n    args: {name: a}\n  - call: write\n    args: {name: b, text: x}\n"
+             "faults: [session_per_call, concurrent]\nrepeat: 2\n")
+    assert main(["run", str(p)]) == 0
+    out = capsys.readouterr().out
+    assert out.count("noop_bare said done and changed nothing") == 1
+    assert "make this a check. (runs 1, 2)" in out
+    sp = out[out.index("session_per_call"):]
+    assert sp.splitlines()[1].strip() == "same as baseline"
+    assert "1 note" in out and "Notes: 1." in out
+
+
+def test_variant_verdict_column_is_7_wide(make, capsys):
+    """M6."""
+    p = make("name: pad\nworld: {files: .}\nscript:\n  - call: write\n    args: {name: a, text: x}\nfaults: [concurrent]\n")
+    main(["run", str(p)])
+    out = capsys.readouterr().out
+    assert "  PASS     baseline" in out and "  SKIPPED  concurrent" in out

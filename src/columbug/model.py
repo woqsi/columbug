@@ -300,8 +300,14 @@ async def drive(spec, cost: CostTracker, run, tg) -> None:
             est_in = len(json.dumps(body)) // 3 + 1
             estimate = cost_of(price, est_in, m["max_tokens"])
             if not cost.allow(estimate):
-                res.cost_capped = True
-                res.set_error(f"cost cap reached: this run was not sent (the next request could pass --max-usd {cost.cap:g})")
+                res.cap_stopped = True
+                sent = res.usage["requests"]
+                if sent == 0:  # §16.10: only a run that sent nothing is "not run"
+                    res.cost_capped = True
+                    res.set_error(f"cost cap reached: this run was not sent (the next request could pass --max-usd {cost.cap:g})")
+                else:
+                    res.set_error(f"cost cap reached after {sent} request{'s' if sent != 1 else ''}; the rest of this run was not "
+                                  f"sent (the next request could pass --max-usd {cost.cap:g})")
                 raise _Stop()
             run.ev("model_turn", turn=turn, step=steps, request=True)
             try:

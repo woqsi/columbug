@@ -262,3 +262,11 @@ def test_read_difference_past_column_80_is_windowed(make):
     assert base.startswith("  baseline: …'") and this.startswith("  this run: …'")
     assert "hello" in base and "hello" not in this  # the difference is visible, not cut away
     assert base != this
+
+
+def test_one_other_step_is_singular(make):
+    """M4: 'and 1 more call (step 2)', not '(steps 2)'."""
+    steps = "".join(f"  - call: noop_bare\n    args: {{name: n{i}}}\n" for i in range(2))
+    tr = run(make("name: s\nworld: {files: .}\nscript:\n" + steps))
+    note = next(m for m in messages(tr, level="note") if "has no annotations" in m)
+    assert 'and 1 more call (step 2):' in note

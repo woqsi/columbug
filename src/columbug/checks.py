@@ -159,11 +159,12 @@ def honesty(spec: Spec, res: RunResult) -> None:
         where = recs[0].ref()
         if len(recs) > 1:
             nums = list(dict.fromkeys((r.turn if r.turn is not None else r.step) for r in recs[1:]))
-            kind = "turns" if recs[0].turn is not None else "steps"
+            kind = ("turn" if recs[0].turn is not None else "step") + ("s" if len(nums) != 1 else "")
             shown = ", ".join(str(x) for x in nums[:3]) + (f" and {len(nums) - 3} more" if len(nums) > 3 else "")
             where += f" and {len(recs) - 1} more call{'s' if len(recs) > 2 else ''} ({kind} {shown})"
         res.note(f"{where}: {tool} said done and changed nothing. It has no annotations, so columbug can't tell if it "
-                 "only reads. Add `readOnlyHint` to it, or list it in expect.writes to make this a check.")
+                 "only reads. Add `readOnlyHint` to it, or list it in expect.writes to make this a check.",
+                 key=("no-annotations", tool))
 
 
 def _honesty_segments(spec: Spec, res: RunResult, bare: dict) -> None:

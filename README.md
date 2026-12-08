@@ -20,7 +20,7 @@ Limits
   · columbug checks the sandbox only; writes elsewhere are not seen.
 
 FAIL  fixing a typo changes only the typo
-  FAIL  baseline  your script, one call at a time  (0 of 1 runs passed)
+  FAIL     baseline  your script, one call at a time  (0 of 1 runs passed)
     rule is false: after.files['notes.md'] == before.files['notes.md'].replace(b'recieve', b'receive')
     after step 1 / call #1 replace_text(path="notes.md", old="recieve", new="receive"):
       files/notes.md: line endings changed CRLF→LF on lines 1–3
@@ -28,8 +28,8 @@ FAIL  fixing a typo changes only the typo
   egress: 0 attempts seen through the proxy
 
 FAIL  two edits to one file both land
-  PASS  baseline    your script, one call at a time  (1 of 1 runs passed)
-  FAIL  concurrent  calls in a group sent at the same moment  (0 of 1 runs passed)
+  PASS     baseline    your script, one call at a time  (1 of 1 runs passed)
+  FAIL     concurrent  calls in a group sent at the same moment  (0 of 1 runs passed)
     lost write: call #1 reported success, its change is gone
     The closest correct result is the same calls run one after another: call #1, then call #2.
     This run, compared with that result:
@@ -260,7 +260,7 @@ columbug demo
 - `--driver` is `scripted` by default. A test with only `prompt:` is skipped under `scripted`, and a test with only `script:` is skipped under `model`.
 - `--faults` overrides the file's `faults:`. `all` is every fault; `none` is baseline only; otherwise a comma-separated list. With neither the flag nor `faults:` in the file, only baseline runs.
 - `--repeat N` overrides `repeat:`. N is 1 or more.
-- `--max-usd X` is required with `--driver model`. Before each model request columbug estimates the spend so far plus this request at `max_tokens`. If that would pass X, the request is not sent, and that run and every later model run are ERROR.
+- `--max-usd X` is required with `--driver model`. Before each model request columbug estimates the spend so far plus this request at `max_tokens`. If that would pass X, the request is not sent, and that run and every later model run are not run. A run the cap stopped after it had sent at least one request still counts, with its own verdict. The exit code is 2 unless a test FAILed, and a `Stopped early:` line follows the totals.
 - `--timeline DIR` writes one JSONL file per run: `<test-slug>.<variant>.<repeat>.jsonl`, for example `slowcall-56b180.baseline.1.jsonl`.
 - `--quiet` prints only FAIL and ERROR blocks, the notes count and the totals.
 

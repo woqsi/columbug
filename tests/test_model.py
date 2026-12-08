@@ -279,3 +279,39 @@ def test_model_said_shows_once_under_a_failing_variant(make, monkeypatch, capsys
     run = doc["tests"][0]["variants"][0]["runs"][0]
     assert run["model_final_text"] == "Done." and not any("model said" in m["text"] for m in run["messages"])
     fake.srv.shutdown()
+
+
+def test_cap_after_a_request_counts_as_executed(make, monkeypatch, capsys):
+    """§16.10 / M2: a run stopped after >=1 request is executed (ERROR here); a zero-request run is not run; real repeats."""
+    fake = Fake("anthropic")
+    fake.reply = lambda body: {"content": [{"type": "tool_use", "id": "t1", "name": "write", "input": {"name": "a", "text": "x"}}],
+                               "stop_reason": "tool_use", "usage": {"input_tokens": 60000, "output_tokens": 1}}
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    p = make("name: m\nworld: {files: .}\nprompt: hi\nrepeat: 2\n"
+             "model: {provider: anthropic_messages, name: columbug-test-model, max_tokens: 100000, "
+             "price_per_mtok: {input: 10, output: 10}}\n")
+    assert main(["run", str(p), "--driver", "model", "--max-usd", "1.5"]) == 2
+    out = capsys.readouterr().out
+    assert "cost cap reached after 1 request; the rest of this run was not sent (the next request could pass --max-usd 1.5) (run 1)" in out
+    assert "cost cap reached: this run was not sent (the next request could pass --max-usd 1.5) (run 2)" in out
+    assert "(0 of 1 runs passed; 1 not run: cost cap)" in out
+    assert "1 run in 1 test: 0 PASS, 0 FAIL, 1 ERROR, 1 not run." in out
+    assert "Stopped early: cost cap $1.50 reached." in out
+    assert len(fake.requests) == 1
+    fake.srv.shutdown()
+
+
+def test_model_said_is_one_line(make, monkeypatch, capsys):
+    """§16.10 / M3."""
+    fake = Fake("anthropic")
+    fake.reply = lambda body: {"content": [{"type": "text", "text": "Line one.\nLine two."}], "stop_reason": "end_turn",
+                               "usage": {"input_tokens": 1, "output_tokens": 1}}
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    p = make("name: m\nworld: {files: .}\nprompt: hi\nmodel: {provider: anthropic_messages, name: columbug-test-model}\n"
+             "expect: {world: [\"len(after.files) == 99\"]}\n")
+    main(["run", str(p), "--driver", "model", "--max-usd", "1"])
+    out = capsys.readouterr().out
+    assert 'model said (not checked): "Line one.\\nLine two."' in out
+    fake.srv.shutdown()

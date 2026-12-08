@@ -132,6 +132,10 @@ class TestResult:
         return any(r.not_run_reason == "cost cap" for v in self.variants for r in v.runs)
 
     @property
+    def cap_stopped(self) -> bool:
+        return any(r.cap_stopped for v in self.variants for r in v.runs)
+
+    @property
     def ran(self) -> bool:
         return any(v.verdict != "SKIPPED" for v in self.variants)
 
@@ -210,7 +214,7 @@ def finalize(res: RunResult) -> None:
     if final:
         from columbug.report import cut_utf8, safe
 
-        text = n.text(final)
+        text = n.text(final).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n")  # §16.10: one line
         cut = cut_utf8(text, 300)
         res.model_final_text = safe(cut + ("…" if len(cut) < len(text) else ""))
 

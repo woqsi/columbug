@@ -41,6 +41,7 @@ class Message:
     level: str  # "fail" | "error" | "note"
     text: str
     detail: list[str] = field(default_factory=list)
+    key: tuple | None = None  # §16.10: messages with the same key print once per variant (no-annotation NOTEs: the tool)
 
 
 @dataclass
@@ -153,7 +154,8 @@ class RunResult:
     skipped: str | None = None
     duration_ms: int = 0
     model_run: bool = False
-    cost_capped: bool = False  # §16.6: not run because of the cost cap
+    cost_capped: bool = False  # §16.6: not run because of the cost cap (it sent no request)
+    cap_stopped: bool = False  # §16.10: the cost cap stopped this run, before or after its first request
     norm: Any = None  # PathNorm for this run (§16.4)
     model_final_text: str | None = None
     final_answer: str | None = None  # the model's last finished reply text
@@ -162,8 +164,8 @@ class RunResult:
     def fail(self, text: str, detail: list[str] | None = None) -> None:
         self.messages.append(Message("fail", text, detail or []))
 
-    def note(self, text: str, detail: list[str] | None = None) -> None:
-        self.messages.append(Message("note", text, detail or []))
+    def note(self, text: str, detail: list[str] | None = None, key: tuple | None = None) -> None:
+        self.messages.append(Message("note", text, detail or [], key))
 
     def set_error(self, text: str, detail: list[str] | None = None) -> None:
         if self.error is None:
