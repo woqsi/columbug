@@ -1,0 +1,108 @@
+{
+ "id": "o10_every_line_break",
+ "spec": "§16.8, §16.10",
+ "about": "every Unicode line break (all of str.splitlines(), CRLF included), C1 CSI and DEL: one line, all escaped",
+ "flag": "strict: C1 CSI (0x9B) and DEL are control characters, so they are escaped like ESC",
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "start\nM00\rM01\r\nM02\u000bM03\fM04\u001cM05\u001dM06\u001eM07M08 M09 M1031m end"
+  }
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "model said \\(not checked\\): [^\n]*",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "model said \\(not checked\\): [^\\n]*M00[^\\n]*M10",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\r"
+  },
+  {
+   "in": "stdout",
+   "text": "\u000b"
+  },
+  {
+   "in": "stdout",
+   "text": "\f"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001c"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001d"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001e"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)^\\s*M\\d\\d",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)model said \\(not checked\\): [^\\n]*\\\\(?:x[0-9a-fA-F]?|u[0-9a-fA-F]{0,3}|U[0-9a-fA-F]{0,7})?(?:…|\"\\s*$)",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

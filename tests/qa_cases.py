@@ -1758,6 +1758,42 @@ case("k26_model_said_hostile", "attack", "§16.8, §16.10",
                         {"in": "stdout", "text": "\r"}, out(r"(?m)^\s*AFTER-CRLF", regex=True)]))
 
 
+# ---- round on Eng 996fe4b: attacks on report.one_line ("model said (not checked):") ----------------
+# Every character str.splitlines() breaks on, plus C1 CSI (0x9B) and DEL, which some terminals act on.
+LINE_BREAKS = ["\n", "\r", "\r\n", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+# "\n" itself is checked by the line-start regex (stdout is full of real newlines)
+RAW_FORBIDDEN = [c for c in LINE_BREAKS if c not in ("\n", "\r\n")] + ["\x9b", "\x7f", "\x1b", "\x00"]
+SAID = r"model said \(not checked\): "
+# a dangling, half-cut escape right before the cut mark or the closing quote
+DANGLING = r'\\(?:x[0-9a-fA-F]?|u[0-9a-fA-F]{0,3}|U[0-9a-fA-F]{0,7})?(?:…|"\s*$)'
+
+
+def said(cid, about, text, extra_must=(), flag=None):
+    case(cid, "attack", "§16.8, §16.10", about,
+         test(cid.replace("_", " "), None, prompt="Save.", model=MODEL_T),
+         argv=MRUN, fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": text}], flag=flag,
+         **failed(must=[out(SAID + "[^\n]*", regex=True), *extra_must],
+                  must_not=[{"in": "stdout", "text": ch} for ch in RAW_FORBIDDEN]
+                  + [out(r"(?m)^\s*M\d\d", regex=True), out(r"(?m)" + SAID + r"[^\n]*" + DANGLING, regex=True)]))
+
+
+said("o10_every_line_break", "every Unicode line break (all of str.splitlines(), CRLF included), C1 CSI and DEL: one line, all escaped",
+     "start" + "".join(f"{sep}M{i:02d}" for i, sep in enumerate(LINE_BREAKS)) + "\x9b31m\x7f end",
+     extra_must=[out(SAID + r"[^\n]*M00[^\n]*M10", regex=True)],
+     flag="strict: C1 CSI (0x9B) and DEL are control characters, so they are escaped like ESC")
+for off in range(293, 301):
+    said(f"o11_cut_mid_escape_{off}", f"a 2-to-6-char escape straddles the 300-char cut (escape starts after {off} chars): never left half-cut",
+         "a" * off + "\x1b\n\u2028\x00" + "b" * 50)
+said("o12_combining_marks", "combining marks (and a 120-mark stack) stay on one line and print as text",
+     "Cafe\u0301 na\u0308ive " + "Z" + "\u0336" * 120 + " end",
+     extra_must=[out("Cafe\u0301")])
+said("o13_combining_at_cut", "a base letter with its combining mark sits exactly at the 300-char cut",
+     "a" * 299 + "e\u0301" + "tail")
+said("o14_escape_run_at_cap", "400 ESC characters in a row: one line, all escaped, no half-cut escape, bounded",
+     "start " + "\x1b" * 400 + " end", extra_must=[out(r"(?m)" + SAID + r"[^\n]{0,2000}$", regex=True)])
+said("o15_newline_run_at_cap", "400 newlines in a row: one line, shown as \\n, no half-cut escape", "start" + "\n" * 400 + "M99 end")
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",
