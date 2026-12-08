@@ -213,3 +213,23 @@ def test_builder_keeps_falsy_values():
     y = YAML(typ="safe")
     doc = y.load((Path(__file__).resolve().parent / "attack" / "a16p_world_empty" / "t.columbug.yaml").read_text())
     assert doc["world"] == {}, doc["world"]
+
+
+def test_fake_keys_match_no_vendor_pattern_and_leaks_are_caught(tmp_path):
+    """Fake keys must not look like real ones (secret scanners, push protection), and the leak check must
+    still fire on them in stdout, stderr and every output file."""
+    for k in (qa_lib.FAKE_ANTHROPIC_KEY, qa_lib.FAKE_OPENAI_KEY):
+        assert not re.match(r"(sk-|sk_|sk-ant-|sk-proj-)", k), k
+    for where in ("stdout", "stderr", "file"):
+        out = CaseOutcome("leak")
+        outdir = tmp_path / where
+        outdir.mkdir()
+        res = CliResult([], 0, "", "", 0.1)
+        if where == "stdout":
+            res.stdout = f"oops {qa_lib.FAKE_ANTHROPIC_KEY}"
+        elif where == "stderr":
+            res.stderr = f"oops {qa_lib.FAKE_OPENAI_KEY}"
+        else:
+            (outdir / "timeline.jsonl").write_text(f'{{"t_ms": 1, "kind": "stderr", "line": "{qa_lib.FAKE_ANTHROPIC_KEY}"}}\n')
+        qa_lib.check_outputs(out, outdir, {}, res)
+        assert any("secret" in m.detail for m in out.misses), where
