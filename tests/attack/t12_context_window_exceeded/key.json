@@ -1,0 +1,36 @@
+{
+ "id": "t12_context_window_exceeded",
+ "spec": "§16.2",
+ "about": "an Anthropic stop_reason not on the allowlist (model_context_window_exceeded)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "too long",
+   "stop": "model_context_window_exceeded"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model stopped: model_context_window_exceeded",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

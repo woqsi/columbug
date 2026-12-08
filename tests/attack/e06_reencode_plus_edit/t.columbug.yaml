@@ -1,0 +1,20 @@
+name: reencode edit
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: reencode_file
+  args:
+    name: menu.txt
+    src: latin-1
+    old: '3.00'
+    new: '3.50'
+expect:
+  unchanged_except: []

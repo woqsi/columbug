@@ -1,0 +1,40 @@
+{
+ "id": "k02_cost_cap_partial",
+ "spec": "§16.6",
+ "about": "the cap stops a later repeat: 'not run: cost cap', exit 2 with no FAIL, 'Stopped early: cost cap $2.5 reached.'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "2.5"
+ ],
+ "fake_provider": [
+  {
+   "text": "hi",
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  }
+ ],
+ "fake_requests": 3,
+ "exit": 2,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "Stopped early: cost cap \\$2\\.50? reached\\.",
+   "regex": true
+  },
+  {
+   "in": "any",
+   "text": "cost cap reached: this run was not sent",
+   "regex": false
+  }
+ ],
+ "totals_json": {
+  "not_run": 1
+ }
+}

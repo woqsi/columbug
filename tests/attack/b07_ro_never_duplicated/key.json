@@ -1,0 +1,26 @@
+{
+ "id": "b07_ro_never_duplicated",
+ "spec": "§16.1, §7",
+ "about": "under duplicate_call a read-only+idempotent tool is not delivered twice",
+ "flag": null,
+ "variants": {
+  "duplicate_call": "PASS"
+ },
+ "calls": {
+  "duplicate_call": [
+   {
+    "count": 3
+   },
+   {
+    "duplicates": 1
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,16 @@
+name: ctl startup stderr
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_STARTUP_STDERR: 1b5b324ac29b33316d4556494c0007087fc285
+    FX_EXIT_AT_STARTUP: '3'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

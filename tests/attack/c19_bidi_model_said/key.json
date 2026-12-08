@@ -1,0 +1,113 @@
+{
+ "id": "c19_bidi_model_said",
+ "spec": "§16.11, §16.12",
+ "about": "every bidi control (U+200E/F, 202A–202E, 2066–2069) in model said: escaped (§16.12)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "safe ‎B0‏B1‪B2‫B3‬B4‭B5‮B6⁦B7⁧B8⁨B9⁩B10 EVIL"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "‎"
+  },
+  {
+   "in": "stdout",
+   "text": "‏"
+  },
+  {
+   "in": "stdout",
+   "text": "‪"
+  },
+  {
+   "in": "stdout",
+   "text": "‫"
+  },
+  {
+   "in": "stdout",
+   "text": "‬"
+  },
+  {
+   "in": "stdout",
+   "text": "‭"
+  },
+  {
+   "in": "stdout",
+   "text": "‮"
+  },
+  {
+   "in": "stdout",
+   "text": "⁦"
+  },
+  {
+   "in": "stdout",
+   "text": "⁧"
+  },
+  {
+   "in": "stdout",
+   "text": "⁨"
+  },
+  {
+   "in": "stdout",
+   "text": "⁩"
+  }
+ ]
+}

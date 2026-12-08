@@ -1,0 +1,21 @@
+name: e10_read_window_line3
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: VAL-LINE3
+- call: mem_get_lines
+  args:
+    key: k
+faults:
+- session_per_call

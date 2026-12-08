@@ -1,0 +1,71 @@
+{
+ "id": "k20_note_runs_subset",
+ "spec": "§16.10",
+ "about": "a NOTE seen in only one of two runs names that run, not both",
+ "flag": "which repeat gets which script depends on run order; keyed: exactly one run named",
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "noop_plain",
+       "args": {
+        "text": "x"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "peek",
+       "args": {}
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ]
+  ]
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "\\(runs? [12]\\)",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "said done and changed nothing",
+   "count": 1
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "(runs 1, 2)",
+   "regex": false
+  }
+ ],
+ "totals_json": {
+  "notes": 1
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

@@ -1,0 +1,21 @@
+name: read window
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: VAL-ONE
+- call: mem_get_long
+  args:
+    key: k
+faults:
+- session_per_call

@@ -1,0 +1,40 @@
+{
+ "id": "k10_model_said_quiet",
+ "spec": "§16.8",
+ "about": "'model said' is not printed with --quiet",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5",
+  "--quiet"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "I saved it."
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "model said",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

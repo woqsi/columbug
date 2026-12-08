@@ -1,0 +1,22 @@
+name: previous path world
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_ROOT_STATE: '@@STATE@@/root.txt'
+sandbox: sb
+world:
+  files: .
+script:
+- call: persist_root
+  args: {}
+- call: write_file
+  args:
+    name: b.txt
+    text: b
+faults:
+- session_per_call
+- second_process

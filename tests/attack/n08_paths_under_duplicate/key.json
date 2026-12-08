@@ -1,0 +1,16 @@
+{
+ "id": "n08_paths_under_duplicate",
+ "spec": "§16.4, §7",
+ "about": "path-echoing reads under duplicate_call (not cross-run): PASS",
+ "flag": null,
+ "variants": {
+  "duplicate_call": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

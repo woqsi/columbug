@@ -1,0 +1,16 @@
+name: ctl midrun stderr
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: stderr_then_die
+  args:
+    hexdata: 1b5b324ac29b33316d4556494c0007087fc285
+    code: 4

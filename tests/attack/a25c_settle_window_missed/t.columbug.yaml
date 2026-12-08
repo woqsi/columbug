@@ -13,7 +13,8 @@ script:
 - call: save_later
   args:
     name: late.txt
-    delay_ms: 400
-- call: peek
-  args: {}
+    delay_ms: 1000
+- call: ro_slow
+  args:
+    ms: 3000
 settle_ms: 250

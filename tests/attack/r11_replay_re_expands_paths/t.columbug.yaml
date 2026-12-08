@@ -1,0 +1,22 @@
+name: replay paths
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 1000
+faults:
+- session_per_call
+- second_process
+expect:
+  world:
+  - "'from-model.txt' in after.files"

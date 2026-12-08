@@ -1,0 +1,67 @@
+{
+ "id": "t10_cut_under_faults",
+ "spec": "§16.2",
+ "about": "a cut-off baseline under replayed faults: baseline ERROR, faults ERROR 'baseline run did not finish'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "peek",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "text": "cut",
+   "stop": "max_tokens"
+  }
+ ],
+ "fake_requests": 3,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model's reply was cut off at max_tokens (1000); raise model.max_tokens",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "variant": "session_per_call",
+   "level": "error",
+   "text": "baseline run did not finish; nothing to replay"
+  },
+  {
+   "in": "messages",
+   "variant": "second_process",
+   "level": "error",
+   "text": "baseline run did not finish; nothing to replay"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

@@ -53,6 +53,14 @@ def tools_for_mode() -> list[list[types.Tool]]:
         out = {"type": "object", "properties": {"count": {"type": "integer"}}, "required": ["count"]}
         return [[_tool("bad_schema_write", W, out=out), _tool("bad_schema_read", RO, out=out),
                  _tool("good_schema_write", W, out=out)]]
+    if MODE == "init4":  # OSC (7- and 8-bit, incl. an OSC 8 hyperlink), DCS, ST, and bidi overrides
+        bad = ("\x1b]8;;http://evil.invalid\x1b\\LINK\x1b]8;;\x1b\\ \x9d0;TITLE\x9c \x90qDCS\x9c "
+               "\x1bPq\x1b\\ \u202eEVIL\u202c \u2066x\u2069")
+        return [[_tool("w_" + bad, W, desc="writes " + bad), _tool("plain4", None, desc=bad)]]
+    if MODE == "init3":  # §16.11: hostile control characters in tool names and descriptions
+        bad = "\x1b[2J\x9b31mEVIL\x00\x07\x08\x7f\x85"
+        return [[_tool("read_" + bad, RO, desc="reads " + bad), _tool("write" + bad, W, desc="writes " + bad + "\nsecond line"),
+                 _tool("plain", None, desc=bad * 3)]]
     if MODE in ("init", "init2"):
         full = {
             "type": "object",
@@ -113,6 +121,14 @@ async def main():
 
 
 if __name__ == "__main__":
+    if MODE == "initfail2":  # OSC/DCS/bidi on stderr, then a failed start
+        sys.stderr.buffer.write("boot: \x1b]0;PWNED\x07 \x1bP1$r\x1b\\ \u202eEVIL \x9d0;T\x9c end\n".encode())
+        sys.stderr.buffer.flush()
+        sys.exit(3)
+    if MODE == "initfail":  # §16.11: hostile stderr, then a failed start
+        sys.stderr.buffer.write(b"boot failed: \x1b[2J\xc2\x9b31mEVIL\x00\x07\x08\x7f\xc2\x85 end\n")
+        sys.stderr.buffer.flush()
+        sys.exit(3)
     if MODE in ("init", "init2") and not (os.path.isabs(sys.argv[1]) and os.path.isdir(sys.argv[1])):
         sys.exit(5)  # `{sandbox}` was not expanded in init's CMD (SPEC §4)
     if STARTUP_FETCH:

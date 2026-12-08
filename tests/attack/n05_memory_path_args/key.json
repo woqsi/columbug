@@ -1,0 +1,36 @@
+{
+ "id": "n05_memory_path_args",
+ "spec": "§16.4, B5",
+ "about": "memory-only state read with a {sandbox} path arg: reads are paired and FAIL",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "FAIL",
+  "second_process": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "processes disagree",
+   "regex": false,
+   "every_run": false,
+   "variant": "second_process"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

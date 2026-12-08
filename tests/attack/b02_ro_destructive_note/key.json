@@ -1,0 +1,35 @@
+{
+ "id": "b02_ro_destructive_note",
+ "spec": "§16.1",
+ "about": "read-only + destructive: PASS with ONE NOTE per test",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "claims to be read-only and destructive at once",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "claims to be read-only and destructive at once",
+   "count": 1
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

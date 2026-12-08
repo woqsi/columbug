@@ -1,0 +1,53 @@
+{
+ "id": "r09_duplicate_still_runs_model",
+ "spec": "§16.3",
+ "about": "duplicate_call still runs the real model (its own requests)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "name": "b.txt"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 6,
+ "variants": {
+  "duplicate_call": "PASS",
+  "session_per_call": "PASS"
+ },
+ "variant_fields": {
+  "session_per_call": {
+   "replay": true
+  }
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

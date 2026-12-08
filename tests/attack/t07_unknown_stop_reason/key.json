@@ -1,0 +1,36 @@
+{
+ "id": "t07_unknown_stop_reason",
+ "spec": "§16.2",
+ "about": "an Anthropic stop_reason outside the allowlist (pause_turn): ERROR naming it",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "pausing",
+   "stop": "pause_turn"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model stopped: pause_turn",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

@@ -1,0 +1,28 @@
+{
+ "id": "k04_pricing_source",
+ "spec": "§16.7",
+ "about": "pricing shows the override actually used, with its source",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 1,
+ "json_has": [
+  {
+   "source": "override"
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

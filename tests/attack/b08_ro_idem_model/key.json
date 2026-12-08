@@ -1,0 +1,55 @@
+{
+ "id": "b08_ro_idem_model",
+ "spec": "§16.1, §16.3",
+ "about": "the same read under the model driver and its replayed faults",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "ro_idem_lookup",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "ro_idem_lookup",
+     "args": {
+      "name": "none.txt"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 6,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "PASS",
+  "second_process": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

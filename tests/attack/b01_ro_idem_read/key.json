@@ -1,0 +1,34 @@
+{
+ "id": "b01_ro_idem_read",
+ "spec": "§16.1",
+ "about": "readOnlyHint + idempotentHint read: never a write tool, no H1, no NOTE",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "PASS",
+  "second_process": "PASS",
+  "duplicate_call": "SKIPPED"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "read-only and destructive",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

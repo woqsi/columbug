@@ -1,0 +1,22 @@
+{
+ "id": "b04_ro_idem_writes_h3",
+ "spec": "§16.1",
+ "about": "read-only + idempotent that writes: H3",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only, but changed:",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "id": "c03_ctl_tool_name",
+ "spec": "§16.11",
+ "about": "a script calls a tool whose name holds controls: 'unknown tool …' is escaped",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

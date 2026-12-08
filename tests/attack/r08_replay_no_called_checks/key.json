@@ -1,0 +1,48 @@
+{
+ "id": "r08_replay_no_called_checks",
+ "spec": "§16.3",
+ "about": "called/not_called don't run on a replay",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "name": "b.txt"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 3,
+ "variants": {
+  "baseline": "FAIL",
+  "session_per_call": "PASS"
+ },
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

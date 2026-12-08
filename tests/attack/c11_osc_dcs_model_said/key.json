@@ -1,0 +1,69 @@
+{
+ "id": "c11_osc_dcs_model_said",
+ "spec": "§16.11, §16.12",
+ "about": "OSC (incl. an OSC 8 hyperlink and 8-bit OSC/ST) and DCS in model said: escaped",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done \u001b]8;;http://evil.invalid\u001b\\LINK\u001b]8;;\u001b\\ \u001b]0;PWNED\u0007 0;TITLE qDCS \u001bPq\u001b\\ EVIL"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  }
+ ]
+}

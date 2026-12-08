@@ -14,6 +14,9 @@ script:
 - call: echo_env
   args:
     name: DATA_DIR
+- call: env_isabs
+  args:
+    name: DATA_DIR
 expect:
   world:
-  - calls[0].text.endswith('/data') and '{' not in calls[0].text
+  - calls[0].text == '{sandbox}/data' and calls[1].text == 'abs'

@@ -1,0 +1,103 @@
+{
+ "id": "o15_newline_run_at_cap",
+ "spec": "§16.8, §16.10",
+ "about": "400 newlines in a row: one line, shown as \\n, no half-cut escape",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "start\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nM99 end"
+  }
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "model said \\(not checked\\): [^\n]*",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\r"
+  },
+  {
+   "in": "stdout",
+   "text": "\u000b"
+  },
+  {
+   "in": "stdout",
+   "text": "\f"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001c"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001d"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001e"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)^\\s*M\\d\\d",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)model said \\(not checked\\): [^\\n]*\\\\(?:x[0-9a-fA-F]?|u[0-9a-fA-F]{0,3}|U[0-9a-fA-F]{0,7})?(?:…|\"\\s*$)",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

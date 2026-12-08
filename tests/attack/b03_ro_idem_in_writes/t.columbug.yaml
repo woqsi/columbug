@@ -1,0 +1,17 @@
+name: ro writes
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: ro_idem_lookup
+  args: {}
+expect:
+  writes:
+  - ro_idem_lookup

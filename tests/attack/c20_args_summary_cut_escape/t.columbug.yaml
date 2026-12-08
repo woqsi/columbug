@@ -1,0 +1,105 @@
+name: args cut escape
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+- call: noop_write
+  args:
+    text: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\eZbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

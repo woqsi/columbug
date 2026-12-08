@@ -1,0 +1,13 @@
+{
+ "id": "n09_boundaries",
+ "spec": "§16.4",
+ "about": "every §16.4 boundary (? # \\ quote / tab space end) is normalised; a following letter isn't",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

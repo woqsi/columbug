@@ -1,0 +1,22 @@
+name: bidi result
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: safe ‎B0‏B1‪B2‫B3‬B4‭B5‮B6⁦B7⁧B8⁨B9⁩B10 EVIL
+- call: mem_get_pad
+  args:
+    key: k
+    pad: 5
+faults:
+- session_per_call

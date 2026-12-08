@@ -1,0 +1,15 @@
+name: osc tool args
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_write
+  args:
+    text: "\e]8;;http://evil.invalid\e\\LINK\e]8;;\e\\ \e]0;PWNED\a \x9D0;TITLE\x9C \x90qDCS\x9C \ePq\e\\ EVIL"

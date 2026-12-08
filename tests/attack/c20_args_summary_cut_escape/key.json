@@ -1,0 +1,29 @@
+{
+ "id": "c20_args_summary_cut_escape",
+ "spec": "§7.2, §16.12",
+ "about": "an escaped control straddling the ≤60-char args summary cut, at every offset 30–60: never left half-cut before '…)'",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\\\\(?:u[0-9a-fA-F]{0,3}|x[0-9a-fA-F]?|U[0-9a-fA-F]{0,7})?…\\)",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

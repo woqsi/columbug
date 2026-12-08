@@ -1,0 +1,48 @@
+{
+ "id": "r11_replay_re_expands_paths",
+ "spec": "§16.3, §16.4",
+ "about": "the model writes to an absolute path it read from the server; the replay re-expands it into the fault run's sandbox",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "where_am_i",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "write_at",
+     "args": {
+      "path": "@@LAST_RESULT@@/from-model.txt",
+      "text": "m"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 3,
+ "outside_untouched": true,
+ "variants": {
+  "baseline": "PASS",
+  "session_per_call": "PASS",
+  "second_process": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

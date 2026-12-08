@@ -1,0 +1,29 @@
+{
+ "id": "b05_ro_idem_in_idempotent",
+ "spec": "§16.1",
+ "about": "read-only tool in expect.idempotent: H4 applies to a script repeat",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims idempotent, but the second call changed:",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only, but changed:",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

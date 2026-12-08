@@ -1,0 +1,36 @@
+{
+ "id": "t14_openai_status_cancelled",
+ "spec": "§16.2",
+ "about": "OpenAI status 'cancelled' is not finished",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "x",
+   "status": "cancelled"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model stopped",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

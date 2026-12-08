@@ -1,0 +1,26 @@
+{
+ "id": "n10_bounds_cross_run",
+ "spec": "§16.4",
+ "about": "the boundary string compares across runs only up to its raw tail: it FAILs",
+ "flag": null,
+ "variants": {
+  "session_per_call": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

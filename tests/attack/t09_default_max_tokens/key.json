@@ -1,0 +1,36 @@
+{
+ "id": "t09_default_max_tokens",
+ "spec": "§16.2",
+ "about": "no model.max_tokens: the default 16000 is named",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "cut",
+   "stop": "max_tokens"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "cut off at max_tokens (16000)",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

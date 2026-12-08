@@ -1,0 +1,43 @@
+{
+ "id": "k17_notes_by_tool_name",
+ "spec": "§16.10",
+ "about": "NOTEs keyed on the tool name only: 2 unannotated tools (one called with different args) give 2 NOTEs, printed once with (runs 1, 2); the fault variant says 'same as baseline'; checked: and Totals agree",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "said done and changed nothing",
+   "count": 2
+  },
+  {
+   "in": "stdout",
+   "text": "(runs 1, 2)",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "checked: [^\\n]*\\b2 notes\\b",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "Notes: 2",
+   "regex": false
+  }
+ ],
+ "totals_json": {
+  "notes": 2
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

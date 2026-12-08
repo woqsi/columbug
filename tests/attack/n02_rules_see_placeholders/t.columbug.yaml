@@ -1,0 +1,28 @@
+name: rules normalised
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: where_am_i
+  args:
+    form: raw
+- call: where_am_i
+  args:
+    form: home
+- call: where_am_i
+  args:
+    form: tmp
+- call: read_file
+  args:
+    name: '{sandbox}/a.txt'
+expect:
+  world:
+  - calls[0].text == '{sandbox}' and calls[1].text == '{home}/.cache/qa' and calls[2].text == '{tmp}/scratch.txt'
+  - calls[3].args['name'] == '{sandbox}/a.txt' and calls[3].text == 'alpha\n'

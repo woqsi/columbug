@@ -448,3 +448,122 @@ def test_demo_from_read_only_cwd(tmp_path):
     assert "line endings" in r.output and "lost write" in r.output
     assert "Now try it on your server: uvx columbug init" in r.output
     assert _tree(cwd) == before
+
+
+# --------------------------------------------------------------------------- SPEC §16
+
+T_PATHS = """name: raw timeline
+server: {command: ["@@PY@@", "@@SERVERS@@/fx.py", "{sandbox}"]}
+sandbox: sb
+world: {files: .}
+script:
+  - {call: where_am_i, args: {form: raw}}
+  - {call: read_file, args: {name: "{sandbox}/a.txt"}}
+"""
+
+
+def test_timeline_keeps_raw_paths_json_normalises(tmp_path):
+    """§16.4: --json shows {sandbox}; the timeline keeps the raw per-run path."""
+    _write_test(tmp_path, T_PATHS)
+    r = run_cli(["run", "t.columbug.yaml", "--json", "r.json", "--timeline", "tl"], tmp_path)
+    assert r.exit == 0, r.output[-2000:]
+    import json
+    calls = json.loads((tmp_path / "r.json").read_text())["tests"][0]["variants"][0]["runs"][0]["calls"]
+    assert calls[0]["text"] == "{sandbox}" and calls[1]["args"]["name"] == "{sandbox}/a.txt", calls
+    raw = "\n".join(p.read_text() for p in (tmp_path / "tl").iterdir())
+    assert "{sandbox}" not in raw, "the timeline must keep the raw (expanded) values, not {sandbox}"
+    assert re.search(r'"/[^"]+/a\.txt"', raw), "the raw expanded read path should be in the timeline"
+
+
+def test_init_hint_when_path_climbs_4_levels(tmp_path):
+    """§16.8: a written server path that climbs 4+ '..' levels prints one hint; fewer levels, no hint."""
+    deep = tmp_path / "a" / "b" / "c" / "d"
+    deep.mkdir(parents=True)
+    r = run_cli(["init", "--out", str(deep / "ct"), "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init"], tmp_path)
+    assert r.exit == 0, r.output[-2000:]
+    assert r.output.count("--out") >= 1 and re.search(r"(?i)next to the project", r.output), r.output[-2000:]
+    # one level: copy the server next to DIR's parent so the path climbs once
+    near = tmp_path / "near"
+    (near / "srv").mkdir(parents=True)
+    import shutil
+    shutil.copy(SERVERS_DIR / "ll.py", near / "srv" / "ll.py")
+    r2 = run_cli(["init", "--out", "ct", "--", fixture_python(), "srv/ll.py", "{sandbox}", "init"], near)
+    assert r2.exit == 0, r2.output[-2000:]
+    assert not re.search(r"(?i)next to the project", r2.output), r2.output[-2000:]
+
+
+# --------------------------------------------------------------------------- §16.10 NOTE counting
+
+T_NOTES = """name: {name}
+server: {{command: ["@@PY@@", "@@SERVERS@@/fx.py", "{{sandbox}}"]}}
+sandbox: ../sb
+world: {{files: .}}
+script:
+{steps}
+faults: [duplicate_call]
+"""
+
+
+def test_checked_lines_and_totals_count_the_same_notes(tmp_path):
+    """§16.10: the green `checked:` lines and Totals `Notes` count the same printed NOTEs, across several tests."""
+    (tmp_path / "sb").mkdir()
+    (tmp_path / "sb" / "a.txt").write_text("alpha\n")
+    bodies = {
+        "one": "  - {call: noop_plain, args: {text: a}}",
+        "two": "  - {call: noop_plain, args: {text: a}}\n  - {call: mem_put, args: {key: k, value: v}}",
+        "three": "  - {call: noop_plain, args: {text: a}}\n  - {call: append_line_w, args: {name: l.txt, text: x}}",
+    }
+    for name, steps in bodies.items():
+        d = tmp_path / name
+        d.mkdir()
+        (d / "t.columbug.yaml").write_text(T_NOTES.format(name=name, steps=steps)
+                                           .replace("@@PY@@", fixture_python()).replace("@@SERVERS@@", str(SERVERS_DIR)))
+    r = run_cli(["run", ".", "--json", "r.json"], tmp_path)
+    assert r.exit == 0, r.output[-3000:]
+    per_test = [int(n) for n in re.findall(r"checked: [^\n]*?\b(\d+) notes?\b", r.output)]
+    total = re.search(r"Notes: (\d+)", r.output)
+    assert len(per_test) == 3 and total, r.output[-3000:]
+    import json
+    assert sum(per_test) == int(total.group(1)) == json.loads((tmp_path / "r.json").read_text())["totals"]["notes"], \
+        (per_test, total.group(1))
+
+
+# --------------------------------------------------------------------------- §16.11 init paths
+
+RAW_CTL = ("\x1b", "\x9b", "\x00", "\x07", "\x08", "\x7f", "\x85")
+
+
+def test_init_table_escapes_hostile_names_and_descriptions(work):
+    """§16.11: tool names and descriptions holding ESC/CSI/NUL/BEL/BS/DEL/NEL print escaped in init's table."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init3"], work)
+    assert r.exit == 0, r.output[-2000:]
+    assert "EVIL" in r.output
+    raw = [repr(c) for c in RAW_CTL if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"
+
+
+def test_init_stderr_tail_escaped(work):
+    """§16.11: a server that fails to start with hostile stderr: init's stderr tail is escaped."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "initfail"], work)
+    assert r.exit != 0, r.output[-2000:]
+    raw = [repr(c) for c in RAW_CTL if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"
+
+
+RAW_CTL2 = RAW_CTL + ("\x9d", "\x90", "\x9c") + ("\u202e", "\u202c", "\u2066", "\u2069")  # §16.12 bidi too
+
+
+def test_init_osc_dcs_names_and_descriptions(work):
+    """§16.11: OSC (7- and 8-bit, an OSC 8 hyperlink), DCS and ST in tool names and descriptions print escaped."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init4"], work)
+    assert r.exit == 0, r.output[-2000:]
+    raw = [repr(c) for c in RAW_CTL2 if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"
+
+
+def test_init_stderr_osc_dcs_escaped(work):
+    """§16.11: OSC/DCS on stderr of a server that fails to start: init's stderr tail is escaped."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "initfail2"], work)
+    assert r.exit != 0, r.output[-2000:]
+    raw = [repr(c) for c in RAW_CTL2 if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"

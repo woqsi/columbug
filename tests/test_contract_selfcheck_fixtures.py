@@ -621,3 +621,177 @@ def test_contend_premises(tmp_path):
             got = await _concurrent(s, [("contend_err", {"name": "x.txt"}), ("contend_err", {"name": "y.txt"})])
             assert all(g.is_error for g in got) and (sb / "x.txt.partial").exists() and (sb / "y.txt.partial").exists()
     run(go)
+
+
+# --------------------------------------------------------------------------- SPEC §16 premises
+
+def test_where_am_i_forms_and_state(tmp_path):
+    async def go():
+        sb = tmp_path / "w"
+        sb.mkdir()
+        home, tmpd = tmp_path / "home", tmp_path / "tmp"
+        home.mkdir()
+        tmpd.mkdir()
+        async with server(sb, {"HOME": str(home), "TMPDIR": str(tmpd) + "/"}) as s:
+            real = str(sb.resolve())
+            assert text(await s.call_tool("where_am_i", {"form": "raw"})) == real
+            assert text(await s.call_tool("where_am_i", {"form": "sibling"})) == real + "2"
+            uri = text(await s.call_tool("where_am_i", {"form": "uri"}))
+            assert uri.startswith("file://") and uri.endswith("/a.txt")
+            js = text(await s.call_tool("where_am_i", {"form": "json"}))
+            assert "\\/" in js and json.loads(js)["root"] == real + "/a.txt"
+            assert text(await s.call_tool("where_am_i", {"form": "home"})) == str(home) + "/.cache/qa"
+            assert text(await s.call_tool("where_am_i", {"form": "tmp"})) == str(tmpd) + "/scratch.txt"
+            if real.startswith("/private/"):
+                assert text(await s.call_tool("where_am_i", {"form": "twin"})) == real[len("/private"):]
+            await s.call_tool("path_state", {})
+            assert json.loads((sb / "state.json").read_text())["root"] == real
+            await s.call_tool("mem_put_path", {"path": real + "/n", "value": "v"})
+            assert text(await s.call_tool("mem_get_path", {"path": real + "/n"})) == "v"
+    run(go)
+
+
+def test_remember_root_returns_first_runs_path(tmp_path):
+    st = tmp_path / "root.txt"
+
+    async def one(sb):
+        async with server(sb, {"FX_ROOT_STATE": str(st)}) as s:
+            return text(await s.call_tool("remember_root", {}))
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    assert anyio.run(one, a) == str(a.resolve())
+    assert anyio.run(one, b) == str(a.resolve()), "the 2nd run must see the 1st run's path"
+
+
+def test_reencode_and_coin(tmp_path):
+    async def go():
+        sb = tmp_path / "r"
+        sb.mkdir()
+        (sb / "menu.txt").write_bytes(MENU)
+        (sb / "p.txt").write_bytes(b"Price: 5\x80 only\nTea 3.00\n")
+        async with server(sb, {"FX_COIN_STATE": str(tmp_path / "coin")}) as s:
+            await s.call_tool("reencode_file", {"name": "menu.txt", "src": "latin-1"})
+            await s.call_tool("reencode_file", {"name": "p.txt", "src": "cp1252"})
+            assert [text(await s.call_tool("coin", {})) for _ in range(3)] == ["heads", "tails", "heads"]
+        assert (sb / "menu.txt").read_bytes() == MENU.decode("latin-1").encode("utf-8")
+        p = b"Price: 5\x80 only\nTea 3.00\n"
+        assert (sb / "p.txt").read_bytes() == p.decode("cp1252").encode("utf-8")
+        # e05's premise: Latin-1 must NOT be an exact match for the cp1252 file, so cp1252 gets named
+        assert (sb / "p.txt").read_bytes() != p.decode("latin-1").encode("utf-8")
+    run(go)
+
+
+def test_ro_annotations_premises(sb):
+    async def go():
+        async with server(sb) as s:
+            tools = {t.name: t.annotations for t in (await s.list_tools()).tools}
+            a = tools["ro_idem_lookup"]
+            assert a.read_only_hint is True and a.idempotent_hint is True
+            d = tools["ro_destr_read"]
+            assert d.read_only_hint is True and d.destructive_hint is True
+            i = tools["idem_only_noop"]
+            assert i.read_only_hint is None and i.idempotent_hint is True
+            before = sorted(p.name for p in sb.iterdir())
+            await s.call_tool("ro_idem_lookup", {})
+            await s.call_tool("ro_destr_read", {})
+            assert sorted(p.name for p in sb.iterdir()) == before
+    run(go)
+
+
+def _post(url, body):
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+def test_fake_provider_realistic_modes():
+    """The fake really produces each §16 shape the keys rely on."""
+    import qa_lib
+    fp = qa_lib.FakeProvider([
+        {"calls": [{"name": "w", "args": {"p": "@@LAST_RESULT@@/x"}}]},
+        {"text": "cut", "stop": "max_tokens", "usage": {"input": 5, "output": 1, "cached": 3}},
+    ])
+    try:
+        st, body = _post(fp.base + "/v1/messages", {"messages": [{"role": "user", "content": "go"}]})
+        r1 = json.loads(body)
+        assert st == 200 and r1["stop_reason"] == "tool_use"
+        tid = r1["content"][0]["id"]
+        msgs = [{"role": "user", "content": "go"}, {"role": "assistant", "content": r1["content"]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "content": "/sb/path"}]}]
+        r2 = json.loads(_post(fp.base + "/v1/messages", {"messages": msgs})[1])
+        assert r2["stop_reason"] == "max_tokens" and r2["usage"]["cache_read_input_tokens"] == 3
+        # OpenAI: incomplete + cached; LAST_RESULT substitution
+        st, body = _post(fp.base + "/v1/responses", {"input": [{"role": "user", "content": "go"}]})
+        o1 = json.loads(body)
+        assert o1["status"] == "completed" and o1["output"][0]["type"] == "function_call"
+        call_id = o1["output"][0]["call_id"]
+        inp = [{"role": "user", "content": "go"}, o1["output"][0],
+               {"type": "function_call_output", "call_id": call_id, "output": "/sb/path"}]
+        o2 = json.loads(_post(fp.base + "/v1/responses", {"input": inp})[1])
+        assert o2["status"] == "incomplete" and o2["incomplete_details"]["reason"] == "max_output_tokens"
+        assert o2["usage"]["input_tokens_details"]["cached_tokens"] == 3
+    finally:
+        fp.close()
+    fp = qa_lib.FakeProvider([{"calls": [{"name": "w", "args": {"p": "@@LAST_RESULT@@/x"}}]}])
+    try:
+        msgs = [{"role": "user", "content": "go"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "q1x0x0", "name": "a", "input": {}}]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "q1x0x0", "content": [{"type": "text", "text": "/sb/path"}]}]}]
+        r = json.loads(_post(fp.base + "/v1/messages", {"messages": msgs})[1])
+        assert r["content"][0]["input"] == {"p": "/sb/path/x"}
+    finally:
+        fp.close()
+    # refusal item, other incomplete reasons, HTTP errors, per-run variation, conditional steps
+    fp = qa_lib.FakeProvider({"per_run": [[{"text": "A"}], [{"text": "B"}]]})
+    try:
+        t = [json.loads(_post(fp.base + "/v1/messages", {"messages": [{"role": "user", "content": "go"}]})[1])["content"][0]["text"]
+             for _ in range(3)]
+        assert [x.split(" [")[0] for x in t] == ["A", "B", "A"] and all("[q" in x for x in t)
+    finally:
+        fp.close()
+    fp = qa_lib.FakeProvider([{"text": "no", "stop": "refusal"}])
+    try:
+        o = json.loads(_post(fp.base + "/v1/responses", {"input": []})[1])
+        assert o["status"] == "completed" and o["output"][0]["content"][0]["type"] == "refusal"
+        a = json.loads(_post(fp.base + "/v1/messages", {"messages": []})[1])
+        assert a["stop_reason"] == "refusal"
+    finally:
+        fp.close()
+    fp = qa_lib.FakeProvider([{"text": "", "stop": "content_filter"}])
+    try:
+        o = json.loads(_post(fp.base + "/v1/responses", {"input": []})[1])
+        assert o["status"] == "incomplete" and o["incomplete_details"]["reason"] == "content_filter"
+    finally:
+        fp.close()
+    fp = qa_lib.FakeProvider([{"http_error": 429, "error_message": "slow down"}])
+    try:
+        st, body = _post(fp.base + "/v1/messages", {"messages": []})
+        assert st == 429 and "\n" in body and json.loads(body)["error"]["message"] == "slow down"
+    finally:
+        fp.close()
+    fp = qa_lib.FakeProvider([{"calls": [{"name": "coin", "args": {}}]}, {"if_last_result": "heads", "calls": [{"name": "w", "args": {}}]}])
+    try:
+        for res, want in (("heads", "tool_use"), ("tails", "end_turn")):
+            msgs = [{"role": "user", "content": "go"}, {"role": "assistant", "content": [{"type": "tool_use", "id": "q9x0x0", "name": "coin", "input": {}}]},
+                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "q9x0x0", "content": res}]}]
+            assert json.loads(_post(fp.base + "/v1/messages", {"messages": msgs})[1])["stop_reason"] == want
+    finally:
+        fp.close()
+
+
+def test_bounds_form_and_persist_root(tmp_path):
+    async def go():
+        sb = tmp_path / "bd"
+        sb.mkdir()
+        async with server(sb, {"FX_ROOT_STATE": str(tmp_path / "root.txt")}) as s:
+            real = str(sb.resolve())
+            t = text(await s.call_tool("where_am_i", {"form": "bounds"}))
+            assert t == f'{real}?q {real}#f {real}\\w "{real}" {real}/z {real}\t{real} {real}x', t
+            await s.call_tool("persist_root", {})
+            assert (sb / "root.txt").read_text() == real + "\n"
+    run(go)

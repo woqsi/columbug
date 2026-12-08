@@ -1,0 +1,22 @@
+name: e09_read_window_col300
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: VAL-300
+- call: mem_get_pad
+  args:
+    key: k
+    pad: 300
+faults:
+- session_per_call

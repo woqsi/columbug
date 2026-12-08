@@ -1,0 +1,35 @@
+{
+ "id": "e07_window_far_column",
+ "spec": "§16.5",
+ "about": "a difference at column 121 of a 208-char line: the window shows it",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "first other difference at line 1, column 12[01]",
+   "regex": true
+  },
+  {
+   "in": "any",
+   "text": "NEWTOKEN",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "OLDTOKEN",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "…",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

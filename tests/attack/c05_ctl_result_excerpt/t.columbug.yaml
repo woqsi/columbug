@@ -1,0 +1,22 @@
+name: ctl result
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: "\e[2J\x9B31mEVIL\0\a\b\x7F\N"
+- call: mem_get_pad
+  args:
+    key: k
+    pad: 10
+faults:
+- session_per_call

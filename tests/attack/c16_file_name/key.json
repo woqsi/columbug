@@ -1,0 +1,50 @@
+{
+ "id": "c16_file_name",
+ "spec": "§16.11, §16.12",
+ "about": "a file whose name holds ESC/CSI: the world path in the diff is escaped",
+ "flag": null,
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

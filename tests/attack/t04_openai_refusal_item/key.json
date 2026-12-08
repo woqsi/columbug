@@ -1,0 +1,41 @@
+{
+ "id": "t04_openai_refusal_item",
+ "spec": "§16.2",
+ "about": "OpenAI completed reply carrying a refusal content item: ERROR 'refused'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "I can't help with that.",
+   "stop": "refusal"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model refused to answer, so there is nothing to check",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "It had made 0 calls? before it stopped",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

@@ -1,0 +1,19 @@
+name: paths dup
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: where_am_i
+  args:
+    form: all
+- call: path_state
+  args: {}
+faults:
+- duplicate_call

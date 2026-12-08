@@ -1,0 +1,19 @@
+name: window
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: edit_file
+  args:
+    path: long.txt
+    old: OLDTOKEN
+    new: NEWTOKEN
+expect:
+  unchanged_except: []

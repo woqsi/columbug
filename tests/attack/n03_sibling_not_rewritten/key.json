@@ -1,0 +1,13 @@
+{
+ "id": "n03_sibling_not_rewritten",
+ "spec": "§16.4",
+ "about": "a path that only shares the prefix is not rewritten ({sandbox}2 never appears)",
+ "flag": null,
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

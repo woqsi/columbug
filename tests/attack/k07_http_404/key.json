@@ -1,0 +1,43 @@
+{
+ "id": "k07_http_404",
+ "spec": "§16.8",
+ "about": "provider HTTP 404: one line with error.message, a hint, no raw JSON",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "http_error": 404,
+   "error_message": "qa says 404"
+  }
+ ],
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model provider answered with an error: 404 qa says 404",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "(?i)model.name",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "\"type\": \"error\""
+  },
+  {
+   "in": "any",
+   "text": "{\n"
+  }
+ ]
+}

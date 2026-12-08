@@ -1,0 +1,103 @@
+{
+ "id": "o11_cut_mid_escape_300",
+ "spec": "§16.8, §16.10",
+ "about": "a 2-to-6-char escape straddles the 300-char cut (escape starts after 300 chars): never left half-cut",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u001b\n \u0000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
+ ],
+ "must": [
+  {
+   "in": "stdout",
+   "text": "model said \\(not checked\\): [^\n]*",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\r"
+  },
+  {
+   "in": "stdout",
+   "text": "\u000b"
+  },
+  {
+   "in": "stdout",
+   "text": "\f"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001c"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001d"
+  },
+  {
+   "in": "stdout",
+   "text": "\u001e"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": " "
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)^\\s*M\\d\\d",
+   "regex": true
+  },
+  {
+   "in": "stdout",
+   "text": "(?m)model said \\(not checked\\): [^\\n]*\\\\(?:x[0-9a-fA-F]?|u[0-9a-fA-F]{0,3}|U[0-9a-fA-F]{0,7})?(?:…|\"\\s*$)",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

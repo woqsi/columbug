@@ -1,0 +1,16 @@
+name: t07_unknown_stop_reason
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Do it.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 1000

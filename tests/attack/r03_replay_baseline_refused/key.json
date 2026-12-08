@@ -1,0 +1,49 @@
+{
+ "id": "r03_replay_baseline_refused",
+ "spec": "§16.3",
+ "about": "a baseline that didn't finish: faults ERROR, nothing replayed",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "no",
+   "stop": "refusal"
+  }
+ ],
+ "fake_requests": 2,
+ "exit": 2,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "baseline run did not finish; nothing to replay",
+   "regex": false,
+   "variant": "session_per_call"
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "baseline run did not finish; nothing to replay",
+   "regex": false,
+   "variant": "second_process"
+  }
+ ]
+}

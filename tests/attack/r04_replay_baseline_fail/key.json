@@ -1,0 +1,62 @@
+{
+ "id": "r04_replay_baseline_fail",
+ "spec": "§16.3",
+ "about": "a baseline that completed with a FAIL is still replayed",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "peek",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 3,
+ "variants": {
+  "baseline": "FAIL",
+  "session_per_call": "FAIL",
+  "second_process": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false,
+   "variant": "session_per_call"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "nothing to replay"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

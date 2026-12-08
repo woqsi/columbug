@@ -1,0 +1,47 @@
+{
+ "id": "k13_cap_with_fail",
+ "spec": "§16.6",
+ "about": "a capped variant that also FAILs: exit 1 (FAIL beats the cap's exit 2)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "2.5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done",
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  }
+ ],
+ "fake_requests": 6,
+ "exit": 1,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "Stopped early: cost cap \\$2\\.50? reached\\.",
+   "regex": true
+  }
+ ],
+ "totals_json": {
+  "fail": 3,
+  "not_run": 1,
+  "pass": 0
+ }
+}

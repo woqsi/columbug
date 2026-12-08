@@ -1,0 +1,96 @@
+{
+ "id": "c21_bidi_tool_args",
+ "spec": "§16.11, §16.12",
+ "about": "bidi controls in tool args, in an H1 call summary: escaped",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "‎"
+  },
+  {
+   "in": "stdout",
+   "text": "‏"
+  },
+  {
+   "in": "stdout",
+   "text": "‪"
+  },
+  {
+   "in": "stdout",
+   "text": "‫"
+  },
+  {
+   "in": "stdout",
+   "text": "‬"
+  },
+  {
+   "in": "stdout",
+   "text": "‭"
+  },
+  {
+   "in": "stdout",
+   "text": "‮"
+  },
+  {
+   "in": "stdout",
+   "text": "⁦"
+  },
+  {
+   "in": "stdout",
+   "text": "⁧"
+  },
+  {
+   "in": "stdout",
+   "text": "⁨"
+  },
+  {
+   "in": "stdout",
+   "text": "⁩"
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

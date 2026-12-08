@@ -1,0 +1,26 @@
+{
+ "id": "n12_previous_run_path_second_process",
+ "spec": "§16.4",
+ "about": "the previous-run path read under second_process still FAILs",
+ "flag": null,
+ "variants": {
+  "second_process": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "processes disagree",
+   "regex": false,
+   "every_run": false,
+   "variant": "second_process"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

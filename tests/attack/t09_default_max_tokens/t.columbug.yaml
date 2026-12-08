@@ -1,0 +1,15 @@
+name: t09_default_max_tokens
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Do it.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model

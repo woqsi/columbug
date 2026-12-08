@@ -1,0 +1,22 @@
+name: e11_read_window_hostile
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: "\e[2J\0EVIL"
+- call: mem_get_pad
+  args:
+    key: k
+    pad: 120
+faults:
+- session_per_call

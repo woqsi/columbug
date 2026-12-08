@@ -1,0 +1,89 @@
+{
+ "id": "r07_replay_skips_unsent",
+ "spec": "§16.3",
+ "about": "malformed and unknown-tool calls were never sent, so they aren't replayed",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "raw_args": "{bad"
+    },
+    {
+     "name": "ghost",
+     "args": {}
+    },
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "name": "b.txt"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 3,
+ "variants": {
+  "baseline": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unknown tool ghost",
+   "regex": false,
+   "every_run": false,
+   "variant": "baseline"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "variant": "session_per_call",
+   "text": "unknown tool"
+  }
+ ],
+ "calls": {
+  "session_per_call": [
+   {
+    "count": 2
+   },
+   {
+    "index": 0,
+    "field": "tool",
+    "equals": "write_file"
+   },
+   {
+    "index": 1,
+    "field": "tool",
+    "equals": "read_file"
+   }
+  ]
+ },
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

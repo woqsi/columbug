@@ -1,0 +1,21 @@
+{
+ "id": "n11_previous_run_path_in_world",
+ "spec": "§16.4",
+ "about": "another run's sandbox path persisted into a file: the cross-run world comparison still FAILs",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "state lost between sessions|processes disagree",
+   "regex": true
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

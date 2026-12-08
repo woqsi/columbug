@@ -1,0 +1,20 @@
+{
+ "id": "k14_variants_skipped_total",
+ "spec": "§16.6",
+ "about": "--faults all on a 1-call script: totals count 3 variants skipped, 0 not run",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--faults",
+  "all"
+ ],
+ "totals_json": {
+  "variants_skipped": 3,
+  "not_run": 0,
+  "pass": 2
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

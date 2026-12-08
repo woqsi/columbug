@@ -1,0 +1,41 @@
+{
+ "id": "t01_cut_text_only",
+ "spec": "§16.2",
+ "about": "Anthropic max_tokens with text only: ERROR, 0 calls made",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "text": "I will now",
+   "stop": "max_tokens"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model's reply was cut off at max_tokens (1000); raise model.max_tokens",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "It had made 0 calls? before it stopped",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": null
+}

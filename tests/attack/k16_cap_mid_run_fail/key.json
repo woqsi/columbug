@@ -1,0 +1,102 @@
+{
+ "id": "k16_cap_mid_run_fail",
+ "spec": "§16.10",
+ "about": "the cap stops run 1 after 2 requests, having already found an H1: run 1 is FAIL (counted), run 2 is not run; exit 1",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "1.5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "calls": [
+    {
+     "name": "peek",
+     "args": {}
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "text": "done",
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  }
+ ],
+ "fake_requests": 2,
+ "exit": 1,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false,
+   "variant": "baseline"
+  },
+  {
+   "in": "any",
+   "text": "cost cap reached after 2 requests",
+   "regex": false
+  }
+ ],
+ "run_messages": {
+  "baseline": [
+   {
+    "has": [
+     "cost cap reached after 2 requests; the rest of this run was not sent"
+    ],
+    "not": [
+     "cost cap reached: this run was not sent"
+    ]
+   },
+   {
+    "has": [
+     "cost cap reached: this run was not sent"
+    ],
+    "not": [
+     "cost cap reached after"
+    ]
+   }
+  ]
+ },
+ "totals_json": {
+  "fail": 1,
+  "not_run": 1,
+  "pass": 0,
+  "error": 0
+ },
+ "run_fields": {
+  "baseline": [
+   {
+    "verdict": "fail"
+   },
+   {
+    "verdict": "not_run"
+   }
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+name: note three
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: noop_plain
+  args:
+    text: a
+- call: peek
+  args: {}
+faults:
+- session_per_call
+repeat: 3

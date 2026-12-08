@@ -1,0 +1,44 @@
+{
+ "id": "c10_ctl_file_diff",
+ "spec": "§16.11",
+ "about": "a file diff explainer over bytes holding controls is escaped",
+ "flag": null,
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must": [],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

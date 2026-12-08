@@ -1,0 +1,14 @@
+name: ctl tool name
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: "ghost\e[2J\x9B31mEVIL\0\a\b\x7F\N"
+  args: {}

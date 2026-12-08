@@ -1,0 +1,31 @@
+{
+ "id": "e06_reencode_plus_edit",
+ "spec": "§16.5",
+ "about": "re-encode plus a real edit: the neutral line, then the first other difference",
+ "flag": null,
+ "must": [
+  {
+   "in": "any",
+   "text": "was not valid UTF-8 before and is valid UTF-8 now (the text was re-encoded)",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "first other difference at line 2",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "b'Caf"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

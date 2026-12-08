@@ -1,0 +1,22 @@
+name: e12_read_window_early
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: mem_put
+  args:
+    key: k
+    value: VAL-EARLY
+- call: mem_get_pad
+  args:
+    key: k
+    pad: 3
+faults:
+- session_per_call

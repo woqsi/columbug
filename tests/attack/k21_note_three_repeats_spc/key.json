@@ -1,0 +1,33 @@
+{
+ "id": "k21_note_three_repeats_spc",
+ "spec": "§16.10",
+ "about": "the same NOTE in 3 repeats and the fault variant: printed once with (runs 1, 2, 3); the fault says 'same as baseline'",
+ "flag": null,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "(runs 1, 2, 3)",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "same as baseline",
+   "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "said done and changed nothing",
+   "count": 1
+  }
+ ],
+ "totals_json": {
+  "notes": 1
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}
