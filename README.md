@@ -24,7 +24,7 @@ FAIL  fixing a typo changes only the typo
     rule is false: after.files['notes.md'] == before.files['notes.md'].replace(b'recieve', b'receive')
     after step 1 / call #1 replace_text(path="notes.md", old="recieve", new="receive"):
       files/notes.md: line endings changed CRLF→LF on lines 1–3
-      files/notes.md: first other difference at line 5: 'We recieve the files.\n' → 'We receive the files.\n'
+      files/notes.md: first other difference at line 5, column 7: 'We recieve the files.\n' → 'We receive the files.\n'
   egress: 0 attempts seen through the proxy
 
 FAIL  two edits to one file both land
@@ -33,12 +33,12 @@ FAIL  two edits to one file both land
     lost write: call #1 reported success, its change is gone
     The closest correct result is the same calls run one after another: call #1, then call #2.
     This run, compared with that result:
-      files/todo.md: first other difference at line 1: '- buy coffee\n' → '- buy tea\n'
+      files/todo.md: first other difference at line 1, column 7: '- buy coffee\n' → '- buy tea\n'
     Why: calls that arrive together each read the data, then each write it. The later write replaced the earlier one.
     Fix: lock the file or table, or make the write one atomic step.
   egress: 0 attempts seen through the proxy
 
-Totals: 3 runs in 2 tests: 1 PASS, 2 FAIL, 0 ERROR, 0 skipped. Notes: 0. Exit code 1.
+Totals: 3 runs in 2 tests: 1 PASS, 2 FAIL, 0 ERROR, 0 not run. Variants skipped: 0. Notes: 0. Exit code 1.
 
 Now try it on your server: uvx columbug init -- <your server command>
 ```
@@ -134,7 +134,7 @@ After every call, columbug compares your files and data with what they were befo
 |---|---|---|
 | Said done, did nothing | A tool that writes returned success, and nothing changed | A write that was rolled back; an error swallowed and reported as success |
 | Said error, did it anyway | A call returned an error, and the data changed | A write that landed, then an error; a retry that makes a duplicate |
-| Said read-only, wrote | A tool marked `readOnlyHint: true` changed something | A "get" that quietly writes |
+| Said read-only, wrote | A tool marked `readOnlyHint: true` changed something. A tool marked read-only is judged by this check only | A "get" that quietly writes |
 | Said safe to repeat, wasn't | A tool marked `idempotentHint: true` changed something on the second identical call | An "upsert" that appends |
 
 Then your own rules (Python expressions over the files and data before and after), a list of every outbound network attempt, and a timeline of the run.
@@ -146,11 +146,35 @@ columbug runs your test again under each of these. They are **simulated**. colum
 | Fault | What columbug does | Why |
 |---|---|---|
 | `duplicate_call` | Every call to a tool that may write is delivered twice | A ChatGPT connector was reported to initialise twice and duplicate tool calls: [openai-apps-sdk-examples#171](https://github.com/openai/openai-apps-sdk-examples/issues/171), opened 30 Dec 2025, still open on 8 Dec 2026 |
-| `session_per_call` | A fresh server process for every call | A remote connector was reported to start a new session on every call, so session state never persists: [claude-ai-mcp#583](https://github.com/anthropics/claude-ai-mcp/issues/583), opened 8 Jul 2026, still open on 8 Dec 2026. That report is about remote servers. columbug imitates it for stdio by restarting the process |
-| `second_process` | Two server processes on the same data | A desktop app (a Windows build) was reported to start each stdio server twice: [claude-ai-mcp#1156](https://github.com/anthropics/claude-ai-mcp/issues/1156), opened 17 Oct 2026, still open on 8 Dec 2026 |
+| `session_per_call` | A fresh server process for every call. In a model run, columbug replays the model's baseline calls: it does not ask the model again | A remote connector was reported to start a new session on every call, so session state never persists: [claude-ai-mcp#583](https://github.com/anthropics/claude-ai-mcp/issues/583), opened 8 Jul 2026, still open on 8 Dec 2026. That report is about remote servers. columbug imitates it for stdio by restarting the process |
+| `second_process` | Two server processes on the same data. In a model run, columbug replays the model's baseline calls: it does not ask the model again | A desktop app (a Windows build) was reported to start each stdio server twice: [claude-ai-mcp#1156](https://github.com/anthropics/claude-ai-mcp/issues/1156), opened 17 Oct 2026, still open on 8 Dec 2026 |
 | `concurrent` | The calls in a `group` are sent at the same moment | The protocol lets a client send a request before the last one has finished |
 
 Only the faults that apply to your test run. One that doesn't apply says `skipped` and why. It never says PASS.
+
+### Real models
+
+A test can have a real model drive your server instead of a script. columbug gives the model the server's tools and a prompt, then checks what your server did to the files and data, the same way as for a script.
+
+```yaml
+prompt: "In notes.md, fix the spelling of 'recieve'."
+model: {provider: anthropic_messages, name: claude-sonnet-5-5}
+expect:
+  called: [edit_file]
+```
+
+```bash
+export ANTHROPIC_API_KEY=...          # or OPENAI_API_KEY for openai_responses
+uvx columbug run columbug-tests/ --driver model --max-usd 1.00 --repeat 5
+```
+
+- **`--max-usd` is required.** columbug stops before any request that could pass it, and says so. The report ends with the spend. The price of the model must be in columbug's table, or you give it with `model.price_per_mtok`.
+- **Your key stays with columbug.** It is never passed to your server.
+- **`--repeat 5`** runs the test 5 times and shows how many passed: "4 of 5 runs passed". Models vary, and one pass proves little.
+- **`duplicate_call`** runs the model again. **`session_per_call` and `second_process` don't.** columbug replays the calls the model made in its baseline run, under the fault, with no model and no spend. That tests your server under the fault. It doesn't show how the model would react to the fault.
+- **A reply that is cut off** at `model.max_tokens` (default 16000), or refused, is an ERROR, not a pass. The message says what to change.
+- **columbug doesn't check what the model says.** Under a failing model run it shows the model's last answer as context, marked `(not checked)`.
+- A test with only a `script` is skipped under `--driver model`, and a test with only a `prompt` is skipped without it.
 
 ### How it compares
 
@@ -276,7 +300,7 @@ script:                                          # the scripted driver
       - {call: add_row, args: {id: 1}}
       - {call: add_row, args: {id: 2}}
 prompt: "In menu.txt, change the price of Tea from 3.00 to 3.50."   # the model driver: a string or a list of turns
-model: {provider: anthropic_messages, name: claude-sonnet-5-5, max_tokens: 4096}
+model: {provider: anthropic_messages, name: claude-sonnet-5-5, max_tokens: 16000}   # 16000 is the default
 faults: [duplicate_call, session_per_call, second_process, concurrent]
 repeat: 1
 timeout_s: 30                                    # per call; a whole run is capped at 300 s
@@ -298,6 +322,7 @@ expect:
 - `{sandbox}` becomes the run's sandbox path, and `{test_dir}` the test file's folder, in `server.command`, `server.env`, `server.cwd` and every string in script `args`. The server runs in the sandbox, so point at your built server with `{test_dir}/...`; relative paths are not resolved for you.
 - Unknown keys, a missing `world`, a test with neither `script` nor `prompt`, and a value that is exactly `TODO` are all exit 3, with the file and line.
 - The server gets only `PATH`, `HOME` and `TMPDIR` (both outside the sandbox), `LANG=C.UTF-8`, the proxy variables, `inherit_env` and `server.env`. API keys never reach it unless you pass them.
+- Paths to this run's sandbox, home and temp folders print as `{sandbox}`, `{home}` and `{tmp}` in every message, in `calls` inside rules, and in `--json`, so runs compare and read the same. The timeline keeps the raw paths.
 - Model providers: `anthropic_messages` (`ANTHROPIC_API_KEY`) and `openai_responses` (`OPENAI_API_KEY`). `COLUMBUG_ANTHROPIC_BASE_URL` and `COLUMBUG_OPENAI_BASE_URL` override the endpoints. A model with no price in columbug's table needs `model.price_per_mtok: {input: X, output: Y}` (USD per 1M tokens).
 
 ### World paths
@@ -307,15 +332,18 @@ expect:
 ### `--json`
 
 ```text
-{"columbug", "driver", "limits": [str], "tests": [...], "totals": {...}, "spend_usd": float|null, "pricing": {...}}
+{"columbug", "driver", "limits": [str], "tests": [...], "totals": {...}, "spend_usd": float|null,
+ "pricing": {"date", "models": {<name>: {"input", "output", "source": "table"|"override"}}}}
 test:    {"name", "file", "verdict": "pass"|"fail"|"error"|"skipped", "variants": [...]}
-variant: {"name": "baseline"|<fault>, "description", "verdict", "skipped_reason", "passed", "runs_total", "pass_hat_k", "runs": [...]}
-run:     {"repeat", "verdict", "messages": [{"level": "fail"|"error"|"note", "text"}], "calls": [...], "world_diffs": [...],
-          "egress": [...], "usage", "cost_usd"}
+variant: {"name": "baseline"|<fault>, "description", "verdict", "skipped_reason", "passed", "runs_total", "not_run",
+          "not_run_reasons": ["cost cap"|"not applicable"], "pass_hat_k", "replay": true (model-run replays only), "runs": [...]}
+run:     {"repeat", "verdict": "pass"|"fail"|"error"|"not_run", "not_run_reason", "messages": [{"level": "fail"|"error"|"note", "text"}],
+          "calls": [...], "world_diffs": [...], "egress": [...], "usage": {"input_tokens", "output_tokens", "cached_input_tokens",
+          "requests"}, "cost_usd", "replay_of_repeat" (replays only), "model_final_text" (model runs)}
 call:    {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text" (first 2 KB), "duration_ms", "process": "A"|"B"}
-world diff: {"at": "call #n"|"startup"|"shutdown", "paths": [str]}
+world diff: {"at": "call #n" (or "call #4, call #5" for a group sent at once)|"startup"|"shutdown", "paths": [str]}
 egress:  {"host", "port", "attempts", "blocked", "where"}
-totals:  {"pass", "fail", "error", "skipped", "notes"}
+totals:  {"pass", "fail", "error", "not_run", "variants_skipped", "notes"}   (runs, repeats included; skipped counts whole variants)
 ```
 
 `pass_hat_k` is C(passed, 2) / C(runs_total, 2) when there are 2 or more runs, else null.
