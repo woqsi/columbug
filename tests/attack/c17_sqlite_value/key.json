@@ -6,13 +6,7 @@
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,
- "must": [
-  {
-   "in": "stdout",
-   "text": "EVIL",
-   "regex": false
-  }
- ],
+ "must": [],
  "must_not": [
   {
    "in": "stdout",

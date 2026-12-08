@@ -1865,7 +1865,8 @@ ctl2("c12_osc_split_at_cut", "an OSC sequence straddling the 300-char cut: no ra
      fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "a" * 297 + "\x1b]0;PWNED\x07" + "b" * 40}],
      **failed(must_not=[out(r"(?m)" + SAID + r"[^\n]*" + DANGLING, regex=True)]))
 ctl2("c13_osc_tool_args", "OSC/DCS in tool args, in an H1 call summary: escaped",
-     test("osc tool args", [s("noop_write", text=OSC)]), **failed(must=[fail("said done, but nothing changed")]))
+     test("osc tool args", [s("noop_write", text=OSC)]), printed=False,  # the ≤60-char summary cuts before EVIL
+     **failed(must=[fail("said done, but nothing changed")]))
 ctl2("c14_osc_startup_stderr", "OSC/DCS on stderr before a failed start: escaped",
      test("osc startup stderr", [s("peek")], env={"FX_STARTUP_STDERR": OSC.encode().hex(), "FX_EXIT_AT_STARTUP": "3"}),
      printed=False, exit=2, verdict="ERROR")
@@ -1878,13 +1879,21 @@ ctl2("c16_file_name", "a file whose name holds ESC/CSI: the world path in the di
 ctl2("c17_sqlite_value", "a SQLite row value holding ESC/CSI/OSC: the rows-added explainer is escaped",
      test("ctl sqlite", [s("sql_honest", sql="INSERT INTO items VALUES ('" + OSC.replace("'", "''") + "', 1)")], world=DBW,
           expect={"unchanged_except": []}),
-     sandbox={"shop.db": sqlite_bytes(ITEMS)}, **failed())
+     sandbox={"shop.db": sqlite_bytes(ITEMS)}, printed=False, **failed())  # the row line is cut before EVIL
 ctl2("c18_test_name", "a test name holding ESC/CSI is printed escaped too (no raw ESC anywhere)",
      test("EVIL name \x1b[2J\x9b31m", [s("peek")]), allow_name_overlap=True, **passed())
 ctl2("c19_bidi_model_said", "bidi overrides (U+202E, U+2066/2069) in model said: shown escaped, not live",
      test("bidi final answer", None, prompt="Save.", model=MODEL_T), argv=MRUN, bidi=True,
      fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "safe \u202eEVIL\u202c \u2066x\u2069"}],
      **failed())
+
+
+case("c20_args_summary_cut_escape", "attack", "§7.2, §16.11",
+     "an escaped control straddling the ≤60-char args summary cut, at every offset 30–60: never left half-cut before '…)'",
+     test("args cut escape", [s("noop_write", text="a" * k + "\x1bZ" + "b" * 40) for k in range(30, 61)]),
+     flag="strict, by analogy to §16.10's whole-escape cut for 'model said': a summary never ends in a half escape",
+     **failed(must=[fail("said done, but nothing changed")],
+              must_not=[out(r'\\(?:u[0-9a-fA-F]{0,3}|x[0-9a-fA-F]?|U[0-9a-fA-F]{0,7})?…\)', regex=True)]))
 
 
 # =========================================================================== corpus (normal behaviour)
