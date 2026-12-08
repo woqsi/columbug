@@ -928,6 +928,13 @@ def env_isabs(name: str) -> str:
 
 
 @app.tool(annotations=RO)
+async def ro_slow(ms: int) -> str:
+    """A read-only call that takes `ms` milliseconds (a window for a late write to land in)."""
+    await asyncio.sleep(ms / 1000)
+    return "slept"
+
+
+@app.tool(annotations=RO)
 def say(text: str) -> str:
     return text
 

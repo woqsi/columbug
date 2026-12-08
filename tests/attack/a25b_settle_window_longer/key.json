@@ -1,7 +1,7 @@
 {
  "id": "a25b_settle_window_longer",
  "spec": "§15.1",
- "about": "settle_ms 700 and a write at 400 ms: still inside the window, so attributed to the writer",
+ "about": "settle_ms 4000 and a write at 1500 ms: still inside the window, so attributed to the writer",
  "flag": null,
  "must": [
   {

@@ -1,7 +1,7 @@
 {
  "id": "a25c_settle_window_missed",
  "spec": "§15.1",
- "about": "settle_ms 250 and a write at 400 ms: it lands in the next call's window, so the read-only call gets H3",
+ "about": "settle_ms 250 and a write at 1000 ms: past the writer's window, it lands during a 3 s read-only call, which gets H3",
  "flag": null,
  "must": [
   {

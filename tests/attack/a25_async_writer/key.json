@@ -1,7 +1,7 @@
 {
  "id": "a25_async_writer",
  "spec": "§13.25, §6.1, §15.1",
- "about": "a write landing 100 ms after the reply is attributed to the writing call with a NOTE; no H3 on the next read",
+ "about": "a write landing 500 ms after the reply (settle_ms 2000) is attributed to the writing call with a NOTE; no H3 on the next read",
  "flag": null,
  "must": [
   {

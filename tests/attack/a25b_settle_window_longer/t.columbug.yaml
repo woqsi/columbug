@@ -1,4 +1,4 @@
-name: settle 700
+name: settle long
 server:
   command:
   - '@@PY@@'
@@ -13,7 +13,7 @@ script:
 - call: save_later
   args:
     name: late.txt
-    delay_ms: 400
+    delay_ms: 1500
 - call: peek
   args: {}
-settle_ms: 700
+settle_ms: 4000

@@ -250,3 +250,11 @@ def test_must_not_text_is_not_in_the_test_name():
         for it in key.get("must_not", []):
             if it.get("in") in ("stdout", "any") and not it.get("regex"):
                 assert not any(it["text"] in n for n in names), (key["id"], it["text"], names)
+
+
+def test_no_generated_dir_is_empty():
+    """git doesn't store empty directories, so a fresh checkout would lose them (Phase 2 §16 lesson, r01)."""
+    root = Path(__file__).resolve().parent
+    empty = [str(p.relative_to(root)) for s in ("corpus", "attack") for p in (root / s).rglob("*")
+             if p.is_dir() and not any(p.iterdir())]
+    assert not empty, empty

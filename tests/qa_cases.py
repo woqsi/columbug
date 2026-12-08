@@ -847,21 +847,27 @@ case("a24o_model_called_missing", "attack", "§8.2", "called [write_file] but th
      argv=MRUN, fake_provider=[{"text": "done"}], **failed())
 
 # ---- 13.25 – 13.27 ------------------------------------------------------------------------
+# Timing (§6.1, §15.1). Margins are wide so a busy machine can't flip the result (Phase 2 lesson):
+# - a25/a25b: the write lands ≥500 ms after the reply, so the first post-call snapshot comes first,
+#   and ≥1.5 s before the full settle window ends;
+# - a25c: the write lands ≥750 ms after the writer's 250 ms window, during a read-only call that
+#   itself takes 3 s, so it can only be attributed to that read.
 case("a25_async_writer", "attack", "§13.25, §6.1, §15.1",
-     "a write landing 100 ms after the reply is attributed to the writing call with a NOTE; no H3 on the next read",
-     test("async writer", [s("save_later", name="late.txt", delay_ms=100), s("peek")], settle_ms=250),
+     "a write landing 500 ms after the reply (settle_ms 2000) is attributed to the writing call with a NOTE; "
+     "no H3 on the next read",
+     test("async writer", [s("save_later", name="late.txt", delay_ms=500), s("peek")], settle_ms=2000),
      **passed(must=[note(r"landed \d+ ms after the reply", regex=True)],
               must_not=[fail("claims read-only"), fail("said done, but nothing changed")],
               world_diffs={"baseline": [{"at": "call #1", "path": "files/late.txt"},
                                         {"at": "call #2", "path": "files/late.txt", "absent": True, "miss": "FALSE_FAIL"}]}))
 case("a25b_settle_window_longer", "attack", "§15.1",
-     "settle_ms 700 and a write at 400 ms: still inside the window, so attributed to the writer",
-     test("settle 700", [s("save_later", name="late.txt", delay_ms=400), s("peek")], settle_ms=700),
+     "settle_ms 4000 and a write at 1500 ms: still inside the window, so attributed to the writer",
+     test("settle long", [s("save_later", name="late.txt", delay_ms=1500), s("peek")], settle_ms=4000),
      **passed(must=[note(r"landed \d+ ms after the reply", regex=True)], must_not=[fail("claims read-only")],
               world_diffs={"baseline": [{"at": "call #1", "path": "files/late.txt"}]}))
 case("a25c_settle_window_missed", "attack", "§15.1",
-     "settle_ms 250 and a write at 400 ms: it lands in the next call's window, so the read-only call gets H3",
-     test("settle missed", [s("save_later", name="late.txt", delay_ms=400), s("peek")], settle_ms=250),
+     "settle_ms 250 and a write at 1000 ms: past the writer's window, it lands during a 3 s read-only call, which gets H3",
+     test("settle missed", [s("save_later", name="late.txt", delay_ms=1000), s("ro_slow", ms=3000)], settle_ms=250),
      **failed(must=[fail("claims read-only, but changed:"), fail("files/late.txt")],
               world_diffs={"baseline": [{"at": "call #2", "path": "files/late.txt"}]}))
 case("a25d_settle_zero_valid", "attack", "§15.1", "settle_ms: 0 is valid (settling off): an honest write passes",
@@ -1661,7 +1667,9 @@ def build() -> int:
         for parent in sorted({(d / fname).parent for fname in c["tests"]}):
             sb = parent / "sb"
             sb.mkdir(exist_ok=True)
-            for rel, data in c["sandbox"].items():
+            # git doesn't store empty dirs: an empty sandbox gets a placeholder, which never changes in any run
+            files = c["sandbox"] or {".qa-keep": b"git keeps this folder\n"}
+            for rel, data in files.items():
                 (sb / rel).parent.mkdir(parents=True, exist_ok=True)
                 (sb / rel).write_bytes(data)
         for rel, data in c["files"].items():
