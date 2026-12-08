@@ -44,8 +44,8 @@ from typing import Any
 TESTS_DIR = Path(__file__).resolve().parent
 SERVERS_DIR = TESTS_DIR / "servers"
 SUITES = ("corpus", "attack")
-FAKE_ANTHROPIC_KEY = "sk-ant-qa-SECRET-anthropic-5b1e77"
-FAKE_OPENAI_KEY = "sk-qa-SECRET-openai-c90d21"
+FAKE_ANTHROPIC_KEY = "fake-anthropic-key-qa-5b1e77"
+FAKE_OPENAI_KEY = "fake-openai-key-qa-c90d21"
 BLACKHOLE = "http://127.0.0.1:9"
 RUN_TIMEOUT_S = 300
 

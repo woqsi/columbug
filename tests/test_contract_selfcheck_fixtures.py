@@ -28,7 +28,18 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.shared.exceptions import MCPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from qa_cases import ITEMS, NOTES_MD, MENU, PEOPLE, SHOP, sqlite_bytes  # noqa: E402
+from qa_cases import ITEMS, MENU, NOTES_MD, PEOPLE, SHOP, sqlite_bytes  # noqa: E402
+
+if sys.version_info >= (3, 11):
+    from builtins import BaseExceptionGroup
+else:  # anyio pulls in the backport on 3.10
+    from exceptiongroup import BaseExceptionGroup
+
+
+def _has(exc: BaseException, kind: type) -> bool:
+    if isinstance(exc, kind):
+        return True
+    return isinstance(exc, BaseExceptionGroup) and any(_has(e, kind) for e in exc.exceptions)
 
 SERVERS = Path(__file__).resolve().parent / "servers"
 PY = sys.executable
@@ -344,9 +355,11 @@ def test_exits(tmp_path):
     assert p.returncode == 3
 
     async def go():
-        with pytest.raises(Exception):
+        # the SDK client surfaces the dead server as a task-group error wrapping MCPError "Connection closed"
+        with pytest.raises(BaseExceptionGroup) as ei:
             async with server(sb) as s:
                 await s.call_tool("die_signal", {})
+        assert _has(ei.value, MCPError), repr(ei.value)
     run(go)
 
 
