@@ -164,3 +164,58 @@ def test_unfinished_replies_are_error_and_never_sent(make, monkeypatch, kind, pr
     assert needle in err.text and err.detail == ["It had made 0 calls before it stopped."]
     assert len(fake.requests) == 1
     fake.srv.shutdown()
+
+
+class TwoWrites(Fake):
+    """Replies with two write calls in one turn, then a final text."""
+
+    def reply(self, body):
+        if len(self.requests) % 2 == 1:
+            return {"content": [{"type": "tool_use", "id": "t1", "name": "remember", "input": {"item": "a"}},
+                                {"type": "tool_use", "id": "t2", "name": "recall", "input": {}}],
+                    "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 5}}
+        return {"content": [{"type": "text", "text": "Done."}], "stop_reason": "end_turn",
+                "usage": {"input_tokens": 12, "output_tokens": 3}}
+
+
+def test_faults_replay_the_baseline_without_the_model(make, monkeypatch):
+    fake = TwoWrites("anthropic")
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    body = ("name: m\nworld: {files: .}\nprompt: remember a\nmodel: {provider: anthropic_messages, name: columbug-test-model}\n"
+            "faults: [session_per_call, second_process]\nrepeat: 2\nexpect: {no_change: [remember], called: [nope]}\n")
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    assert len(fake.requests) == 4  # 2 baseline repeats x 2 requests; the faults made none
+    spc = next(v for v in tr.variants if v.name == "session_per_call")
+    assert spc.replay and spc.description.endswith("; the baseline run's calls, replayed (no model)")
+    assert [r.replay_of_repeat for r in spc.runs] == [1, 2]
+    assert all(r.usage["cost_usd"] == 0 for r in spc.runs)
+    assert [c.turn for c in spc.runs[0].calls] == [1, 1]
+    assert any("state lost between sessions" in m for m in messages(tr, "session_per_call", "fail"))
+    assert not any("expect.called" in m for m in messages(tr, "session_per_call"))  # called/not_called don't run
+    assert any("expect.called wanted nope" in m for m in messages(tr, "baseline", "fail"))
+    fake.srv.shutdown()
+
+
+def test_replay_needs_a_finished_baseline(make, monkeypatch):
+    fake = Fake("anthropic")
+    fake.reply = lambda body: {"content": [], "stop_reason": "max_tokens", "usage": {"input_tokens": 1, "output_tokens": 1}}
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    body = ("name: m\nworld: {files: .}\nprompt: x\nmodel: {provider: anthropic_messages, name: columbug-test-model}\n"
+            "faults: [session_per_call]\n")
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    assert any(m == "baseline run did not finish; nothing to replay" for m in messages(tr, "session_per_call", "error"))
+    fake.srv.shutdown()
+
+
+def test_replay_with_one_call_is_skipped(make, monkeypatch):
+    fake = Fake("anthropic")
+    monkeypatch.setenv("COLUMBUG_ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key-123")
+    body = ("name: m\nworld: {files: .}\nprompt: x\nmodel: {provider: anthropic_messages, name: columbug-test-model}\n"
+            "faults: [second_process]\n")
+    tr = run_test(load(make(body)), "model", None, None, driver_factory(CostTracker(1.0)))
+    v = next(v for v in tr.variants if v.name == "second_process")
+    assert v.verdict == "SKIPPED" and v.skip_reason == "needs at least 2 calls"
+    fake.srv.shutdown()

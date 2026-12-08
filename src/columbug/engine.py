@@ -15,6 +15,24 @@ from columbug.runner import FAULT_DESCRIPTIONS, RunResult, execute
 from columbug.world import apply_mask, changed_paths
 
 MAX_SERIAL_ORDERS = 24
+REPLAYED = ("session_per_call", "second_process")
+
+
+def replay_calls(base: RunResult) -> list[tuple[str, dict, int | None]]:
+    """The baseline calls that were really sent, in send order, with their turns (§16.3)."""
+    return [(c.tool, c.args, c.turn) for c in base.calls
+            if c.sent and not c.duplicate and c.status not in ("timeout", "closed")]
+
+
+def replay_driver(calls: list[tuple[str, dict, int | None]], repeat: int):
+    from columbug.normalize import expand_tokens
+
+    async def drive(run, tg) -> None:
+        run.res.replay_of_repeat = repeat
+        for tool, args, turn in calls:
+            await run.call_tool(tool, expand_tokens(args, run.folders), turn, tg)
+
+    return drive
 
 
 @dataclass
@@ -25,9 +43,16 @@ class VariantResult:
     driver: str = "scripted"
 
     @property
+    def replay(self) -> bool:
+        """§16.3: under the model driver these faults replay the baseline's calls."""
+        return self.driver == "model" and self.name in REPLAYED
+
+    @property
     def description(self) -> str:
         if self.name == "baseline" and self.driver == "model":
             return "the model's own calls, one at a time"
+        if self.replay:
+            return FAULT_DESCRIPTIONS[self.name] + "; the baseline run's calls, replayed (no model)"
         return FAULT_DESCRIPTIONS[self.name]
 
     @property
@@ -328,6 +353,16 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
             v.skipped = reason
             continue
         for r in range(1, n + 1):
+            if v.replay:
+                res = _replay(spec, fault, r, base.runs[r - 1] if r - 1 < len(base.runs) else None, on_run)
+                if res.skipped or (res.error and not res.segments):
+                    v.runs.append(res)
+                    continue
+                check_run(spec, res)
+                _compare(spec, fault, res, base.runs[r - 1], serial)
+                finalize(res)
+                v.runs.append(res)
+                continue
             res = go(fault, r)
             if driver == "model":
                 why = _applies_after(res, fault)
@@ -341,6 +376,26 @@ def run_test(spec: Spec, driver: str, faults: list[str] | None, repeat: int | No
             finalize(res)
             v.runs.append(res)
     return tr
+
+
+def _replay(spec: Spec, fault: str, r: int, base: RunResult | None, on_run) -> RunResult:
+    """Replay baseline repeat r's sent calls under the fault, with no model (§16.3)."""
+    if base is None or base.error or base.stopped_early or base.skipped:
+        res = RunResult(spec.name, fault, r)
+        res.replay_of_repeat = r
+        res.set_error("baseline run did not finish; nothing to replay")
+        return res
+    calls = replay_calls(base)
+    if len(calls) < 2:
+        res = RunResult(spec.name, fault, r)
+        res.replay_of_repeat = r
+        res.skipped = "needs at least 2 calls"
+        return res
+    res = _do(spec, fault, r, None, replay_driver(calls, r))
+    res.replay_of_repeat = r
+    if on_run:
+        on_run(res)
+    return res
 
 
 def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, serial: SerialBaselines) -> None:

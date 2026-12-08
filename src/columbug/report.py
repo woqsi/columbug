@@ -295,8 +295,8 @@ def run_json(r: RunResult) -> dict:
         k = (a.host, a.port, not a.allowed, _where(a.label))
         e = egress.setdefault(k, {"host": a.host, "port": a.port, "attempts": 0, "blocked": not a.allowed, "where": k[3]})
         e["attempts"] += 1
-    model = r.model_run
-    return {
+    model = r.model_run or r.replay_of_repeat is not None
+    out = {
         "repeat": r.repeat,
         "verdict": r.verdict.lower(),
         "messages": [{"level": m.level, "text": "\n".join(message_lines(m))} for m in r.messages],
@@ -310,9 +310,15 @@ def run_json(r: RunResult) -> dict:
                         for s in r.segments if changed_paths(s.before, s.after)],
         "egress": list(egress.values()),
         "usage": {"input_tokens": r.usage["input_tokens"], "output_tokens": r.usage["output_tokens"],
-                  "requests": r.usage["requests"]} if model else None,
+                  "cached_input_tokens": r.usage.get("cached_input_tokens", 0), "requests": r.usage["requests"]}
+        if model else None,
         "cost_usd": r.usage["cost_usd"] if model else None,
     }
+    if r.replay_of_repeat is not None:
+        out["replay_of_repeat"] = r.replay_of_repeat
+    if r.model_final_text is not None:
+        out["model_final_text"] = r.model_final_text
+    return out
 
 
 def json_report(results: list[TestResult], driver: str, spend: float | None, pricing: dict) -> str:
@@ -332,6 +338,7 @@ def json_report(results: list[TestResult], driver: str, spend: float | None, pri
                 "passed": v.c,
                 "runs_total": v.n,
                 "pass_hat_k": v.pass_hat_k,
+                **({"replay": True} if v.replay else {}),
                 "runs": [run_json(r) for r in v.runs],
             } for v in tr.variants] if not tr.skipped else [],
             **({"skipped_reason": tr.skipped} if tr.skipped else {}),
