@@ -1,0 +1,49 @@
+{
+ "id": "r16_replay_order_three",
+ "spec": "§16.3",
+ "about": "three calls in one reply (c, a, b) are replayed in that order",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "add_item",
+     "args": {
+      "item": "c"
+     }
+    },
+    {
+     "name": "add_item",
+     "args": {
+      "item": "a"
+     }
+    },
+    {
+     "name": "add_item",
+     "args": {
+      "item": "b"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 2,
+ "variants": {
+  "session_per_call": "PASS",
+  "second_process": "PASS"
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

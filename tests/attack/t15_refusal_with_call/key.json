@@ -1,0 +1,56 @@
+{
+ "id": "t15_refusal_with_call",
+ "spec": "§16.2",
+ "about": "OpenAI refusal item next to a function call: ERROR refused, the call is never sent",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "c.txt",
+      "text": "x"
+     }
+    }
+   ],
+   "text": "no",
+   "stop": "refusal"
+  }
+ ],
+ "fake_requests": 1,
+ "exit": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model refused to answer, so there is nothing to check",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "It had made 0 calls? before it stopped",
+   "regex": true
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "text": "said done"
+  }
+ ],
+ "calls": {
+  "baseline": [
+   {
+    "count": 0
+   }
+  ]
+ }
+}

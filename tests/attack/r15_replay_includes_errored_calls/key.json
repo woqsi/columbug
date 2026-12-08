@@ -1,0 +1,62 @@
+{
+ "id": "r15_replay_includes_errored_calls",
+ "spec": "§16.3",
+ "about": "a call that returned isError was sent, so it is replayed",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "error_no_write",
+     "args": {}
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 3,
+ "variants": {
+  "session_per_call": "PASS"
+ },
+ "calls": {
+  "session_per_call": [
+   {
+    "count": 2
+   },
+   {
+    "index": 0,
+    "field": "tool",
+    "equals": "error_no_write"
+   },
+   {
+    "index": 0,
+    "field": "is_error",
+    "equals": true
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

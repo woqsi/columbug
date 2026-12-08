@@ -782,3 +782,16 @@ def test_fake_provider_realistic_modes():
             assert json.loads(_post(fp.base + "/v1/messages", {"messages": msgs})[1])["stop_reason"] == want
     finally:
         fp.close()
+
+
+def test_bounds_form_and_persist_root(tmp_path):
+    async def go():
+        sb = tmp_path / "bd"
+        sb.mkdir()
+        async with server(sb, {"FX_ROOT_STATE": str(tmp_path / "root.txt")}) as s:
+            real = str(sb.resolve())
+            t = text(await s.call_tool("where_am_i", {"form": "bounds"}))
+            assert t == f'{real}?q {real}#f {real}\\w "{real}" {real}/z {real}\t{real} {real}x', t
+            await s.call_tool("persist_root", {})
+            assert (sb / "root.txt").read_text() == real + "\n"
+    run(go)

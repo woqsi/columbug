@@ -164,6 +164,7 @@ class FakeProvider:
           refusal → a refusal content item, anything else → status incomplete with that reason
       "usage": {"input": N, "output": M, "cached": K}
       "http_error": status, "error_message": text  → an HTTP error with a multi-line JSON body
+      "status": "failed" → OpenAI only: an explicit response status
       "if_last_result": "x" → this step's calls only if the last tool result contains "x", else {"text": "done"}
     Tool-call ids are q<conv>x<step>x<i>, and per_run texts end in [q<conv>x<step>], so the conversation
     and step are read back from each request (stateless; repeats may run in any order).
@@ -311,6 +312,8 @@ class FakeProvider:
         if stop and stop not in ("refusal", "stop_sequence", "end_turn"):
             status = "incomplete"
             details = {"reason": "max_output_tokens" if stop == "max_tokens" else stop}
+        if "status" in st:  # explicit OpenAI status (failed, cancelled, in_progress, …)
+            status, details = st["status"], None
         u = st.get("usage", {})
         usage = {"input_tokens": u.get("input", 10), "output_tokens": u.get("output", 10),
                  "total_tokens": u.get("input", 10) + u.get("output", 10)}

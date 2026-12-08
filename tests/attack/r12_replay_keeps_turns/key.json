@@ -1,0 +1,76 @@
+{
+ "id": "r12_replay_keeps_turns",
+ "spec": "§16.3",
+ "about": "a 2-turn prompt: the replay keeps each call's turn number and order",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  },
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "c.txt",
+      "text": "c"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests_min": 4,
+ "variants": {
+  "session_per_call": "PASS"
+ },
+ "calls": {
+  "session_per_call": [
+   {
+    "count": 2
+   },
+   {
+    "index": 0,
+    "field": "turn",
+    "equals": 1
+   },
+   {
+    "index": 1,
+    "field": "turn",
+    "equals": 2
+   },
+   {
+    "index": 1,
+    "field": "args",
+    "equals": {
+     "name": "c.txt",
+     "text": "c"
+    }
+   }
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

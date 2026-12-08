@@ -1545,6 +1545,91 @@ case("k11_model_said_not_on_pass", "attack", "§16.8", "'model said' is not prin
      **passed(must_not=[out("model said")]))
 
 
+# ---- Phase 2 round on 7e6e9f8: extra attacks on the §16 fixes -----------------------------------
+# replay ordering and exclusions (§16.3)
+case("r12_replay_keeps_turns", "attack", "§16.3", "a 2-turn prompt: the replay keeps each call's turn number and order",
+     test("replay turns", None, prompt=["Save b.", "Now save c."], model=MODEL_T, faults=["session_per_call"]),
+     argv=MRUN, fake_provider=[WRITE_CALL, DONE, {"calls": [{"name": "write_file", "args": {"name": "c.txt", "text": "c"}}]}, DONE],
+     fake_requests_min=4,
+     **passed(variants={"session_per_call": "PASS"},
+              calls={"session_per_call": [{"count": 2}, {"index": 0, "field": "turn", "equals": 1},
+                                          {"index": 1, "field": "turn", "equals": 2},
+                                          {"index": 1, "field": "args", "equals": {"name": "c.txt", "text": "c"}}]}))
+case("r13_replay_baseline_timeout", "attack", "§16.3", "a baseline that timed out: the replayed faults are ERROR, nothing replayed",
+     test("replay timeout", None, prompt="Go.", model=MODEL_T, faults=SPC_SP, timeout_s=2),
+     argv=MRUN, fake_provider=[WRITE_CALL, {"calls": [{"name": "hang", "args": {}}]}, DONE], max_seconds=120,
+     exit=1, must=[fail("timed out after 2s", "baseline"),
+                   err("baseline run did not finish; nothing to replay", "session_per_call"),
+                   err("baseline run did not finish; nothing to replay", "second_process")])
+case("r14_replay_baseline_server_exit", "attack", "§16.3", "a baseline whose server exited: the replayed faults are ERROR",
+     test("replay exit", None, prompt="Go.", model=MODEL_T, faults=["session_per_call"]),
+     argv=MRUN, fake_provider=[WRITE_CALL, {"calls": [{"name": "die_code", "args": {"code": 5}}]}, DONE],
+     exit=1, must=[fail("server exited (code 5)", "baseline"),
+                   err("baseline run did not finish; nothing to replay", "session_per_call")])
+case("r15_replay_includes_errored_calls", "attack", "§16.3", "a call that returned isError was sent, so it is replayed",
+     test("replay errored", None, prompt="Go.", model=MODEL_T, faults=["session_per_call"]),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "error_no_write", "args": {}}]}, WRITE_CALL, DONE], fake_requests=3,
+     **passed(variants={"session_per_call": "PASS"},
+              calls={"session_per_call": [{"count": 2}, {"index": 0, "field": "tool", "equals": "error_no_write"},
+                                          {"index": 0, "field": "is_error", "equals": True}]}))
+case("r16_replay_order_three", "attack", "§16.3", "three calls in one reply (c, a, b) are replayed in that order",
+     test("replay three", None, prompt="Add.", model=MODEL_T, faults=SPC_SP,
+          expect={"world": ["after.files['items.txt'] == b'c\\na\\nb\\n'"]}),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "add_item", "args": {"item": x}} for x in "cab"]}, DONE], fake_requests=2,
+     **passed(variants={"session_per_call": "PASS", "second_process": "PASS"}))
+# path normalisation at boundaries (§16.4)
+BOUNDS_RULE = ("calls[0].text.count('{sandbox}') == 7 and calls[0].text.endswith('x') and "
+               "calls[0].text.startswith('{sandbox}?q {sandbox}#f {sandbox}\\\\w \"{sandbox}\" {sandbox}/z {sandbox}\\t{sandbox} /')")
+case("n09_boundaries", "attack", "§16.4", "every §16.4 boundary (? # \\ quote / tab space end) is normalised; a following letter isn't",
+     test("bounds", [s("where_am_i", form="bounds")], expect={"world": [BOUNDS_RULE]}), **passed())
+case("n10_bounds_cross_run", "attack", "§16.4", "the boundary string compares across runs only up to its raw tail: it FAILs",
+     test("bounds cross", [s("where_am_i", form="bounds"), s("write_file", name="b.txt", text="b")], faults=["session_per_call"]),
+     **failed(variants={"session_per_call": "FAIL"}, must=[fail("state lost between sessions", "session_per_call")]))
+case("n11_previous_run_path_in_world", "attack", "§16.4",
+     "another run's sandbox path persisted into a file: the cross-run world comparison still FAILs",
+     test("previous path world", [s("persist_root"), s("write_file", name="b.txt", text="b")], faults=SPC_SP,
+          env={"FX_ROOT_STATE": "@@STATE@@/root.txt"}),
+     **failed(must=[{"in": "messages", "level": "fail", "text": r"state lost between sessions|processes disagree", "regex": True}]))
+case("n12_previous_run_path_second_process", "attack", "§16.4", "the previous-run path read under second_process still FAILs",
+     test("previous path sp", [s("remember_root"), s("write_file", name="b.txt", text="b")], faults=["second_process"],
+          env={"FX_ROOT_STATE": "@@STATE@@/root.txt"}),
+     **failed(variants={"second_process": "FAIL"}, must=[fail("processes disagree", "second_process")]))
+# stop-reason allowlist (§16.2)
+b2("t12_context_window_exceeded", "an Anthropic stop_reason not on the allowlist (model_context_window_exceeded)",
+   [{"text": "too long", "stop": "model_context_window_exceeded"}], "the model stopped: model_context_window_exceeded", reqs=1)
+b2("t13_stop_reason_null", "an Anthropic reply with stop_reason null is not finished", [{"text": "hm", "stop": None}],
+   "the model stopped", reqs=1)
+for st in ("failed", "cancelled", "in_progress"):
+    b2(f"t14_openai_status_{st}", f"OpenAI status {st!r} is not finished", [{"text": "x", "status": st}],
+       "the model stopped", model=MODEL_TO, reqs=1)
+b2("t15_refusal_with_call", "OpenAI refusal item next to a function call: ERROR refused, the call is never sent",
+   [{"calls": [{"name": "write_file", "args": {"name": "c.txt", "text": "x"}}], "text": "no", "stop": "refusal"}],
+   "the model refused to answer, so there is nothing to check", model=MODEL_TO, reqs=1, made=0, sent=0,
+   world="'c.txt' not in after.files")
+# totals and not-run under the cost cap (§16.6)
+CAP_RUN = [{"calls": [{"name": "write_file", "args": {"name": "b.txt", "text": "x"}}]},
+           {"calls": [{"name": "read_file", "args": {"name": "b.txt"}}]},
+           {"text": "done", "usage": {"input": 100000, "output": 10}}]
+CAP_MODEL = {"provider": "anthropic_messages", "name": "columbug-test-model", "max_tokens": 100,
+             "price_per_mtok": {"input": 10, "output": 10}}
+case("k12_cap_with_replays", "attack", "§16.6, §16.3",
+     "the cap stops baseline repeat 4; replays 1–3 run at $0 and pass; replay 4 has no baseline to replay (ERROR)",
+     test("cap replays", None, prompt="Save.", model=CAP_MODEL, faults=["session_per_call"], repeat=4),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "2.5"], fake_provider=CAP_RUN, fake_requests=9,
+     exit=2, must=[out(r"Stopped early: cost cap \$2\.50? reached\.", regex=True),
+                   err("baseline run did not finish; nothing to replay", "session_per_call")],
+     totals_json={"pass": 6, "fail": 0, "error": 1, "not_run": 1})
+case("k13_cap_with_fail", "attack", "§16.6", "a capped variant that also FAILs: exit 1 (FAIL beats the cap's exit 2)",
+     test("cap fail", None, prompt="Save.", model=CAP_MODEL, repeat=4),
+     argv=["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "2.5"],
+     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "done", "usage": {"input": 100000, "output": 10}}],
+     fake_requests=6, exit=1, must=[out(r"Stopped early: cost cap \$2\.50? reached\.", regex=True)],
+     totals_json={"fail": 3, "not_run": 1, "pass": 0})
+case("k14_variants_skipped_total", "attack", "§16.6", "--faults all on a 1-call script: totals count 3 variants skipped, 0 not run",
+     test("variants skipped", [s("write_file", name="b.txt", text="b")]), argv=["run", "t.columbug.yaml", "--faults", "all"],
+     **passed(totals_json={"variants_skipped": 3, "not_run": 0, "pass": 2}))
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",

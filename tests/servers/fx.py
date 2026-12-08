@@ -855,6 +855,8 @@ def where_am_i(form: str = "raw") -> str:
         "raw": sb, "twin": twin, "uri": _uri(sb) + "/a.txt",
         "json": json.dumps({"root": sb + "/a.txt"}).replace("/", "\\/"),
         "home": home + "/.cache/qa", "tmp": tmp.rstrip("/") + "/scratch.txt", "sibling": sb + "2",
+        # every §16.4 boundary after the path, then one non-boundary (letter) that must stay raw
+        "bounds": f'{sb}?q {sb}#f {sb}\\w "{sb}" {sb}/z {sb}\t{sb}' + f" {sb}x",
     }
     if form == "all":
         return "\n".join(f"{k}: {v}" for k, v in out.items() if k != "sibling")
@@ -876,6 +878,13 @@ def remember_root() -> str:
     if not st.exists():
         st.write_text(str(SB))
     return st.read_text()
+
+
+@app.tool(annotations=W)
+def persist_root(name: str = "root.txt") -> str:
+    """Writes remember_root()'s value (possibly ANOTHER run's sandbox path) into the world."""
+    p(name).write_text(remember_root() + "\n")
+    return "saved"
 
 
 _MEMP: dict[str, str] = {}

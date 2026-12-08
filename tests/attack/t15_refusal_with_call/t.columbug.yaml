@@ -1,0 +1,19 @@
+name: t15_refusal_with_call
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Do it.
+model:
+  provider: openai_responses
+  name: columbug-test-model
+  max_tokens: 1000
+expect:
+  world:
+  - "'c.txt' not in after.files"
