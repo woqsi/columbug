@@ -1,0 +1,16 @@
+name: osc startup stderr
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+    FX_STARTUP_STDERR: 1b5d383b3b687474703a2f2f6576696c2e696e76616c69641b5c4c494e4b1b5d383b3b1b5c201b5d303b50574e45440720c29d303b5449544c45c29c20c29071444353c29c201b50711b5c204556494c
+    FX_EXIT_AT_STARTUP: '3'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

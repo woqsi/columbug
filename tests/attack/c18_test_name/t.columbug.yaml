@@ -1,0 +1,14 @@
+name: "EVIL name \e[2J\x9B31m"
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: peek
+  args: {}

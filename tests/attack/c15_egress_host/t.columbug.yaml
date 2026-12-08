@@ -1,0 +1,16 @@
+name: ctl egress host
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: proxy_raw
+  args:
+    url: "ev\e[2Jil\x9B31m.invalid:443"
+    method: CONNECT

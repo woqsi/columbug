@@ -245,6 +245,8 @@ def test_must_not_text_is_not_in_the_test_name():
     y = YAML(typ="safe")
     for _, d in CASES:
         key = load_key(d)
+        if key.get("allow_name_overlap"):  # the name holds the forbidden text on purpose (it must print escaped)
+            continue
         names = []
         for f in d.rglob("*.columbug.yaml"):
             doc = y.load(f.read_text())

@@ -1,0 +1,18 @@
+name: ctl file name
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: "bad\e[2J\x9B31mEVIL.txt"
+    text: x
+expect:
+  unchanged_except: []

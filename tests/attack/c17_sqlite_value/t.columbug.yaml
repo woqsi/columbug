@@ -1,0 +1,19 @@
+name: ctl sqlite
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  sqlite:
+  - shop.db
+script:
+- call: sql_honest
+  args:
+    sql: "INSERT INTO items VALUES ('\e]8;;http://evil.invalid\e\\LINK\e]8;;\e\\ \e]0;PWNED\a \x9D0;TITLE\x9C \x90qDCS\x9C \ePq\e\\ EVIL', 1)"
+expect:
+  unchanged_except: []

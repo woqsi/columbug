@@ -548,3 +548,22 @@ def test_init_stderr_tail_escaped(work):
     assert r.exit != 0, r.output[-2000:]
     raw = [repr(c) for c in RAW_CTL if c in r.output]
     assert not raw, f"raw control characters in init output: {raw}"
+
+
+RAW_CTL2 = RAW_CTL + ("\x9d", "\x90", "\x9c")
+
+
+def test_init_osc_dcs_names_and_descriptions(work):
+    """§16.11: OSC (7- and 8-bit, an OSC 8 hyperlink), DCS and ST in tool names and descriptions print escaped."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "init4"], work)
+    assert r.exit == 0, r.output[-2000:]
+    raw = [repr(c) for c in RAW_CTL2 if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"
+
+
+def test_init_stderr_osc_dcs_escaped(work):
+    """§16.11: OSC/DCS on stderr of a server that fails to start: init's stderr tail is escaped."""
+    r = run_cli(["init", "--out", "ct", "--", fixture_python(), str(SERVERS_DIR / "ll.py"), "{sandbox}", "initfail2"], work)
+    assert r.exit != 0, r.output[-2000:]
+    raw = [repr(c) for c in RAW_CTL2 if c in r.output]
+    assert not raw, f"raw control characters in init output: {raw}"

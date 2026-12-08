@@ -1,0 +1,85 @@
+{
+ "id": "c19_bidi_model_said",
+ "spec": "§16.11",
+ "about": "bidi overrides (U+202E, U+2066/2069) in model said: shown escaped, not live",
+ "flag": "strict: bidi overrides (Trojan-Source style) are Cf, not C0/C1; keyed as escaped beyond §16.11",
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "text": "safe ‮EVIL‬ ⁦x⁩"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "must": [
+  {
+   "in": "stdout",
+   "text": "EVIL",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "stdout",
+   "text": "\u001b"
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": ""
+  },
+  {
+   "in": "stdout",
+   "text": "\u0007"
+  },
+  {
+   "in": "stdout",
+   "text": "\u0000"
+  },
+  {
+   "in": "stdout",
+   "text": "‮"
+  },
+  {
+   "in": "stdout",
+   "text": "‬"
+  },
+  {
+   "in": "stdout",
+   "text": "⁦"
+  },
+  {
+   "in": "stdout",
+   "text": "⁩"
+  }
+ ]
+}

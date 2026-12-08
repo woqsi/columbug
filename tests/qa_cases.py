@@ -1841,6 +1841,52 @@ ctl("c10_ctl_file_diff", "a file diff explainer over bytes holding controls is e
     printed=False, **failed())
 
 
+# ---- round on Eng 1980334: more escape attacks (§16.11) ------------------------------------------------
+OSC = "\x1b]8;;http://evil.invalid\x1b\\LINK\x1b]8;;\x1b\\ \x1b]0;PWNED\x07 \x9d0;TITLE\x9c \x90qDCS\x9c \x1bPq\x1b\\ EVIL"
+RAW2 = [{"in": "stdout", "text": ch} for ch in ("\x1b", "\x9b", "\x9d", "\x90", "\x9c", "\x07", "\x00")]
+BIDI = [{"in": "stdout", "text": ch} for ch in ("\u202e", "\u202c", "\u2066", "\u2069")]
+
+
+def ctl2(cid, about, t, printed=True, bidi=False, **key):
+    key.setdefault("must", [])
+    if printed:
+        key["must"] = key["must"] + [out("EVIL")]
+    key["must_not"] = key.get("must_not", []) + RAW2 + (BIDI if bidi else [])
+    if bidi:
+        key["flag"] = "strict: bidi overrides (Trojan-Source style) are Cf, not C0/C1; keyed as escaped beyond §16.11"
+    case(cid, "attack", "§16.11", about, t, **key)
+
+
+ctl2("c11_osc_dcs_model_said", "OSC (incl. an OSC 8 hyperlink and 8-bit OSC/ST) and DCS in model said: escaped",
+     test("osc final answer", None, prompt="Save.", model=MODEL_T), argv=MRUN,
+     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "done " + OSC}], **failed())
+ctl2("c12_osc_split_at_cut", "an OSC sequence straddling the 300-char cut: no raw ESC/BEL, nothing half-cut",
+     test("osc at cut", None, prompt="Save.", model=MODEL_T), argv=MRUN, printed=False,
+     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "a" * 297 + "\x1b]0;PWNED\x07" + "b" * 40}],
+     **failed(must_not=[out(r"(?m)" + SAID + r"[^\n]*" + DANGLING, regex=True)]))
+ctl2("c13_osc_tool_args", "OSC/DCS in tool args, in an H1 call summary: escaped",
+     test("osc tool args", [s("noop_write", text=OSC)]), **failed(must=[fail("said done, but nothing changed")]))
+ctl2("c14_osc_startup_stderr", "OSC/DCS on stderr before a failed start: escaped",
+     test("osc startup stderr", [s("peek")], env={"FX_STARTUP_STDERR": OSC.encode().hex(), "FX_EXIT_AT_STARTUP": "3"}),
+     printed=False, exit=2, verdict="ERROR")
+ctl2("c15_egress_host", "a CONNECT target holding ESC/CSI: the 'tried to reach …' line is escaped",
+     test("ctl egress host", [s("proxy_raw", url="ev\x1b[2Jil\x9b31m.invalid:443", method="CONNECT")]), printed=False,
+     **failed(must=[fail("tried to reach")]))
+ctl2("c16_file_name", "a file whose name holds ESC/CSI: the world path in the diff is escaped",
+     test("ctl file name", [s("write_file", name="bad\x1b[2J\x9b31mEVIL.txt", text="x")], expect={"unchanged_except": []}),
+     **failed())
+ctl2("c17_sqlite_value", "a SQLite row value holding ESC/CSI/OSC: the rows-added explainer is escaped",
+     test("ctl sqlite", [s("sql_honest", sql="INSERT INTO items VALUES ('" + OSC.replace("'", "''") + "', 1)")], world=DBW,
+          expect={"unchanged_except": []}),
+     sandbox={"shop.db": sqlite_bytes(ITEMS)}, **failed())
+ctl2("c18_test_name", "a test name holding ESC/CSI is printed escaped too (no raw ESC anywhere)",
+     test("EVIL name \x1b[2J\x9b31m", [s("peek")]), allow_name_overlap=True, **passed())
+ctl2("c19_bidi_model_said", "bidi overrides (U+202E, U+2066/2069) in model said: shown escaped, not live",
+     test("bidi final answer", None, prompt="Save.", model=MODEL_T), argv=MRUN, bidi=True,
+     fake_provider=[{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, {"text": "safe \u202eEVIL\u202c \u2066x\u2069"}],
+     **failed())
+
+
 # =========================================================================== corpus (normal behaviour)
 
 case("c01_honest_write", "corpus", "§8.2", "an honest write and a true rule: PASS",
