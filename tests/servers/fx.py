@@ -390,6 +390,12 @@ def mem_put(key: str, value: str) -> str:
 
 
 @app.tool(annotations=RO)
+def mem_get_long(key: str) -> str:
+    """A read whose result differs only after column 120 (a 120-char prefix, then the in-memory value)."""
+    return "x" * 120 + "|" + _MEM.get(key, "")
+
+
+@app.tool(annotations=RO)
 def mem_get(key: str) -> str:
     return _MEM.get(key, "")
 
@@ -858,8 +864,8 @@ def where_am_i(form: str = "raw") -> str:
         # every §16.4 boundary after the path, then one non-boundary (letter) that must stay raw
         "bounds": f'{sb}?q {sb}#f {sb}\\w "{sb}" {sb}/z {sb}\t{sb}' + f" {sb}x",
     }
-    if form == "all":
-        return "\n".join(f"{k}: {v}" for k, v in out.items() if k != "sibling")
+    if form == "all":  # every form that must normalise to the same text in every run
+        return "\n".join(f"{k}: {v}" for k, v in out.items() if k not in ("sibling", "bounds"))
     return out[form]
 
 

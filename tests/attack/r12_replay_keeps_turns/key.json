@@ -11,37 +11,41 @@
   "--max-usd",
   "5"
  ],
- "fake_provider": [
-  {
-   "calls": [
+ "fake_provider": {
+  "per_run": [
+   [
     {
-     "name": "write_file",
-     "args": {
-      "name": "b.txt",
-      "text": "hi"
-     }
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    },
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "c.txt",
+        "text": "c"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
     }
    ]
-  },
-  {
-   "text": "done"
-  },
-  {
-   "calls": [
-    {
-     "name": "write_file",
-     "args": {
-      "name": "c.txt",
-      "text": "c"
-     }
-    }
-   ]
-  },
-  {
-   "text": "done"
-  }
- ],
- "fake_requests_min": 4,
+  ]
+ },
+ "fake_requests": 4,
  "variants": {
   "session_per_call": "PASS"
  },

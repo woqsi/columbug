@@ -1549,8 +1549,9 @@ case("k11_model_said_not_on_pass", "attack", "§16.8", "'model said' is not prin
 # replay ordering and exclusions (§16.3)
 case("r12_replay_keeps_turns", "attack", "§16.3", "a 2-turn prompt: the replay keeps each call's turn number and order",
      test("replay turns", None, prompt=["Save b.", "Now save c."], model=MODEL_T, faults=["session_per_call"]),
-     argv=MRUN, fake_provider=[WRITE_CALL, DONE, {"calls": [{"name": "write_file", "args": {"name": "c.txt", "text": "c"}}]}, DONE],
-     fake_requests_min=4,
+     # per_run wraps the script so text replies carry a step marker; a plain text reply has no id to count turns by
+     argv=MRUN, fake_provider={"per_run": [[WRITE_CALL, DONE, {"calls": [{"name": "write_file", "args": {"name": "c.txt", "text": "c"}}]}, DONE]]},
+     fake_requests=4,
      **passed(variants={"session_per_call": "PASS"},
               calls={"session_per_call": [{"count": 2}, {"index": 0, "field": "turn", "equals": 1},
                                           {"index": 1, "field": "turn", "equals": 2},
@@ -1628,6 +1629,13 @@ case("k13_cap_with_fail", "attack", "§16.6", "a capped variant that also FAILs:
 case("k14_variants_skipped_total", "attack", "§16.6", "--faults all on a 1-call script: totals count 3 variants skipped, 0 not run",
      test("variants skipped", [s("write_file", name="b.txt", text="b")]), argv=["run", "t.columbug.yaml", "--faults", "all"],
      **passed(totals_json={"variants_skipped": 3, "not_run": 0, "pass": 2}))
+
+
+case("e08_read_diff_window", "attack", "§7.1, §8.3, §16.5",
+     "a read result that differs only after column 120 across runs: the FAIL's explainer shows the difference",
+     test("read window", [s("mem_put", key="k", value="VAL-ONE"), s("mem_get_long", key="k")], faults=["session_per_call"]),
+     **failed(variants={"session_per_call": "FAIL"},
+              must=[fail("state lost between sessions", "session_per_call"), fail("VAL-ONE", "session_per_call")]))
 
 
 # =========================================================================== corpus (normal behaviour)
