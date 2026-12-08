@@ -98,12 +98,14 @@ def _arg_value(v: Any) -> str:
 
 
 def args_summary(args: Any) -> str:
+    """`key="value", n=1` for messages: escaped first, then cut to 60 characters on whole escapes (§16.12)."""
+    from columbug.textsafe import cut_escaped, escape
+
     if isinstance(args, dict):
-        s = ", ".join(f"{k}={_arg_value(v)}" for k, v in args.items())
+        s = ", ".join(f"{escape(str(k))}={escape(_arg_value(v))}" for k, v in args.items())
     else:
-        s = str(args)
-    s = s.replace("\n", "\\n")
-    return s if len(s) <= 60 else s[:59] + "…"
+        s = escape(str(args))
+    return cut_escaped(s, 60)
 
 
 @dataclass

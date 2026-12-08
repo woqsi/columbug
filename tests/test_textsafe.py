@@ -24,7 +24,7 @@ def test_escape_helper():
     out = escape(s)
     assert out == "\\x1b[2J\\u009b31m\\tA\\r\\nB\\u2028C\\u0085D\\x7f"
     assert clean(out) and "\n" not in out
-    assert escape_cut("x" * 298 + "\x9b", 300) == "x" * 298 + "…"
+    assert escape_cut("x" * 298 + "\x9b", 300) == "x" * 297 + "…"  # the "…" counts toward the limit (§16.12)
 
 
 def _hostile_test(make, extra=""):
@@ -79,3 +79,30 @@ def test_provider_error_text_is_escaped(make, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "the model provider answered with an error: 404 bad \\x1b[2J" in out and clean(out)
     srv.shutdown()
+
+
+def test_bidi_controls_are_escaped():
+    """§16.12: U+200E, U+200F, U+202A-202E and U+2066-2069."""
+    bidi = "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+    out = escape("a" + bidi + "b")
+    assert not any(ch in out for ch in bidi)
+    assert out == "a\\u200e\\u200f\\u202a\\u202b\\u202c\\u202d\\u202e\\u2066\\u2067\\u2068\\u2069b"
+
+
+def test_summaries_are_cut_after_escaping_never_inside_an_escape():
+    """§16.12: the args summary (60), the model said text (300) and any cut_escaped text keep escapes whole."""
+    import re
+
+    from columbug.runner import args_summary
+    from columbug.textsafe import cut_escaped
+
+    half = re.compile(r"\\(?:x[0-9a-fA-F]?|u[0-9a-fA-F]{0,3})…$")
+    for n in range(40, 62):
+        s = args_summary({"path": "a" * n + "\x1b[2J\u202e\x9b" + "tail" * 10})
+        assert len(s) <= 60 and not half.search(s), s
+        assert clean(s) and "\u202e" not in s
+    for n in range(280, 300):
+        s = escape_cut("y" * n + "\u2028\x1b" * 10, 300)
+        assert len(s.encode()) <= 300 and not half.search(s), s
+    assert cut_escaped("ab\\u001bcd", 5) == "ab…"
+    assert cut_escaped("é" * 10, 7, unit="bytes") == "éé…"
