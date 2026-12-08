@@ -230,18 +230,20 @@ def _read_results(spec: Spec, res: RunResult) -> list[tuple]:
     return out
 
 
-def _cut(s: str, n: int = 80) -> str:
-    r = repr(s)
-    return r if len(r) <= n else r[: n - 1] + "…"
+def compare_reads(spec: Spec, base: RunResult, res: RunResult) -> list[tuple[str, int, list[str]]]:
+    """(where, column, [baseline line, this-run line]) for each read whose text differs from the baseline.
 
+    Both sides show the §16.5 window around the first differing column, so a difference past
+    column 80 is never hidden.
+    """
+    from columbug.explain import _window
 
-def compare_reads(spec: Spec, base: RunResult, res: RunResult) -> list[tuple[str, list[str]]]:
-    """(where, [baseline line, this-run line]) for each read call whose text differs from the baseline."""
     a, b = _read_results(spec, base), _read_results(spec, res)
     out = []
     for x, y in zip(a, b):
         if x[0] == y[0] and x[1] == y[1] and x[2] != y[2]:
-            out.append((y[3].ref(), [f"  baseline: {_cut(x[2])}", f"  this run: {_cut(y[2])}"]))
+            col, wx, wy = _window(x[2], y[2])
+            out.append((y[3].ref(), col, [f"  baseline: {wx}", f"  this run: {wy}"]))
     return out
 
 
@@ -470,5 +472,6 @@ def _compare(spec: Spec, fault: str, res: RunResult, base: RunResult | None, ser
     world = [] if grouped else compare_world(spec, ref, res)
     if world:
         res.fail(f"{key}: the final data differs from the baseline run", world + why)
-    for where, lines in compare_reads(spec, ref, res):
-        res.fail(f"{key}: {where} returned different text than in the baseline run", lines + why)
+    for where, col, lines in compare_reads(spec, ref, res):
+        res.fail(f"{key}: {where} returned different text than in the baseline run (first difference at column {col})",
+                 lines + why)

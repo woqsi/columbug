@@ -249,3 +249,16 @@ def test_no_annotation_notes_are_grouped_per_tool(make):
     notes = [m for m in messages(tr, level="note") if "has no annotations" in m]
     assert len(notes) == 1
     assert notes[0].startswith('step 1 / call #1 noop_bare(name="n0") and 5 more calls (steps 2, 3, 4 and 2 more): noop_bare said done')
+
+
+def test_read_difference_past_column_80_is_windowed(make):
+    body = ("name: w\nworld: {files: .}\nscript:\n  - call: remember\n    args: {item: hello}\n    no_change: true\n"
+            "  - call: recall_long\n    args: {}\nfaults: [session_per_call]\n")
+    tr = run(make(body))
+    v = next(v for v in tr.variants if v.name == "session_per_call")
+    m = next(m for r in v.runs for m in r.messages if m.text.startswith("state lost between sessions"))
+    assert m.text.endswith("returned different text than in the baseline run (first difference at column 102)")
+    base, this = m.detail[0], m.detail[1]
+    assert base.startswith("  baseline: …'") and this.startswith("  this run: …'")
+    assert "hello" in base and "hello" not in this  # the difference is visible, not cut away
+    assert base != this

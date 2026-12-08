@@ -117,6 +117,12 @@ def recall() -> str:
     return json.dumps(MEMORY)
 
 
+@app.tool(annotations=RO)
+def recall_long() -> str:
+    """A long read whose only difference sits past column 80."""
+    return "x" * 100 + json.dumps(MEMORY)
+
+
 @app.tool(annotations=RW)
 def bump() -> str:
     global COUNTER_AT_START
