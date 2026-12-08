@@ -123,3 +123,17 @@ def test_cut_utf8():
     s = "é" * 2000
     c = cut_utf8(s, 2047)
     assert len(c.encode()) <= 2047 and c == "é" * 1023
+
+
+def test_reencode_and_window_explainers():
+    lat = "Menu\nCafé 3.00\nCrème brûlée 4.00\n"
+    assert explain_bytes(lat.encode("latin-1"), lat.encode("utf-8")) == ["re-encoded Latin-1 → UTF-8 (content otherwise equal)"]
+    cp = "Quote “x”\n"
+    assert explain_bytes(cp.encode("cp1252"), cp.encode("utf-8")) == ["re-encoded cp1252 → UTF-8 (content otherwise equal)"]
+    out = explain_bytes(lat.encode("latin-1"), lat.replace("3.00", "3.50").encode("utf-8"))
+    assert out[0] == "was not valid UTF-8 before and is valid UTF-8 now (the text was re-encoded)"
+    assert out[1].startswith("first other difference at line 2, column 8: 'Café 3.00\\n'")
+    assert "b'" not in " ".join(out)  # str reprs only, never the whole file as bytes
+    a = ("x" * 90 + "old fact\n").encode()
+    line = explain_bytes(a, a.replace(b"old", b"new"))[0]
+    assert line.startswith("first other difference at line 1, column 91: …'") and "old fact" in line and "new fact" in line

@@ -44,22 +44,76 @@ def _norm(line: bytes) -> bytes:
     return line.decode("utf-8", "replace").encode("utf-8")
 
 
+WINDOW = 80
+LEAD = 20
+
+
+def _valid_utf8(b: bytes) -> bool:
+    try:
+        b.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
+def _shown(line: str) -> str:
+    """A decoded line for display: bytes that weren't UTF-8 show as \\xNN, never as a bytes repr."""
+    return line.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+
+
+def _window(x: str, y: str) -> tuple[int, str, str]:
+    """(1-based column of the first difference, left side, right side), both cut to the same window (§16.5)."""
+    c = 0
+    while c < len(x) and c < len(y) and x[c] == y[c]:
+        c += 1
+    start = max(0, c - LEAD)
+
+    def cut(s: str) -> str:
+        w = s[start:start + WINDOW]
+        return ("…" if start > 0 else "") + repr(w) + ("…" if start + WINDOW < len(s) else "")
+
+    return c + 1, cut(x), cut(y)
+
+
 def explain_bytes(a: bytes, b: bytes) -> list[str]:
-    """Every category that applies, in order: line endings, U+FFFD, first other difference."""
-    la, lb = a.split(b"\n"), b.split(b"\n")
-    # Display versions keep each line's own terminator, so '…\n' and '…\r\n' read as they are on disk.
-    da = [x + b"\n" for x in la[:-1]] + [la[-1]]
-    db = [x + b"\n" for x in lb[:-1]] + [lb[-1]]
-    sm = difflib.SequenceMatcher(None, [_norm(x) for x in la], [_norm(x) for x in lb], autojunk=False)
+    """Every category that applies, in order: re-encoding, line endings, U+FFFD, first other difference (§8.3, §16.5)."""
+    if not _valid_utf8(a) and _valid_utf8(b):
+        for name, enc in (("Latin-1", "latin-1"), ("cp1252", "cp1252")):
+            try:
+                if a.decode(enc).encode("utf-8") == b:
+                    return [f"re-encoded {name} → UTF-8 (content otherwise equal)"]
+            except UnicodeDecodeError:
+                continue
+        lines, fffd_found = _analyse(a, b, "utf-8")
+        if fffd_found:  # bytes replaced by U+FFFD is its own, more exact, explanation
+            return lines
+        lines, _ = _analyse(a, b, "latin-1")
+        return ["was not valid UTF-8 before and is valid UTF-8 now (the text was re-encoded)"] + [x for x in lines if x != "changed"]
+    return _analyse(a, b, "utf-8")[0]
+
+
+def _analyse(a: bytes, b: bytes, a_enc: str) -> tuple[list[str], bool]:
+    out: list[str] = []
+    raw_a, raw_b = a.split(b"\n"), b.split(b"\n")
+    ta = [x.decode(a_enc, "surrogateescape") for x in raw_a]
+    tb = [x.decode("utf-8", "surrogateescape") for x in raw_b]
+
+    def key(t: str) -> str:
+        return t.rstrip("\r").encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+    # Display lines keep their own terminator, so '…\n' and '…\r\n' read as they are on disk.
+    da = [_shown(t) + "\n" for t in ta[:-1]] + [_shown(ta[-1])]
+    db = [_shown(t) + "\n" for t in tb[:-1]] + [_shown(tb[-1])]
+    sm = difflib.SequenceMatcher(None, [key(t) for t in ta], [key(t) for t in tb], autojunk=False)
     crlf_to_lf: list[int] = []
     lf_to_crlf: list[int] = []
     fffd: list[int] = []
-    other: tuple[int, bytes, bytes] | None = None
+    other: tuple[int, str, str] | None = None
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
             for k in range(i2 - i1):
-                x, y = la[i1 + k], lb[j1 + k]
-                if x == y:
+                x, y = raw_a[i1 + k], raw_b[j1 + k]
+                if x == y and a_enc == "utf-8":
                     continue
                 xs, ys = x.endswith(b"\r"), y.endswith(b"\r")
                 if xs and not ys:
@@ -67,20 +121,13 @@ def explain_bytes(a: bytes, b: bytes) -> list[str]:
                 elif ys and not xs:
                     lf_to_crlf.append(i1 + k + 1)
                 xc, yc = x.rstrip(b"\r"), y.rstrip(b"\r")
-                if xc != yc:
-                    try:
-                        xc.decode("utf-8")
-                        valid = True
-                    except UnicodeDecodeError:
-                        valid = False
-                    if not valid and yc == xc.decode("utf-8", "replace").encode("utf-8"):
+                if a_enc == "utf-8" and xc != yc:
+                    if not _valid_utf8(xc) and yc == xc.decode("utf-8", "replace").encode("utf-8"):
                         fffd.append(i1 + k + 1)
                     elif other is None:
                         other = (i1 + k + 1, da[i1 + k], db[j1 + k])
         elif other is None:
-            line = i1 + 1
-            other = (line, b"".join(da[i1:i2]), b"".join(db[j1:j2]))
-    out: list[str] = []
+            other = (i1 + 1, da[i1] if i2 > i1 else "", db[j1] if j2 > j1 else "")
     if crlf_to_lf and lf_to_crlf:
         out.append(f"line endings changed (mixed) {_on_lines(crlf_to_lf + lf_to_crlf)}")
     elif crlf_to_lf:
@@ -91,10 +138,11 @@ def explain_bytes(a: bytes, b: bytes) -> list[str]:
         out.append(f"bytes that were not valid UTF-8 were replaced (U+FFFD) {_on_lines(fffd)}")
     if other is not None:
         n, x, y = other
-        out.append(f"first other difference at line {n}: {_cut(x)} → {_cut(y)}")
+        col, wx, wy = _window(x, y)
+        out.append(f"first other difference at line {n}, column {col}: {wx} → {wy}")
     if not out:
         out.append("changed")
-    return out
+    return out, bool(fffd)
 
 
 def _row_json(row: Any) -> str:
