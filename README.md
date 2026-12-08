@@ -334,7 +334,7 @@ expect:
 ```text
 {"columbug", "driver", "limits": [str], "tests": [...], "totals": {...}, "spend_usd": float|null,
  "pricing": {"date", "models": {<name>: {"input", "output", "source": "table"|"override"}}}}
-test:    {"name", "file", "verdict": "pass"|"fail"|"error"|"skipped", "variants": [...]}
+test:    {"name", "file", "verdict": "pass"|"fail"|"error"|"not_run"|"skipped", "variants": [...]}
 variant: {"name": "baseline"|<fault>, "description", "verdict", "skipped_reason", "passed", "runs_total", "not_run",
           "not_run_reasons": ["cost cap"|"not applicable"], "pass_hat_k", "replay": true (model-run replays only), "runs": [...]}
 run:     {"repeat", "verdict": "pass"|"fail"|"error"|"not_run", "not_run_reason", "messages": [{"level": "fail"|"error"|"note", "text"}],
