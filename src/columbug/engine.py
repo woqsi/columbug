@@ -212,11 +212,9 @@ def finalize(res: RunResult) -> None:
     res.model_text = [n.text(t) for t in res.model_text]
     final = res.final_answer
     if final:
-        from columbug.report import cut_utf8, safe
+        from columbug.report import one_line, safe
 
-        text = n.text(final).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n")  # §16.10: one line
-        cut = cut_utf8(text, 300)
-        res.model_final_text = safe(cut + ("…" if len(cut) < len(text) else ""))
+        res.model_final_text = safe(one_line(n.text(final), 300))  # §16.10: one line, cut at 300
 
 
 def _read_results(spec: Spec, res: RunResult) -> list[tuple]:

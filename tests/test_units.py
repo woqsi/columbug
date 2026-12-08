@@ -137,3 +137,16 @@ def test_reencode_and_window_explainers():
     a = ("x" * 90 + "old fact\n").encode()
     line = explain_bytes(a, a.replace(b"old", b"new"))[0]
     assert line.startswith("first other difference at line 1, column 91: …'") and "old fact" in line and "new fact" in line
+
+
+def test_one_line_escapes_every_line_break():
+    """k26: every Unicode line break is escaped, and the cut never splits an escape."""
+    from columbug.report import one_line
+
+    s = "a\nb\r\nc\rd\ve\ff\u0085g\u2028h\u2029i\x1cj"
+    out = one_line(s)
+    assert out == "a\\nb\\r\\nc\\rd\\ve\\ff\\u0085g\\u2028h\\u2029i\\x1cj"
+    assert not any(ch in out for ch in "\n\r\v\f\x1c\u0085\u2028\u2029")
+    cut = one_line("x" * 297 + "\u2028tail", 300)
+    assert cut == "x" * 297 + "…"  # the 6-character escape didn't fit, so it isn't half-printed
+    assert one_line("é" * 200, 300).endswith("…") and len(one_line("é" * 200, 300)[:-1].encode()) <= 300

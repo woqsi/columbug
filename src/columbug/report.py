@@ -59,6 +59,37 @@ def safe(s: str) -> str:
     return redact(s)
 
 
+# Every character that some terminal or viewer treats as a line break (k26).
+_LINE_BREAKS = {"\r\n": "\\r\\n", "\n": "\\n", "\r": "\\r", "\v": "\\v", "\f": "\\f",
+                "\x1c": "\\x1c", "\x1d": "\\x1d", "\x1e": "\\x1e",
+                "\u0085": "\\u0085", "\u2028": "\\u2028", "\u2029": "\\u2029"}
+_LINE_BREAK_RX = re.compile("|".join(re.escape(k) for k in sorted(_LINE_BREAKS, key=len, reverse=True)))
+
+
+def one_line(s: str, limit: int | None = None) -> str:
+    """Free text that must print on one line (§16.10): every line break shown as an escape.
+
+    With `limit`, the result is cut to at most that many UTF-8 bytes, never inside an escape or a character,
+    and ends with "…" when it was cut.
+    """
+    if limit is None:
+        return _LINE_BREAK_RX.sub(lambda m: _LINE_BREAKS[m.group(0)], s)
+    out: list[str] = []
+    size = 0
+    i = 0
+    while i < len(s):
+        two = s[i:i + 2]
+        tok = two if two == "\r\n" else s[i]
+        piece = _LINE_BREAKS.get(tok, tok)
+        n = len(piece.encode("utf-8", "surrogatepass"))
+        if size + n > limit:
+            return "".join(out) + "…"
+        out.append(piece)
+        size += n
+        i += len(tok)
+    return "".join(out)
+
+
 def redact(s: str) -> str:
     for name in SECRET_ENV:
         v = os.environ.get(name)
@@ -291,7 +322,7 @@ def _variant_messages(v: VariantResult, quiet: bool, st: Style, baseline_fails: 
     if not quiet:  # PRODUCT 10.10: once per variant, for the first failing model run
         first = next((r for r in v.runs if r.verdict == "FAIL" and r.model_final_text), None)
         if first is not None:
-            out.append(f'    model said (not checked): "{safe(first.model_final_text)}"')
+            out.append(f'    model said (not checked): "{safe(one_line(first.model_final_text))}"')
     return out
 
 
