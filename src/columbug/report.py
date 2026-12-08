@@ -376,7 +376,7 @@ def json_report(results: list[TestResult], driver: str, spend: float | None, pri
                 "verdict": v.verdict.lower().replace(" ", "_"),
                 "skipped_reason": v.skip_reason if v.verdict == "SKIPPED" else None,
                 "passed": v.c,
-                "runs_total": v.n,
+                "runs_total": len(v.runs) if v.verdict != "SKIPPED" else v.n,
                 "not_run": len(v.not_run),
                 "not_run_reasons": v.not_run_reasons,
                 "pass_hat_k": v.pass_hat_k,

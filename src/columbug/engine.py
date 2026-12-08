@@ -21,7 +21,7 @@ REPLAYED = ("session_per_call", "second_process")
 def replay_calls(base: RunResult) -> list[tuple[str, dict, int | None]]:
     """The baseline calls that were really sent, in send order, with their turns (§16.3)."""
     return [(c.tool, c.args, c.turn) for c in base.calls
-            if c.sent and not c.duplicate and c.status not in ("timeout", "closed")]
+            if c.sent and not c.duplicate and not c.unknown and c.status not in ("timeout", "closed")]
 
 
 def replay_driver(calls: list[tuple[str, dict, int | None]], repeat: int):
@@ -72,7 +72,8 @@ class VariantResult:
     @property
     def not_run_text(self) -> str:
         """The reasons as the report prints them (PRODUCT 10.1)."""
-        return ", ".join(dict.fromkeys(("cost cap" if r.cost_capped else (r.skipped or "not applicable")) for r in self.not_run))
+        return ", ".join(dict.fromkeys(("cost cap" if r.cost_capped else
+                                        f"not applicable ({r.skipped})" if r.skipped else "not applicable") for r in self.not_run))
 
     @property
     def verdict(self) -> str:
@@ -81,7 +82,7 @@ class VariantResult:
         if not self.counted:
             if not self.runs or all(r.not_run_reason == "not applicable" for r in self.runs):
                 return "SKIPPED"
-            return "NOT RUN"
+            return "ERROR"  # every run was stopped by the cost cap: exit 2, as for an ERROR (§16.6)
         vs = [r.verdict for r in self.counted]
         return "FAIL" if "FAIL" in vs else "ERROR" if "ERROR" in vs else "PASS"
 
@@ -121,7 +122,7 @@ class TestResult:
         vs = [v.verdict for v in self.variants if v.verdict != "SKIPPED"]
         if not vs:
             return "SKIPPED"
-        for v in ("FAIL", "ERROR", "NOT RUN"):
+        for v in ("FAIL", "ERROR"):
             if v in vs:
                 return v
         return "PASS"

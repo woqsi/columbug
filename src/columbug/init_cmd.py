@@ -235,7 +235,7 @@ def run_init(command: list[str], out: Path) -> int:
         climb = max(x.count("../") for x in rewritten)
         if climb >= 4:
             folder = str(out).rstrip("/") + "/"
-            print(f"Hint: the server path climbs {climb} folders up from {folder}. Move {folder} next to your project, or use "
+            print(f"Hint: the server path climbs {climb} folders up from {folder}. Move {folder} next to the project, or use "
                   "--out with a folder inside it.")
     if attempts:
         first = attempts[0]
