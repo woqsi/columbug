@@ -1,0 +1,75 @@
+# Publish columbug to PyPI with Trusted Publishing (no PyPI token stored). PyPI lists this
+# repository, workflow "publish.yml" and environment "pypi" as the trusted publisher.
+#
+# By hand only: publishing a GitHub release uploads the files attached to it (or, if none are
+# attached, builds the tag), and only if the repository variable MANUAL_RELEASE equals that tag,
+# so one click on a release can never reach PyPI by itself. (woqsi/ops#113)
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ------------------------------------------------------------------ by hand
+  build:
+    if: >-
+      github.repository == 'woqsi/columbug' && github.event_name == 'release' &&
+      vars.MANUAL_RELEASE != '' && vars.MANUAL_RELEASE == github.event.release.tag_name
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Use the files attached to the release, or build the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p dist
+          gh release download "$TAG" --dir dist --pattern '*.whl' --pattern '*.tar.gz' || true
+          if [ -z "$(ls dist)" ]; then
+            python -m pip install build
+            python -m build
+          fi
+          ls -l dist
+      - run: python -m pip install twine && twine check --strict dist/*
+      - name: The tag's source and the files agree on the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          src=$(git show "HEAD:src/columbug/__init__.py" | sed -nE 's/^__version__ = "([^"]+)"/\1/p')
+          test "v${src}" = "$TAG" || { echo "REFUSED: ${TAG} points at source version ${src}" >&2; exit 1; }
+          for f in dist/*; do
+            case "$(basename "$f")" in *"-${TAG#v}-"*|*"-${TAG#v}.tar.gz") ;; *) echo "REFUSED: $f is not ${TAG#v}" >&2; exit 1;; esac
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    if: github.repository == 'woqsi/columbug' && github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/columbug
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://upload.pypi.org/legacy/
