@@ -13,7 +13,7 @@ No `uv` yet? On a Mac: `brew install uv`. On Linux: `curl -LsSf https://astral.s
 This runs a small server we wrote, with two bugs built in, and shows what columbug says:
 
 ```text
-columbug 0.1.0 · driver: scripted
+columbug 0.1.1 · driver: scripted
 
 Limits
   · Network capture sees only traffic that honours proxy settings (not Node before 22.21/24.5, not aiohttp by default, not raw sockets or DNS). It is not a sandbox.
@@ -31,6 +31,7 @@ FAIL  two edits to one file both land
   PASS     baseline    your script, one call at a time  (1 of 1 runs passed)
   FAIL     concurrent  calls in a group sent at the same moment  (0 of 1 runs passed)
     lost write: call #1 reported success, its change is gone
+    columbug ran the group's calls one after another in both orders. Neither gives this run's result.
     The closest correct result is the same calls run one after another: call #1, then call #2.
     This run, compared with that result:
       files/todo.md: first other difference at line 1, column 7: '- buy coffee\n' → '- buy tea\n'
@@ -185,22 +186,22 @@ Checked against each project's public README and npm page on 8 Dec 2026. Check t
 | [MCP Inspector](https://github.com/modelcontextprotocol/inspector) | The official tool for trying a server by hand: list tools, call them, see the replies | 2.18.0 |
 | [MCPJam](https://github.com/MCPJam/inspector) | Chatting with a server across many models, inspecting it, and writing evals; also previews MCP Apps views | 3.28.0 |
 | [MCP conformance tests](https://github.com/modelcontextprotocol/conformance) | Checking an HTTP server against the protocol spec. It does not run stdio servers | 0.1.16 |
-| columbug | Checking what a stdio server did to files and data after each call, and rerunning under simulated host faults | 0.1.0 |
+| columbug | Checking what a stdio server did to files and data after each call, and rerunning under simulated host faults | 0.1.1 |
 
 These tools answer different questions. Use them together.
 
 ## Who it's for
 
-Servers whose state lives in **files or SQLite** that you control, or in a **local fake** that you point the server at. Any language, any stdio server. macOS and Linux. Windows is untested in 0.1.0; use WSL.
+Servers whose state lives in **files or SQLite** that you control, or in a **local fake** that you point the server at. Any language, any stdio server. macOS and Linux. Windows is untested in 0.1.1; use WSL.
 
-**If your server calls a web API**, columbug blocks the call by default and says so. Point the server at a local fake and allow that host with `egress: [127.0.0.1]`, or allow the real host with `egress: [api.example.com]` and accept that columbug can't see what the API did. Servers that mostly wrap a web API are not what 0.1.0 is built for.
+**If your server calls a web API**, columbug blocks the call by default and says so. Point the server at a local fake and allow that host with `egress: [127.0.0.1]`, or allow the real host with `egress: [api.example.com]` and accept that columbug can't see what the API did. Servers that mostly wrap a web API are not what 0.1.1 is built for.
 
 ## What this does not test
 
 - Writes outside the sandbox. columbug only sees the copy of your files it gives the server.
 - Network traffic that ignores proxy settings: raw sockets, DNS, and some HTTP libraries. columbug logs what goes through its proxy. **It is not a sandbox.**
 - How a real host renders anything.
-- HTTP servers. 0.1.0 starts stdio servers only.
+- HTTP servers. 0.1.1 starts stdio servers only.
 - OAuth.
 - What the model says in its final answer.
 - API-wrapping servers without a local fake.
@@ -353,12 +354,8 @@ totals:  {"pass", "fail", "error", "not_run", "variants_skipped", "notes"}   (ex
 
 One JSON object per line: `{"t_ms", "kind", ...}`, where `kind` is one of `start`, `tools_list`, `call`, `result`, `fault`, `settle`, `world_diff`, `egress`, `model_turn`, `stderr`, `exit`.
 
-## About the name
-
-columbug is Columbo plus bug. Like the TV detective, it keeps asking about the one detail the story can't explain.
-
 ## Licence
 
 MIT. Made by [Woq](https://woq.si).
 
-columbug is an independent project by Woq. It is not affiliated with or endorsed by the Model Context Protocol project, Anthropic, or any server it tests. Columbo is a character from a TV series owned by its rights holder. Product names such as ChatGPT, Claude and Cursor belong to their owners and are used only to describe behaviour.
+columbug is an independent project by Woq. It is not affiliated with or endorsed by the Model Context Protocol project, Anthropic, or any server it tests. Product names such as ChatGPT, Claude and Cursor belong to their owners and are used only to describe behaviour.

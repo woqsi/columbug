@@ -118,6 +118,7 @@ class Segment:
     late_ms: int | None = None
     at_once: bool = False
     no_change: bool = False
+    replies: tuple = ()  # a group sent at once: call indices (given order) in the order their replies arrived
 
     @property
     def label(self) -> str:
@@ -476,8 +477,11 @@ class Run:
                  for i in range(len(calls))]
         self.ev("fault", fault=self.variant, step=step.index, calls=len(calls))
 
+        replies: list[int] = []
+
         async def go(i: int) -> None:
             recs[i] = await self.send(conns[i], calls[i][0], calls[i][1], step.index, None)
+            replies.append(i)
 
         async with anyio.create_task_group() as g:
             for i in range(len(calls)):
@@ -495,7 +499,8 @@ class Run:
         if stop:
             raise stop
         after, late = await self.settle()
-        self.add_segment(Segment("group", done, step.index, before, after, late, at_once=True, no_change=step.no_change))
+        self.add_segment(Segment("group", done, step.index, before, after, late, at_once=True, no_change=step.no_change,
+                                 replies=tuple(replies)))
 
     # ---- the run ----------------------------------------------------------------------------
     async def execute(self) -> RunResult:
