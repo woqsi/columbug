@@ -795,3 +795,125 @@ def test_bounds_form_and_persist_root(tmp_path):
             await s.call_tool("persist_root", {})
             assert (sb / "root.txt").read_text() == real + "\n"
     run(go)
+
+
+# ---------------------------------------------------------------- 0.1.1 group fixtures (woqsi/ops#120)
+
+def _seq_calls(landing: str, faulty=None, reply_ms=0):
+    given = "".join(sorted(landing))
+    out = []
+    for x in given:
+        a = {"group": "g", "n": len(given), "rank": landing.index(x), "line": x}
+        if faulty and x in faulty:
+            a["mode"] = faulty[x]
+        if reply_ms:
+            a["reply_ms"] = reply_ms
+        out.append(("seq_append", a))
+    return out
+
+
+@pytest.mark.parametrize("trial", range(5))
+@pytest.mark.parametrize("landing,faulty,want", [
+    ("acbd", None, b"a\nc\nb\nd\n"),
+    ("dcab", None, b"d\nc\na\nb\n"),
+    ("caebd", None, b"c\na\ne\nb\nd\n"),
+    ("bdface", None, b"b\nd\nf\na\nc\ne\n"),
+    ("acbd", {"b": "drop"}, b"a\nc\nd\n"),
+    ("abcd", {"b": "tear"}, b"a\nb" + b"c\n" + b"\nd\n"),
+    ("acbed", {"c": "twice"}, b"a\nc\nc\nb\ne\nd\n"),
+])
+def test_seq_append_lands_in_rank_order(tmp_path, trial, landing, faulty, want):
+    """Concurrent: the file is the landing order (with the fault applied), every call says 'logged'."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            got = await _concurrent(s, _seq_calls(landing, faulty))
+            assert [text(r) for r in got] == ["logged"] * len(landing)
+            assert not any(r.is_error for r in got)
+    run(go)
+    assert (sb / "app.log").read_bytes() == want
+
+
+def test_seq_append_replies_reversed(tmp_path):
+    """reply_ms: the file is the landing order, but the replies come back in reverse rank order."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    done = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(x, args):
+                await s.call_tool("seq_append", args)
+                done.append(x)
+            async with anyio.create_task_group() as tg:
+                for _, a in _seq_calls("bdface", reply_ms=60):
+                    tg.start_soon(one, a["line"], a)
+    run(go)
+    assert (sb / "app.log").read_bytes() == b"b\nd\nf\na\nc\ne\n"
+    assert "".join(done) == "ecafdb"
+
+
+def test_seq_append_serial_is_honest(tmp_path):
+    """Serial calls (any order, any mode): each appends at once; only the first call in a process waits."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            calls = dict((a["line"], a) for _, a in _seq_calls("acbd", {"b": "drop", "c": "tear"}))
+            t = []
+            for x in "dbca":
+                t0 = time.monotonic()
+                assert text(await s.call_tool("seq_append", calls[x])) == "logged"
+                t.append(time.monotonic() - t0)
+            assert t[0] >= 0.9 and max(t[1:]) < 0.5, t
+    run(go)
+    assert (sb / "app.log").read_bytes() == b"d\nb\nc\na\n"
+
+
+def test_create_once(tmp_path):
+    """Concurrent: both say 'created', the later write wins. Serial: the second call is isError, the first stays."""
+    for mode in ("concurrent", "serial"):
+        sb = tmp_path / mode
+        sb.mkdir()
+
+        async def go():
+            async with server(sb) as s:
+                calls = [("create_once", {"name": "x.txt", "text": t}) for t in "ab"]
+                if mode == "concurrent":
+                    got = await _concurrent(s, calls)
+                else:
+                    got = [await s.call_tool(n, a) for n, a in calls]
+                return [(r.is_error, text(r)) for r in got]
+        got = run(go)
+        if mode == "concurrent":
+            assert got == [(False, "created"), (False, "created")]
+            assert (sb / "x.txt").read_bytes() == b"b\n"
+        else:
+            assert got[0] == (False, "created") and got[1][0] is True
+            assert (sb / "x.txt").read_bytes() == b"a\n"
+
+
+def test_occ_append(tmp_path):
+    """Concurrent: the first arrival writes, the rest are isError and change nothing. Serial: all write."""
+    for mode in ("concurrent", "serial"):
+        sb = tmp_path / mode
+        sb.mkdir()
+
+        async def go():
+            async with server(sb) as s:
+                calls = [("occ_append", {"line": x}) for x in "abcd"]
+                if mode == "concurrent":
+                    got = await _concurrent(s, calls)
+                else:
+                    got = [await s.call_tool(n, a) for n, a in calls]
+                return [r.is_error for r in got]
+        got = run(go)
+        if mode == "concurrent":
+            assert got == [False, True, True, True]
+            assert (sb / "app.log").read_bytes() == b"a\n"
+        else:
+            assert got == [False] * 4
+            assert (sb / "app.log").read_bytes() == b"a\nb\nc\nd\n"

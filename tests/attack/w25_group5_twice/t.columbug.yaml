@@ -1,0 +1,47 @@
+name: w25_group5_twice
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 5
+      rank: 0
+      line: a
+  - call: seq_append
+    args:
+      group: g
+      n: 5
+      rank: 2
+      line: b
+  - call: seq_append
+    args:
+      group: g
+      n: 5
+      rank: 1
+      line: c
+      mode: twice
+  - call: seq_append
+    args:
+      group: g
+      n: 5
+      rank: 4
+      line: d
+  - call: seq_append
+    args:
+      group: g
+      n: 5
+      rank: 3
+      line: e
+faults:
+- concurrent
+timeout_s: 60

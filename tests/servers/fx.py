@@ -377,6 +377,108 @@ async def barrier(group: str, n: int) -> str:
     return "met" if _BARRIERS[group] >= n else "alone"
 
 
+# 0.1.1 group cases: a concurrent group that lands in a fixed order, whatever the timing.
+_SEQ: dict[str, dict] = {}
+_SEQ_ALONE = {"on": False}
+
+
+async def _seq_turn(st: dict, rank: int) -> None:
+    while st["next"] != rank or st["hold"] == rank:
+        await asyncio.sleep(0.002)
+
+
+@app.tool(annotations=W)
+async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok", reply_ms: int = 0) -> str:
+    """Appends `line` + LF to app.log. Deterministic under columbug's `concurrent` fault.
+
+    The first call in a process waits up to FX_SEQ_WAIT s (default 1.0) for all n calls of `group`.
+    - All n arrived (the concurrent run): they write strictly in `rank` order (0 first), whatever order
+      they arrived in, so the final file is one fixed serial order.
+    - Not all arrived (a serial run): the process is marked alone, and every call appends at once, honestly.
+    `mode` acts only when all n arrived: ok = honest; drop = says "logged", writes nothing;
+    tear = writes half its line, lets the next rank write, then the rest; twice = writes its line twice.
+    `reply_ms`: after writing, wait (n - 1 - rank) * reply_ms ms, so replies arrive in reverse rank order."""
+    st = _SEQ.setdefault(group, {"arrived": 0, "next": 0, "hold": None, "met": False})
+    st["arrived"] += 1
+    if not _SEQ_ALONE["on"] and not st["met"]:
+        t0 = time.monotonic()
+        wait = float(ENV.get("FX_SEQ_WAIT", "1.0"))
+        while st["arrived"] < n and time.monotonic() - t0 < wait:
+            await asyncio.sleep(0.002)
+        if st["arrived"] >= n:
+            st["met"] = True
+        else:
+            _SEQ_ALONE["on"] = True
+    if _SEQ_ALONE["on"] and st["arrived"] > 1 and not st["met"]:
+        sys.stderr.write(f"FIXTURE seq_append: group {group} arrived together after the wait; timing assumption broken\n")
+        sys.stderr.flush()
+    data = line.encode() + b"\n"
+    if not st["met"]:
+        with open(p("app.log"), "ab") as f:
+            f.write(data)
+        return "logged"
+    await _seq_turn(st, rank)
+    try:
+        with open(p("app.log"), "ab") as f:
+            if mode == "drop":
+                pass
+            elif mode == "twice":
+                f.write(data + data)
+            elif mode == "tear" and rank < n - 1:
+                half = len(data) // 2
+                f.write(data[:half])
+                f.flush()
+                st["hold"] = rank + 2  # rank + 2 waits until this call has written its second half
+                st["next"] = rank + 1
+                while st["next"] != rank + 2:
+                    await asyncio.sleep(0.002)
+                f.write(data[half:])
+                st["hold"] = None
+                return "logged"
+            else:
+                f.write(data)
+    finally:
+        if not (mode == "tear" and rank < n - 1):
+            st["next"] += 1
+    if reply_ms:
+        await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+    return "logged"
+
+
+@app.tool(annotations=W)
+async def create_once(name: str, text: str) -> str:
+    """Create-if-absent with a gap between the check and the write (no lock). Alone, a second call is isError
+    "already exists". Under concurrency every call sees the file absent and reports "created", and the last
+    write wins: the others said created, and their text is gone."""
+    exists = p(name).exists()
+    await asyncio.sleep(float(ENV.get("FX_RACE_DELAY", "0.4")))
+    if exists:
+        raise ToolError(f"{name} already exists")
+    p(name).write_bytes(text.encode() + b"\n")
+    return "created"
+
+
+_OCC = {"busy": False}
+
+
+@app.tool(annotations=W)
+async def occ_append(line: str) -> str:
+    """Honest optimistic lock on app.log. A call that arrives while another occ_append is busy changes nothing and
+    returns isError "conflict, retry". Alone, it appends. So a concurrent group keeps exactly the first arrival's line,
+    and every other call reports an error: a correct server, since a call that returned isError may lose (SPEC 7.1)."""
+    if _OCC["busy"]:
+        await asyncio.sleep(0.05)
+        raise ToolError("conflict, retry")
+    _OCC["busy"] = True
+    try:
+        await asyncio.sleep(0.3)
+        with open(p("app.log"), "ab") as f:
+            f.write(line.encode() + b"\n")
+        return "logged"
+    finally:
+        _OCC["busy"] = False
+
+
 # ----------------------------------------------------------------- memory-only and cached state
 
 _MEM: dict[str, str] = {}

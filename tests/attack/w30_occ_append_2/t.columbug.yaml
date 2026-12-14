@@ -1,0 +1,22 @@
+name: w30_occ_append_2
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: occ_append
+    args:
+      line: a
+  - call: occ_append
+    args:
+      line: b
+faults:
+- concurrent
+timeout_s: 60

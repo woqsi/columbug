@@ -1,0 +1,38 @@
+{
+ "id": "w08_group6_replies_reversed",
+ "spec": "§7.1, #120",
+ "about": "6 honest appends land b d f a c e, replies arrive in the reverse order (so the reply order is not the landing order, and the landing order is past the first 120 lexicographic orders)",
+ "flag": "QA reading: an honest group of 6 must PASS. Under Eng's proposal (120-order cap, reply-order hint) this is ERROR 'lost write not ruled out'. Pending the coordinator's ruling on #120.",
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

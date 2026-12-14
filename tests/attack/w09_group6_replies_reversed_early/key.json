@@ -1,0 +1,38 @@
+{
+ "id": "w09_group6_replies_reversed_early",
+ "spec": "§7.1, #120",
+ "about": "6 honest appends land a f e d b c with replies reversed: the landing order is within the first 120 lexicographic orders: PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

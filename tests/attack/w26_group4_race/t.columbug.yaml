@@ -1,0 +1,29 @@
+name: w26_group4_race
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: add_item
+    args:
+      item: a
+  - call: add_item
+    args:
+      item: b
+  - call: add_item
+    args:
+      item: c
+  - call: add_item
+    args:
+      item: d
+faults:
+- concurrent
+repeat: 3
+timeout_s: 60

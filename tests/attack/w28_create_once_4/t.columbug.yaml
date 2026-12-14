@@ -1,0 +1,32 @@
+name: w28_create_once_4
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: create_once
+    args:
+      name: x.txt
+      text: a
+  - call: create_once
+    args:
+      name: x.txt
+      text: b
+  - call: create_once
+    args:
+      name: x.txt
+      text: c
+  - call: create_once
+    args:
+      name: x.txt
+      text: d
+faults:
+- concurrent
+timeout_s: 60

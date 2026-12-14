@@ -1,0 +1,29 @@
+name: w14_append_group4_repeat5
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: append_log
+    args:
+      line: a
+  - call: append_log
+    args:
+      line: b
+  - call: append_log
+    args:
+      line: c
+  - call: append_log
+    args:
+      line: d
+faults:
+- concurrent
+repeat: 5
+timeout_s: 60

@@ -1,0 +1,44 @@
+{
+ "id": "w14_append_group4_repeat5",
+ "spec": "§7.1, #120",
+ "about": "a26d's four honest appends, 5 repeats: PASS in every run",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "runs": {
+  "concurrent": [
+   5,
+   5
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

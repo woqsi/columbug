@@ -1,0 +1,35 @@
+{
+ "id": "w28_create_once_4",
+ "spec": "§7.1, #120",
+ "about": "4 create-if-absent calls race, all report 'created', the last write wins: FAIL 'lost write'",
+ "flag": "As w27, for a group of 4.",
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "its change is gone",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

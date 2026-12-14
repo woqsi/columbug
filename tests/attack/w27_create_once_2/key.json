@@ -1,0 +1,43 @@
+{
+ "id": "w27_create_once_2",
+ "spec": "§7.1, #120",
+ "about": "2 create-if-absent calls race: both report 'created', the second write wins. The final file equals serial order (b, a), where a is isError, but here a reported success: FAIL 'lost write'",
+ "flag": "QA reading of §7.1: a matching world is not enough when a call that reported success was isError in that serial order. 0.1.0 compares worlds only and PASSES this.",
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "its change is gone",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write: call #1\\b",
+   "regex": true,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

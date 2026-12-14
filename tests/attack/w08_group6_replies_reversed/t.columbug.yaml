@@ -1,0 +1,58 @@
+name: w08_group6_replies_reversed
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 3
+      line: a
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 0
+      line: b
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 4
+      line: c
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 1
+      line: d
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 5
+      line: e
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 2
+      line: f
+      reply_ms: 60
+faults:
+- concurrent
+timeout_s: 60

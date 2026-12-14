@@ -1,0 +1,43 @@
+{
+ "id": "w21_group4_drop_named",
+ "spec": "§7.1, #120",
+ "about": "the same drop: the message names call #2, the call whose line is missing",
+ "flag": "Strict reading of §7.1 'names the call whose effect is missing'. Every serial order differs from this run in the same one path, so a tie broken by 'first tried' names call #1.",
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "its change is gone",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write: call #2\\b",
+   "regex": true,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

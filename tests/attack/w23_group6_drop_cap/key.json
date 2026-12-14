@@ -1,0 +1,35 @@
+{
+ "id": "w23_group6_drop_cap",
+ "spec": "§7.1, #120",
+ "about": "6 appends land b d f a c e, a's line dropped while it reports success. 720 orders, over the cap of 120: ERROR 'lost write not ruled out', never PASS",
+ "flag": "Keyed on Eng's proposal (ERROR exit 2 at the cap). Pending the coordinator's ruling on #120.",
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out",
+   "regex": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

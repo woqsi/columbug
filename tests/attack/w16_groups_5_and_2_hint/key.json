@@ -1,0 +1,38 @@
+{
+ "id": "w16_groups_5_and_2_hint",
+ "spec": "§7.1, #120",
+ "about": "a group of 5 landing c a e b d plus a group of 2 landing b a (240 orders, over the cap): replies come in landing order, so a correct order is found: PASS",
+ "flag": "Relies on the proposal's reply-order hint. Without it, PASS is not guaranteed past the cap.",
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}
