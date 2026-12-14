@@ -1,8 +1,8 @@
 {
  "id": "w16_groups_5_and_2_hint",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "a group of 5 landing c a e b d plus a group of 2 landing b a (240 orders, over the cap): replies come in landing order, so a correct order is found: PASS",
- "flag": "Relies on the proposal's reply-order hint. Without it, PASS is not guaranteed past the cap.",
+ "flag": null,
  "variants": {
   "baseline": "PASS",
   "concurrent": "PASS"

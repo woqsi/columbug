@@ -1,0 +1,59 @@
+name: w31_two_groups3_last_combo
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 3
+      rank: 2
+      line: a
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 3
+      rank: 1
+      line: b
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: g
+      n: 3
+      rank: 0
+      line: c
+      reply_ms: 60
+- group:
+  - call: seq_append
+    args:
+      group: h
+      n: 3
+      rank: 2
+      line: d
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: h
+      n: 3
+      rank: 1
+      line: e
+      reply_ms: 60
+  - call: seq_append
+    args:
+      group: h
+      n: 3
+      rank: 0
+      line: f
+      reply_ms: 60
+faults:
+- concurrent
+timeout_s: 60

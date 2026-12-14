@@ -1,6 +1,6 @@
 {
  "id": "w15_append_group4_second_process",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "four honest appends in a group under second_process, 3 repeats: PASS",
  "flag": null,
  "variants": {

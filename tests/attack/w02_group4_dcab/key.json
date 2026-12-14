@@ -1,6 +1,6 @@
 {
  "id": "w02_group4_dcab",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 honest appends land d c a b (late in lexicographic order, not the reverse): PASS",
  "flag": null,
  "variants": {

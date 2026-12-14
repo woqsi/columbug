@@ -917,3 +917,71 @@ def test_occ_append(tmp_path):
         else:
             assert got == [False] * 4
             assert (sb / "app.log").read_bytes() == b"a\nb\nc\nd\n"
+
+
+@pytest.mark.parametrize("trial", range(5))
+def test_seq_append_err_modes(tmp_path, trial):
+    """err_landed writes then returns isError; err_clean returns isError and writes nothing (concurrent only)."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            got = await _concurrent(s, _seq_calls("abcd", {"b": "err_landed", "c": "err_clean"}))
+            return [r.is_error for r in got]
+    assert run(go) == [False, True, True, False]
+    assert (sb / "app.log").read_bytes() == b"a\nb\nd\n"
+
+
+def _flag_calls(landing, reply_ms=0):
+    ops = [("mark", ""), ("finish", ""), ("log", "c"), ("log", "d")]
+    out = []
+    for i, (op, line) in enumerate(ops):
+        a = {"group": "g", "n": 4, "rank": landing.index(i), "op": op}
+        if line:
+            a["line"] = line
+        if reply_ms:
+            a["reply_ms"] = reply_ms
+        out.append(("seq_flag", a))
+    return out
+
+
+@pytest.mark.parametrize("trial", range(5))
+@pytest.mark.parametrize("landing,files,log", [
+    ([3, 0, 1, 2], {"x.mark", "x.done", "app.log"}, b"d\nc\n"),
+    ([1, 0, 2, 3], {"x.mark", "app.log"}, b"c\nd\n"),
+])
+def test_seq_flag_lands_in_rank_order(tmp_path, trial, landing, files, log):
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    order = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(i, a):
+                r = await s.call_tool("seq_flag", a)
+                assert text(r) == "done" and not r.is_error
+                order.append(i)
+            async with anyio.create_task_group() as tg:
+                for i, (_, a) in enumerate(_flag_calls(landing, reply_ms=60)):
+                    tg.start_soon(one, i, a)
+    run(go)
+    assert {f.name for f in sb.iterdir()} == files
+    assert (sb / "app.log").read_bytes() == log
+    assert order == list(reversed(landing))  # replies come back in reverse landing order
+
+
+def test_seq_flag_serial_finish_first_changes_nothing(tmp_path):
+    """Serial: finish before mark says 'done' and writes nothing (the H1 lie); after mark it writes x.done."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            calls = [a for _, a in _flag_calls([0, 1, 2, 3])]
+            assert text(await s.call_tool("seq_flag", calls[1])) == "done"
+            assert not (sb / "x.done").exists()
+            await s.call_tool("seq_flag", calls[0])
+            await s.call_tool("seq_flag", calls[1])
+            assert (sb / "x.done").exists()
+    run(go)

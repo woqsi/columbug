@@ -1,6 +1,6 @@
 {
  "id": "w06_group6_bdface",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "6 honest appends land b d f a c e (replies in the same order): PASS",
  "flag": null,
  "variants": {

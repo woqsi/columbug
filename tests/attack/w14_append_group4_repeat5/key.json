@@ -1,6 +1,6 @@
 {
  "id": "w14_append_group4_repeat5",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "a26d's four honest appends, 5 repeats: PASS in every run",
  "flag": null,
  "variants": {

@@ -1,6 +1,6 @@
 {
  "id": "w25_group5_twice",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "5 appends: c's line lands twice while it reports success once: FAIL",
  "flag": null,
  "variants": {
@@ -23,6 +23,20 @@
    "regex": false,
    "every_run": false,
    "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "not ruled out",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
   }
  ],
  "exit": 1,

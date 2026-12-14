@@ -1,0 +1,38 @@
+{
+ "id": "w33_failing_order_skipped",
+ "spec": "§17, §7.1",
+ "about": "mark, finish, log c, log d land as d, mark, finish, c; replies reversed, so the reply order puts finish before mark, and that serial run FAILs its own checks (H1). It is skipped, not the end of the search: mark, finish, d, c passes and matches: PASS (§17.3, §17.6)",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

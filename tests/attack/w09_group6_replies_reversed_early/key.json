@@ -1,6 +1,6 @@
 {
  "id": "w09_group6_replies_reversed_early",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "6 honest appends land a f e d b c with replies reversed: the landing order is within the first 120 lexicographic orders: PASS",
  "flag": null,
  "variants": {

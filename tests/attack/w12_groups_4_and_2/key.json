@@ -1,6 +1,6 @@
 {
  "id": "w12_groups_4_and_2",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "a group of 4 landing a c b d, then a group of 2 landing in reverse: 48 orders: PASS",
  "flag": null,
  "variants": {

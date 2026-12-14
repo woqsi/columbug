@@ -1,6 +1,6 @@
 {
  "id": "w05_group5_edcab",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "5 honest appends land e d c a b (second to last in lexicographic order): PASS",
  "flag": null,
  "variants": {

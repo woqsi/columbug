@@ -1,0 +1,46 @@
+name: w33_failing_order_skipped
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 1
+      op: mark
+      reply_ms: 60
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 2
+      op: finish
+      reply_ms: 60
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 3
+      op: log
+      line: c
+      reply_ms: 60
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 0
+      op: log
+      line: d
+      reply_ms: 60
+faults:
+- concurrent
+timeout_s: 60

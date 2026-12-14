@@ -1,8 +1,8 @@
 {
  "id": "w29_occ_append_4",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 appends behind an honest optimistic lock: the first arrival writes, the other 3 return isError 'conflict, retry' and change nothing: PASS (a call that returned isError may lose)",
- "flag": "QA reading of §7.1 'A call that returned isError may lose' when only some calls errored. 0.1.0 exempts only a group where every call errored, and FAILs this.",
+ "flag": null,
  "variants": {
   "baseline": "PASS",
   "concurrent": "PASS"

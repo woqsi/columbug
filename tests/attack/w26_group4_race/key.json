@@ -1,6 +1,6 @@
 {
  "id": "w26_group4_race",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 read-modify-write add_item calls race on one file (all read it empty): FAIL 'lost write' in 3/3",
  "flag": null,
  "variants": {

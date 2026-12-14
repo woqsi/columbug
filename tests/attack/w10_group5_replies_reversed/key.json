@@ -1,6 +1,6 @@
 {
  "id": "w10_group5_replies_reversed",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "5 honest appends land c a e b d with replies reversed: all 120 orders fit: PASS",
  "flag": null,
  "variants": {

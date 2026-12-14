@@ -1,0 +1,42 @@
+name: w34_only_match_fails_own_checks
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 1
+      op: mark
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 0
+      op: finish
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 2
+      op: log
+      line: c
+  - call: seq_flag
+    args:
+      group: g
+      n: 4
+      rank: 3
+      op: log
+      line: d
+faults:
+- concurrent
+timeout_s: 60

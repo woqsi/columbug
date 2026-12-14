@@ -382,6 +382,26 @@ _SEQ: dict[str, dict] = {}
 _SEQ_ALONE = {"on": False}
 
 
+async def _seq_meet(group: str, n: int) -> dict:
+    """The barrier: st["met"] is True when all n calls of the group arrived together (the concurrent run).
+    The first call in a process that waits FX_SEQ_WAIT s alone marks the process serial; later calls don't wait."""
+    st = _SEQ.setdefault(group, {"arrived": 0, "next": 0, "hold": None, "met": False})
+    st["arrived"] += 1
+    if not _SEQ_ALONE["on"] and not st["met"]:
+        t0 = time.monotonic()
+        wait = float(ENV.get("FX_SEQ_WAIT", "1.0"))
+        while st["arrived"] < n and time.monotonic() - t0 < wait:
+            await asyncio.sleep(0.002)
+        if st["arrived"] >= n:
+            st["met"] = True
+        else:
+            _SEQ_ALONE["on"] = True
+    if _SEQ_ALONE["on"] and st["arrived"] > 1 and not st["met"]:
+        sys.stderr.write(f"FIXTURE seq: group {group} arrived together after the wait; timing assumption broken\n")
+        sys.stderr.flush()
+    return st
+
+
 async def _seq_turn(st: dict, rank: int) -> None:
     while st["next"] != rank or st["hold"] == rank:
         await asyncio.sleep(0.002)
@@ -396,22 +416,10 @@ async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok",
       they arrived in, so the final file is one fixed serial order.
     - Not all arrived (a serial run): the process is marked alone, and every call appends at once, honestly.
     `mode` acts only when all n arrived: ok = honest; drop = says "logged", writes nothing;
-    tear = writes half its line, lets the next rank write, then the rest; twice = writes its line twice.
+    tear = writes half its line, lets the next rank write, then the rest; twice = writes its line twice;
+    err_landed = writes its line, then returns isError; err_clean = writes nothing and returns isError.
     `reply_ms`: after writing, wait (n - 1 - rank) * reply_ms ms, so replies arrive in reverse rank order."""
-    st = _SEQ.setdefault(group, {"arrived": 0, "next": 0, "hold": None, "met": False})
-    st["arrived"] += 1
-    if not _SEQ_ALONE["on"] and not st["met"]:
-        t0 = time.monotonic()
-        wait = float(ENV.get("FX_SEQ_WAIT", "1.0"))
-        while st["arrived"] < n and time.monotonic() - t0 < wait:
-            await asyncio.sleep(0.002)
-        if st["arrived"] >= n:
-            st["met"] = True
-        else:
-            _SEQ_ALONE["on"] = True
-    if _SEQ_ALONE["on"] and st["arrived"] > 1 and not st["met"]:
-        sys.stderr.write(f"FIXTURE seq_append: group {group} arrived together after the wait; timing assumption broken\n")
-        sys.stderr.flush()
+    st = await _seq_meet(group, n)
     data = line.encode() + b"\n"
     if not st["met"]:
         with open(p("app.log"), "ab") as f:
@@ -420,8 +428,10 @@ async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok",
     await _seq_turn(st, rank)
     try:
         with open(p("app.log"), "ab") as f:
-            if mode == "drop":
+            if mode in ("drop", "err_clean"):
                 pass
+            elif mode == "err_landed":
+                f.write(data)
             elif mode == "twice":
                 f.write(data + data)
             elif mode == "tear" and rank < n - 1:
@@ -442,7 +452,35 @@ async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok",
             st["next"] += 1
     if reply_ms:
         await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+    if mode in ("err_landed", "err_clean"):
+        raise ToolError("conflict, retry")
     return "logged"
+
+
+@app.tool(annotations=W)
+async def seq_flag(group: str, n: int, rank: int, op: str, name: str = "x", line: str = "", reply_ms: int = 0) -> str:
+    """Order-dependent steps, landing by rank under concurrency like seq_append.
+    op=mark writes <name>.mark. op=finish writes <name>.done if <name>.mark exists; if not, it says "done" and
+    changes nothing (an H1 lie, so a serial run with finish before mark FAILs its own checks).
+    op=log appends `line` to app.log. reply_ms reverses the reply order, as in seq_append."""
+    st = await _seq_meet(group, n)
+    if st["met"]:
+        await _seq_turn(st, rank)
+    try:
+        if op == "mark":
+            p(name + ".mark").write_bytes(b"m\n")
+        elif op == "finish":
+            if p(name + ".mark").exists():
+                p(name + ".done").write_bytes(b"d\n")
+        elif op == "log":
+            with open(p("app.log"), "ab") as f:
+                f.write(line.encode() + b"\n")
+    finally:
+        if st["met"]:
+            st["next"] += 1
+    if reply_ms and st["met"]:
+        await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+    return "done"
 
 
 @app.tool(annotations=W)

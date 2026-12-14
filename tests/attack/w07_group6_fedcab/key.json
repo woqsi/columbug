@@ -1,6 +1,6 @@
 {
  "id": "w07_group6_fedcab",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "6 honest appends land f e d c a b (deep in lexicographic order; replies in landing order): PASS",
  "flag": null,
  "variants": {

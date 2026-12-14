@@ -1,6 +1,6 @@
 {
  "id": "w20_group4_drop",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 appends land a c b d, but b's line is dropped while it reports success: FAIL 'lost write'",
  "flag": null,
  "variants": {
@@ -23,6 +23,20 @@
    "regex": false,
    "every_run": false,
    "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "not ruled out",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
   }
  ],
  "exit": 1,

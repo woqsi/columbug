@@ -1,6 +1,6 @@
 {
  "id": "w11_two_groups3_first_reversed",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "two groups of 3: the first lands c b a, the second in the given order (36 combined orders; 0.1.0 tried only 24): PASS",
  "flag": null,
  "variants": {

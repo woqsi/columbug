@@ -1,8 +1,8 @@
 {
  "id": "w30_occ_append_2",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "the same with 2 calls: one writes, one returns isError and changes nothing: PASS",
- "flag": "As w29, for a group of 2.",
+ "flag": null,
  "variants": {
   "baseline": "PASS",
   "concurrent": "PASS"

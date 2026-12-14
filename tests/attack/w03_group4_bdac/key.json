@@ -1,6 +1,6 @@
 {
  "id": "w03_group4_bdac",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 honest appends land b d a c: PASS",
  "flag": null,
  "variants": {

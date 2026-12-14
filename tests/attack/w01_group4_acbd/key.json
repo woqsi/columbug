@@ -1,6 +1,6 @@
 {
  "id": "w01_group4_acbd",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 honest appends land a c b d (the CI flake, made deterministic): PASS",
  "flag": null,
  "variants": {

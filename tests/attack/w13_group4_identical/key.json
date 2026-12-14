@@ -1,6 +1,6 @@
 {
  "id": "w13_group4_identical",
- "spec": "§7.1, #120",
+ "spec": "§17, §7.1",
  "about": "4 identical honest appends: one distinct order: PASS",
  "flag": null,
  "variants": {
