@@ -28,6 +28,7 @@
    "regex": false
   }
  ],
+ "timeout": 1800,
  "exit": 0,
  "verdict": "PASS",
  "server_started": true,

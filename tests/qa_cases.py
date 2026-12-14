@@ -953,23 +953,33 @@ w_pass("w07_group6_fedcab", "6 honest appends land f e d c a b (deep in lexicogr
 CAP_FIX = "Fix: send fewer calls at once. columbug tries every order when the groups have 120 or fewer orders in all"
 
 
-def w_cap(cid, about, script):
-    """§17.6: the cap of 120 is reached with no match: ERROR 'lost write not ruled out', exit 2, never PASS or FAIL."""
+# The searches below run about 120 serial orders, each a fresh server start (4 to 10 min a case). The harness
+# default of 300 s is too short: each gets its own timeout in its key. The cap itself is never lowered.
+SLOW = 1800
+
+
+def w_cap(cid, about, script, count=None, repeat=None, extra_must=(), **kw):
+    """§17.6: the cap of 120 is reached with no match: ERROR 'lost write not ruled out', exit 2, never PASS or FAIL.
+    count "121 of 720": the given order, 119 more counted orders, and the run's own reply order, which §17 tries
+    outside the cap."""
+    must = [err("lost write not ruled out", "concurrent"), anyw(CAP_FIX), *extra_must]
+    if count:
+        must.append(err(f"lost write not ruled out: {count} serial orders tried", "concurrent"))
+    kw.setdefault("timeout", SLOW)
     case(cid, "attack", "§17, §7.1", about,
-         test(cid, script, faults=["concurrent"], timeout_s=60), sandbox={},
+         test(cid, script, faults=["concurrent"], repeat=repeat, timeout_s=60), sandbox={},
          exit=2, verdict="ERROR", server_started=True, variants={"baseline": "PASS", "concurrent": "ERROR"},
-         must=[err("lost write not ruled out", "concurrent"), anyw(CAP_FIX)],
-         must_not=[fail("lost write"), err("serial baseline failed")])
+         must=must, must_not=[fail("lost write"), err("serial baseline failed")], **kw)
 
 
 w_cap("w08_group6_replies_reversed", "6 honest appends land b d f a c e, replies arrive in the reverse order: the landing "
       "order is neither the given nor the reply order, and lies past the first 120 lexicographic orders: ERROR "
       "'lost write not ruled out' (coordinator ruling on #120: past the cap, ERROR is the sound outcome)",
-      [seq_grp("g", "bdface", reply_ms=60)])
+      [seq_grp("g", "bdface", reply_ms=60)], count="121 of 720")
 w_pass("w09_group6_replies_reversed_early", "6 honest appends land a f e d b c with replies reversed: the landing "
-       "order is within the first 120 lexicographic orders: PASS", [seq_grp("g", "afedbc", reply_ms=60)])
+       "order is within the first 120 lexicographic orders: PASS", [seq_grp("g", "afedbc", reply_ms=60)], timeout=SLOW)
 w_pass("w10_group5_replies_reversed", "5 honest appends land c a e b d with replies reversed: all 120 orders fit: PASS",
-       [seq_grp("g", "caebd", reply_ms=60)])
+       [seq_grp("g", "caebd", reply_ms=60)], timeout=SLOW)
 w_pass("w11_two_groups3_first_reversed", "two groups of 3: the first lands c b a, the second in the given order "
        "(36 combined orders; 0.1.0 tried only 24): PASS", [seq_grp("g", "cba"), seq_grp("h", "abc")])
 w_pass("w12_groups_4_and_2", "a group of 4 landing a c b d, then a group of 2 landing in reverse: 48 orders: PASS",
@@ -991,13 +1001,14 @@ w_fail("w20_group4_drop", "4 appends land a c b d, but b's line is dropped while
 w_fail("w21_group4_drop_named", "the same drop: the message names call #2, the call whose line is missing",
        [seq_grp("g", "acbd", faulty={"b": "drop"})], call=2)
 w_fail("w22_group5_drop", "5 appends land c a e b d, d's line dropped while it reports success: FAIL",
-       [seq_grp("g", "caebd", faulty={"d": "drop"})])
+       [seq_grp("g", "caebd", faulty={"d": "drop"})], timeout=SLOW)
 w_cap("w23_group6_drop_cap", "6 appends land b d f a c e, a's line dropped while it reports success. 720 orders, "
-      "over the cap of 120: ERROR 'lost write not ruled out', never PASS", [seq_grp("g", "bdface", faulty={"a": "drop"})])
+      "over the cap of 120: ERROR 'lost write not ruled out', never PASS", [seq_grp("g", "bdface", faulty={"a": "drop"})],
+      count="121 of 720")
 w_fail("w24_group4_tear", "4 appends: b writes half its line, c writes, then b the rest (a torn write): FAIL",
        [seq_grp("g", "abcd", faulty={"b": "tear"})])
 w_fail("w25_group5_twice", "5 appends: c's line lands twice while it reports success once: FAIL",
-       [seq_grp("g", "acbed", faulty={"c": "twice"})])
+       [seq_grp("g", "acbed", faulty={"c": "twice"})], timeout=SLOW)
 case("w26_group4_race", "attack", "§17, §7.1",
      "4 read-modify-write add_item calls race on one file (all read it empty): FAIL 'lost write' in 3/3",
      test("w26_group4_race", [grp(*[s("add_item", item=x) for x in "abcd"])], faults=["concurrent"], repeat=3,
@@ -1074,6 +1085,65 @@ w_pass("w38_errored_subset_match", "4 appends: a and d succeed, b lands its line
 w_fail("w39_errored_subset_drop", "the same, but d's line is dropped while it reports success: no subset of the errored "
        "calls explains the file: FAIL 'lost write' naming call #4 after the full search (38 candidates)",
        [seq_grp("g", "abcd", faulty={"b": "err_landed", "c": "err_clean", "d": "drop"})], call=4)
+
+
+# ---- the reply order past the cap (Eng on #120: a run's own reply order is tried outside the cap of 120).
+# reply_ms < 0 makes replies arrive in landing order, so the reply order is exactly the order the writes landed.
+# The attack: a reply-order run past the cap must never turn a real lost write into PASS. It may pass only when
+# that order gives the same world with the same call outcomes.
+w_pass("w40_group6_reply_order_past_cap", "6 honest appends land f e d c a b, replies in that order. The landing "
+       "order is past the first 120 lexicographic orders; only the reply order, tried outside the cap, finds it: PASS",
+       [seq_grp("g", "fedcab", reply_ms=-60)])
+w_cap("w41_group6_reply_order_drop", "the same, but a's line is dropped while a reports success. The reply-order "
+      "serial run has a's line, so it does not match: ERROR 'not ruled out' (121 of 720), never PASS",
+      [seq_grp("g", "fedcab", faulty={"a": "drop"}, reply_ms=-60)], count="121 of 720")
+
+
+def put_grp(gname: str, n: int, reply_ms: int = 60) -> dict:
+    """n create-if-absent calls on x.txt with texts a, b, ...; they land in the given order, replies reversed."""
+    return grp(*[s("seq_put", group=gname, n=n, rank=i, name="x.txt", text=x, reply_ms=reply_ms)
+                 for i, x in enumerate("abcdef"[:n])])
+
+
+w_cap("w42_put6_reply_world_matches_outcomes_differ", "6 create-if-absent calls all report 'created'; the last "
+      "(f) wins. Replies reversed, so the reply order starts with f: its serial run gives the same file, but there "
+      "calls #1 to #5 return 'already exists'. Same world, different outcomes: not a match. 720 orders: ERROR "
+      "'not ruled out' with the O3 line, never PASS",
+      [put_grp("g", 6)], count="121 of 720",
+      extra_must=[anyw("In this run it reported success")])
+w_fail("w43_put4_reply_world_matches_outcomes_differ", "the same with 4 calls (24 orders, searched fully): the "
+       "reply order d, c, b, a gives the same file with different outcomes: FAIL 'lost write' naming call #1",
+       [put_grp("g", 4)], call=1,
+       extra_must=[fail("in that order call #1 fails", "concurrent"), fail("In this run it reported success", "concurrent")])
+
+FLAG6 = [("mark", ""), ("finish", ""), ("log", "c"), ("log", "d"), ("log", "e"), ("log", "f")]
+case("w44_flag6_reply_order_fails_own_checks", "attack", "§17, §7.1, §15.13",
+     "6 order-dependent calls land finish, mark, f, e, d, c, replies in that order. The reply-order serial run gives "
+     "the same world but FAILs its own checks (finish says done, changes nothing), so it is not a match; no other "
+     "order gives this world. Past the cap: ERROR 'serial baseline failed', never PASS",
+     test("w44_flag6_reply_order_fails_own_checks", [flag_grp("g", FLAG6, [1, 0, 5, 4, 3, 2], reply_ms=-60)],
+          faults=["concurrent"], timeout_s=60),
+     sandbox={}, exit=2, verdict="ERROR", server_started=True, variants={"baseline": "PASS", "concurrent": "ERROR"},
+     must=[err("serial baseline failed:", "concurrent"), err("said done, but nothing changed", "concurrent")],
+     must_not=[fail("lost write")], timeout=SLOW)
+w_pass("w45_two_groups4_reply_order", "two groups of 4 land d c b a and h g f e, replies in landing order: 576 "
+       "combined orders, past the cap; the combined reply order matches: PASS",
+       [seq_grp("g", "dcba", reply_ms=-60), seq_grp("h", "hgfe", reply_ms=-60)])
+w_cap("w46_two_groups4_reply_order_drop", "the same, with b's line dropped while b reports success: ERROR 'not ruled "
+      "out' (121 of 576), never PASS", [seq_grp("g", "dcba", faulty={"b": "drop"}, reply_ms=-60),
+                                        seq_grp("h", "hgfe", reply_ms=-60)], count="121 of 576")
+w_pass("w47_group6_reply_order_repeat3", "w40 with 3 repeats: each run's own reply order is tried, PASS 3/3",
+       [seq_grp("g", "fedcab", reply_ms=-60)], repeat=3, runs={"concurrent": (3, 3)})
+w_cap("w48_group6_reply_order_drop_repeat2", "w41 with 2 repeats: the second repeat finds the cap used up and the "
+      "first repeat's serial runs, none a match; it must not PASS either: ERROR",
+      [seq_grp("g", "fedcab", faulty={"a": "drop"}, reply_ms=-60)], count="121 of 720", repeat=2,
+      runs={"concurrent": (0, 2)})
+w_pass("w49_group6_reply_order_err_clean", "6 appends land f e d c a b, replies in that order; c returns isError and "
+       "writes nothing. The full reply order includes c's line, so the succeeded-only reply order is the match: PASS",
+       [seq_grp("g", "fedcab", faulty={"c": "err_clean"}, reply_ms=-60)])
+w_pass("w50_group6_reply_order_err_landed", "the same, but c writes its line and then returns isError: the full reply "
+       "order matches (a call that returned isError may still have landed): PASS",
+       [seq_grp("g", "fedcab", faulty={"c": "err_landed"}, reply_ms=-60)])
 
 
 # =========================================================================== extra attacks (Phase 0)

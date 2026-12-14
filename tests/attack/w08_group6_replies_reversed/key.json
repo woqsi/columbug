@@ -22,6 +22,13 @@
    "in": "any",
    "text": "Fix: send fewer calls at once. columbug tries every order when the groups have 120 or fewer orders in all",
    "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out: 121 of 720 serial orders tried",
+   "regex": false,
+   "variant": "concurrent"
   }
  ],
  "must_not": [
@@ -39,6 +46,7 @@
    "regex": false
   }
  ],
+ "timeout": 1800,
  "argv": [
   "run",
   "t.columbug.yaml"

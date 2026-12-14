@@ -39,6 +39,7 @@
    "regex": false
   }
  ],
+ "timeout": 1800,
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,

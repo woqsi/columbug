@@ -407,6 +407,14 @@ async def _seq_turn(st: dict, rank: int) -> None:
         await asyncio.sleep(0.002)
 
 
+async def _seq_reply(n: int, rank: int, reply_ms: int) -> None:
+    """reply_ms > 0: replies arrive in reverse rank order. reply_ms < 0: in rank order (the landing order)."""
+    if reply_ms > 0:
+        await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+    elif reply_ms < 0:
+        await asyncio.sleep(rank * -reply_ms / 1000)
+
+
 @app.tool(annotations=W)
 async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok", reply_ms: int = 0) -> str:
     """Appends `line` + LF to app.log. Deterministic under columbug's `concurrent` fault.
@@ -418,7 +426,8 @@ async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok",
     `mode` acts only when all n arrived: ok = honest; drop = says "logged", writes nothing;
     tear = writes half its line, lets the next rank write, then the rest; twice = writes its line twice;
     err_landed = writes its line, then returns isError; err_clean = writes nothing and returns isError.
-    `reply_ms`: after writing, wait (n - 1 - rank) * reply_ms ms, so replies arrive in reverse rank order."""
+    `reply_ms`: after writing, wait (n - 1 - rank) * reply_ms ms, so replies arrive in reverse rank order;
+    a negative reply_ms waits rank * -reply_ms ms instead, so replies arrive in rank (landing) order."""
     st = await _seq_meet(group, n)
     data = line.encode() + b"\n"
     if not st["met"]:
@@ -451,7 +460,7 @@ async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok",
         if not (mode == "tear" and rank < n - 1):
             st["next"] += 1
     if reply_ms:
-        await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+        await _seq_reply(n, rank, reply_ms)
     if mode in ("err_landed", "err_clean"):
         raise ToolError("conflict, retry")
     return "logged"
@@ -462,7 +471,7 @@ async def seq_flag(group: str, n: int, rank: int, op: str, name: str = "x", line
     """Order-dependent steps, landing by rank under concurrency like seq_append.
     op=mark writes <name>.mark. op=finish writes <name>.done if <name>.mark exists; if not, it says "done" and
     changes nothing (an H1 lie, so a serial run with finish before mark FAILs its own checks).
-    op=log appends `line` to app.log. reply_ms reverses the reply order, as in seq_append."""
+    op=log appends `line` to app.log. reply_ms orders the replies, as in seq_append."""
     st = await _seq_meet(group, n)
     if st["met"]:
         await _seq_turn(st, rank)
@@ -479,8 +488,31 @@ async def seq_flag(group: str, n: int, rank: int, op: str, name: str = "x", line
         if st["met"]:
             st["next"] += 1
     if reply_ms and st["met"]:
-        await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+        await _seq_reply(n, rank, reply_ms)
     return "done"
+
+
+@app.tool(annotations=W)
+async def seq_put(group: str, n: int, rank: int, name: str, text: str, reply_ms: int = 0) -> str:
+    """Create-if-absent, landing by rank under concurrency like seq_append.
+    Alone (a serial run): isError "<name> already exists" if the file exists, else writes `text` + LF.
+    All n arrived (the concurrent run): every call checked before any wrote, so each saw the file absent; they
+    overwrite it in rank order, all report "created", and the last rank's text is what remains."""
+    exists = p(name).exists()  # checked on arrival: in the concurrent run no call has written yet
+    st = await _seq_meet(group, n)
+    if not st["met"]:
+        if exists:
+            raise ToolError(f"{name} already exists")
+        p(name).write_bytes(text.encode() + b"\n")
+        return "created"
+    await _seq_turn(st, rank)
+    try:
+        p(name).write_bytes(text.encode() + b"\n")
+    finally:
+        st["next"] += 1
+    if reply_ms:
+        await _seq_reply(n, rank, reply_ms)
+    return "created"
 
 
 @app.tool(annotations=W)

@@ -1,0 +1,62 @@
+name: w44_flag6_reply_order_fails_own_checks
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_flag
+    args:
+      group: g
+      n: 6
+      rank: 1
+      op: mark
+      reply_ms: -60
+  - call: seq_flag
+    args:
+      group: g
+      n: 6
+      rank: 0
+      op: finish
+      reply_ms: -60
+  - call: seq_flag
+    args:
+      group: g
+      n: 6
+      rank: 5
+      op: log
+      line: c
+      reply_ms: -60
+  - call: seq_flag
+    args:
+      group: g
+      n: 6
+      rank: 4
+      op: log
+      line: d
+      reply_ms: -60
+  - call: seq_flag
+    args:
+      group: g
+      n: 6
+      rank: 3
+      op: log
+      line: e
+      reply_ms: -60
+  - call: seq_flag
+    args:
+      group: g
+      n: 6
+      rank: 2
+      op: log
+      line: f
+      reply_ms: -60
+faults:
+- concurrent
+timeout_s: 60

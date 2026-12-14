@@ -1,0 +1,59 @@
+{
+ "id": "w42_put6_reply_world_matches_outcomes_differ",
+ "spec": "§17, §7.1",
+ "about": "6 create-if-absent calls all report 'created'; the last (f) wins. Replies reversed, so the reply order starts with f: its serial run gives the same file, but there calls #1 to #5 return 'already exists'. Same world, different outcomes: not a match. 720 orders: ERROR 'not ruled out' with the O3 line, never PASS",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out",
+   "regex": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "any",
+   "text": "Fix: send fewer calls at once. columbug tries every order when the groups have 120 or fewer orders in all",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "In this run it reported success",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out: 121 of 720 serial orders tried",
+   "regex": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "timeout": 1800,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

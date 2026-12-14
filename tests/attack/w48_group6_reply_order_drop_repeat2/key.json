@@ -1,0 +1,60 @@
+{
+ "id": "w48_group6_reply_order_drop_repeat2",
+ "spec": "§17, §7.1",
+ "about": "w41 with 2 repeats: the second repeat finds the cap used up and the first repeat's serial runs, none a match; it must not PASS either: ERROR",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out",
+   "regex": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "any",
+   "text": "Fix: send fewer calls at once. columbug tries every order when the groups have 120 or fewer orders in all",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out: 121 of 720 serial orders tried",
+   "regex": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "runs": {
+  "concurrent": [
+   0,
+   2
+  ]
+ },
+ "timeout": 1800,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}
