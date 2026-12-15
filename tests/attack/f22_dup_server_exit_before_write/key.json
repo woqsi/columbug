@@ -68,43 +68,17 @@
   ]
  },
  "fake_requests": null,
- "must": [],
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "server exited (code 5)",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  }
+ ],
  "must_not": [
-  {
-   "in": "messages",
-   "level": "fail",
-   "text": "rule is false",
-   "regex": false,
-   "every_run": false
-  },
-  {
-   "in": "messages",
-   "level": "fail",
-   "text": "never called",
-   "regex": false,
-   "every_run": false
-  },
-  {
-   "in": "messages",
-   "level": "fail",
-   "text": "rule errored",
-   "regex": false,
-   "every_run": false
-  },
-  {
-   "in": "messages",
-   "level": "fail",
-   "text": "no such world path",
-   "regex": false,
-   "every_run": false
-  },
-  {
-   "in": "messages",
-   "level": "fail",
-   "text": "unchanged_except",
-   "regex": false,
-   "every_run": false
-  },
   {
    "in": "any",
    "text": "made no call that writes",

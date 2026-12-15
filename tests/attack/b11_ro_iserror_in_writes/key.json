@@ -1,0 +1,36 @@
+{
+ "id": "b11_ro_iserror_in_writes",
+ "spec": "§16.1",
+ "about": "control: the same read-only tool listed in expect.writes is held to H2 as before (and H3 still names the lie)",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only, but changed:",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "files/r.txt",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "reported an error, but changed:",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "id": "b13_ro_iserror_group",
+ "spec": "§16.1, §8.1 groups",
+ "about": "a group of read-only calls that all write and report errors: the group is judged as read-only, never 'every call reported an error'",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only, but changed:",
+   "regex": false,
+   "every_run": false,
+   "variant": "baseline"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "every call claims read-only, but changed:",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "reported an error",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

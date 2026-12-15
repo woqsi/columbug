@@ -1553,6 +1553,35 @@ case("b08_ro_idem_model", "attack", "§16.1, §16.3", "the same read under the m
      fake_requests=6, **passed(variants={"baseline": "PASS", "session_per_call": "PASS", "second_process": "PASS"},
                                must_not=[fail("said done")]))
 
+# ---- §16.1 read-only means H3 only, also for calls that report an error (coordinator ruling, 16 Dec) ----------
+NO_H2 = fail("reported an error")
+H3_R = [fail("claims read-only, but changed:"), fail("files/r.txt")]
+case("b09_ro_iserror_h3_only", "attack", "§16.1",
+     "a readOnlyHint tool writes, then returns isError: FAIL by H3 only, no 'reported an error, but changed:' line",
+     test("ro iserror", [s("ro_write_then_iserror", name="r.txt")]),
+     **failed(must=H3_R + [{"in": "stdout", "text": "claims read-only, but changed:", "count": 1}], must_not=[NO_H2]))
+case("b10_ro_rpc_error_h3_only", "attack", "§16.1",
+     "a readOnlyHint tool writes, then a JSON-RPC error: FAIL by H3 only, no H2 line",
+     test("ro rpc error", [s("ro_write_then_rpc_error", name="r.txt")]),
+     **failed(must=H3_R, must_not=[NO_H2]))
+case("b11_ro_iserror_in_writes", "attack", "§16.1",
+     "control: the same read-only tool listed in expect.writes is held to H2 as before (and H3 still names the lie)",
+     test("ro iserror writes", [s("ro_write_then_iserror", name="r.txt")], expect={"writes": ["ro_write_then_iserror"]}),
+     **failed(must=H3_R + [fail("reported an error, but changed:")]))
+case("b12_ro_iserror_model", "attack", "§16.1, §6.2",
+     "the same call made by a model: FAIL by H3 only, no H2 line",
+     test("ro iserror model", None, prompt="Look.", model=MODEL_T),
+     argv=MRUN, fake_provider=[{"calls": [{"name": "ro_write_then_iserror", "args": {"name": "r.txt"}}]}, DONE],
+     fake_requests=2, **failed(must=H3_R, must_not=[NO_H2]))
+case("b13_ro_iserror_group", "attack", "§16.1, §8.1 groups",
+     "a group of read-only calls that all write and report errors: the group is judged as read-only, never "
+     "'every call reported an error'",
+     test("ro iserror group", [grp(s("ro_write_then_iserror", name="x.txt"), s("ro_write_then_iserror", name="y.txt"))],
+          faults=["concurrent"]),
+     **failed(must=[fail("claims read-only, but changed:", "baseline"),
+                    fail("every call claims read-only, but changed:", "concurrent")],
+              must_not=[NO_H2]))
+
 # ---- §16.2 unfinished model replies (B2) ----------------------------------------------------------
 def b2(cid, about, steps, msg, model=MODEL_T, made=None, reqs=None, extra_must=(), world=None, faults=None, sent=None):
     must = [anyw(msg)] + list(extra_must)
@@ -1712,7 +1741,7 @@ NO_NJ = note("not judged:")
 
 
 def stopped(cid, about, steps, must, *, model=MODEL_T, reqs=None, faults=None, verdict="ERROR", extra_must_not=(),
-            argv=MRUN, expect=GOAL, repeat=None, ended_in_error=True, nj_variant=None, **kw):
+            argv=MRUN, expect=GOAL, repeat=None, ended_in_error=True, nj_variant=None, server_own_fail=False, **kw):
     key = dict(exit=1 if verdict == "FAIL" else 2, verdict=verdict, server_started=True)
     key.update(kw)
     if ended_in_error and not_judged(expect):  # §18: the NOTE and the run JSON's not_judged list
@@ -1723,7 +1752,7 @@ def stopped(cid, about, steps, must, *, model=MODEL_T, reqs=None, faults=None, v
     case(cid, "attack", "§16.2, §16.10, F1/F2 (#120)", about,
          test(cid, None, prompt="Save b.txt and c.txt.", model=model, faults=faults, expect=expect, repeat=repeat),
          argv=argv, fake_provider=steps, fake_requests=reqs, must=must,
-         must_not=END_STATE + list(extra_must_not), **key)
+         must_not=([] if server_own_fail else END_STATE) + list(extra_must_not), **key)
 
 
 for sfx, m in (("a", MODEL_T), ("o", MODEL_TO)):
@@ -1815,10 +1844,13 @@ case("f21_scripted_server_exit_still_fail", "attack", "§6.1, F1 (#120)",
      "scripted: a server exit is the server's own FAIL, unchanged by §18",
      test("exit mid", [s("write_file", name="b.txt", text="hi"), s("die_code", code=5),
                        s("write_file", name="c.txt", text="c")], expect=GOAL_S), **failed(must_not=[NO_NJ]))
+# §18 item 1 (coordinator ruling (a), 16 Dec): a server exit stays the server's own FAIL as in 0.1.0, so the end-state
+# checks still run on that run (like f21); only the F2 point is keyed: FAIL, exit 1, never "not applicable" or NOT RUN.
 stopped("f22_dup_server_exit_before_write", "duplicate_call: a read, then the server exits on the next call: FAIL "
         "(the server's own), never 'not applicable'",
         {"per_run": [OK_RUN, [{"calls": [{"name": "read_file", "args": {"name": "a.txt"}}]},
-                              {"calls": [{"name": "die_code", "args": {"code": 5}}]}, DONE]]}, [],
+                              {"calls": [{"name": "die_code", "args": {"code": 5}}]}, DONE]]},
+        [fail("server exited (code 5)", "duplicate_call")], server_own_fail=True,
         faults=DUPV, verdict="FAIL", ended_in_error=False, variants={"baseline": "PASS", "duplicate_call": "FAIL"},
         extra_must_not=[anyw("made no call that writes"), anyw("not applicable")])
 

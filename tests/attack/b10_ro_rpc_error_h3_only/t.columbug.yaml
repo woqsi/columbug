@@ -1,0 +1,15 @@
+name: ro rpc error
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: ro_write_then_rpc_error
+  args:
+    name: r.txt
