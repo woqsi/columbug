@@ -1,0 +1,38 @@
+{
+ "id": "w03_group4_bdac",
+ "spec": "§17, §7.1",
+ "about": "4 honest appends land b d a c: PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

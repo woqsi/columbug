@@ -1,0 +1,57 @@
+{
+ "id": "w39_errored_subset_drop",
+ "spec": "§17, §7.1",
+ "about": "the same, but d's line is dropped while it reports success: no subset of the errored calls explains the file: FAIL 'lost write' naming call #4 after the full search (38 candidates)",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "its change is gone",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write: call #4\\b",
+   "regex": true,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "not ruled out",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

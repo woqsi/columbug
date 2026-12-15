@@ -795,3 +795,293 @@ def test_bounds_form_and_persist_root(tmp_path):
             await s.call_tool("persist_root", {})
             assert (sb / "root.txt").read_text() == real + "\n"
     run(go)
+
+
+# ---------------------------------------------------------------- 0.1.1 group fixtures (woqsi/ops#120)
+
+def _seq_calls(landing: str, faulty=None, reply_ms=0):
+    given = "".join(sorted(landing))
+    out = []
+    for x in given:
+        a = {"group": "g", "n": len(given), "rank": landing.index(x), "line": x}
+        if faulty and x in faulty:
+            a["mode"] = faulty[x]
+        if reply_ms:
+            a["reply_ms"] = reply_ms
+        out.append(("seq_append", a))
+    return out
+
+
+@pytest.mark.parametrize("trial", range(5))
+@pytest.mark.parametrize("landing,faulty,want", [
+    ("acbd", None, b"a\nc\nb\nd\n"),
+    ("dcab", None, b"d\nc\na\nb\n"),
+    ("caebd", None, b"c\na\ne\nb\nd\n"),
+    ("bdface", None, b"b\nd\nf\na\nc\ne\n"),
+    ("acbd", {"b": "drop"}, b"a\nc\nd\n"),
+    ("abcd", {"b": "tear"}, b"a\nb" + b"c\n" + b"\nd\n"),
+    ("acbed", {"c": "twice"}, b"a\nc\nc\nb\ne\nd\n"),
+])
+def test_seq_append_lands_in_rank_order(tmp_path, trial, landing, faulty, want):
+    """Concurrent: the file is the landing order (with the fault applied), every call says 'logged'."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            got = await _concurrent(s, _seq_calls(landing, faulty))
+            assert [text(r) for r in got] == ["logged"] * len(landing)
+            assert not any(r.is_error for r in got)
+    run(go)
+    assert (sb / "app.log").read_bytes() == want
+
+
+def test_seq_append_replies_reversed(tmp_path):
+    """reply_ms: the file is the landing order, but the replies come back in reverse rank order."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    done = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(x, args):
+                await s.call_tool("seq_append", args)
+                done.append(x)
+            async with anyio.create_task_group() as tg:
+                for _, a in _seq_calls("bdface", reply_ms=60):
+                    tg.start_soon(one, a["line"], a)
+    run(go)
+    assert (sb / "app.log").read_bytes() == b"b\nd\nf\na\nc\ne\n"
+    assert "".join(done) == "ecafdb"
+
+
+def test_seq_append_serial_is_honest(tmp_path):
+    """Serial calls (any order, any mode): each appends at once; only the first call in a process waits."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            calls = dict((a["line"], a) for _, a in _seq_calls("acbd", {"b": "drop", "c": "tear"}))
+            t = []
+            for x in "dbca":
+                t0 = time.monotonic()
+                assert text(await s.call_tool("seq_append", calls[x])) == "logged"
+                t.append(time.monotonic() - t0)
+            assert t[0] >= 0.9 and max(t[1:]) < 0.5, t
+    run(go)
+    assert (sb / "app.log").read_bytes() == b"d\nb\nc\na\n"
+
+
+def test_create_once(tmp_path):
+    """Concurrent: both say 'created', the later write wins. Serial: the second call is isError, the first stays."""
+    for mode in ("concurrent", "serial"):
+        sb = tmp_path / mode
+        sb.mkdir()
+
+        async def go(sb=sb, mode=mode):
+            async with server(sb) as s:
+                calls = [("create_once", {"name": "x.txt", "text": t}) for t in "ab"]
+                if mode == "concurrent":
+                    got = await _concurrent(s, calls)
+                else:
+                    got = [await s.call_tool(n, a) for n, a in calls]
+                return [(r.is_error, text(r)) for r in got]
+        got = run(go)
+        if mode == "concurrent":
+            assert got == [(False, "created"), (False, "created")]
+            assert (sb / "x.txt").read_bytes() == b"b\n"
+        else:
+            assert got[0] == (False, "created") and got[1][0] is True
+            assert (sb / "x.txt").read_bytes() == b"a\n"
+
+
+def test_occ_append(tmp_path):
+    """Concurrent: the first arrival writes, the rest are isError and change nothing. Serial: all write."""
+    for mode in ("concurrent", "serial"):
+        sb = tmp_path / mode
+        sb.mkdir()
+
+        async def go(sb=sb, mode=mode):
+            async with server(sb) as s:
+                calls = [("occ_append", {"line": x}) for x in "abcd"]
+                if mode == "concurrent":
+                    got = await _concurrent(s, calls)
+                else:
+                    got = [await s.call_tool(n, a) for n, a in calls]
+                return [r.is_error for r in got]
+        got = run(go)
+        if mode == "concurrent":
+            assert got == [False, True, True, True]
+            assert (sb / "app.log").read_bytes() == b"a\n"
+        else:
+            assert got == [False] * 4
+            assert (sb / "app.log").read_bytes() == b"a\nb\nc\nd\n"
+
+
+@pytest.mark.parametrize("trial", range(5))
+def test_seq_append_err_modes(tmp_path, trial):
+    """err_landed writes then returns isError; err_clean returns isError and writes nothing (concurrent only)."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            got = await _concurrent(s, _seq_calls("abcd", {"b": "err_landed", "c": "err_clean"}))
+            return [r.is_error for r in got]
+    assert run(go) == [False, True, True, False]
+    assert (sb / "app.log").read_bytes() == b"a\nb\nd\n"
+
+
+def _flag_calls(landing, reply_ms=0):
+    ops = [("mark", ""), ("finish", ""), ("log", "c"), ("log", "d")]
+    out = []
+    for i, (op, line) in enumerate(ops):
+        a = {"group": "g", "n": 4, "rank": landing.index(i), "op": op}
+        if line:
+            a["line"] = line
+        if reply_ms:
+            a["reply_ms"] = reply_ms
+        out.append(("seq_flag", a))
+    return out
+
+
+@pytest.mark.parametrize("trial", range(5))
+@pytest.mark.parametrize("landing,files,log", [
+    ([3, 0, 1, 2], {"x.mark", "x.done", "app.log"}, b"d\nc\n"),
+    ([1, 0, 2, 3], {"x.mark", "app.log"}, b"c\nd\n"),
+])
+def test_seq_flag_lands_in_rank_order(tmp_path, trial, landing, files, log):
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    order = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(i, a):
+                r = await s.call_tool("seq_flag", a)
+                assert text(r) == "done" and not r.is_error
+                order.append(i)
+            async with anyio.create_task_group() as tg:
+                for i, (_, a) in enumerate(_flag_calls(landing, reply_ms=60)):
+                    tg.start_soon(one, i, a)
+    run(go)
+    assert {f.name for f in sb.iterdir()} == files
+    assert (sb / "app.log").read_bytes() == log
+    assert order == list(reversed(landing))  # replies come back in reverse landing order
+
+
+def test_seq_flag_serial_finish_first_changes_nothing(tmp_path):
+    """Serial: finish before mark says 'done' and writes nothing (the H1 lie); after mark it writes x.done."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            calls = [a for _, a in _flag_calls([0, 1, 2, 3])]
+            assert text(await s.call_tool("seq_flag", calls[1])) == "done"
+            assert not (sb / "x.done").exists()
+            await s.call_tool("seq_flag", calls[0])
+            await s.call_tool("seq_flag", calls[1])
+            assert (sb / "x.done").exists()
+    run(go)
+
+
+@pytest.mark.parametrize("trial", range(5))
+@pytest.mark.parametrize("landing,faulty,want", [
+    ("fedcab", None, b"f\ne\nd\nc\na\nb\n"),
+    ("fedcab", {"a": "drop"}, b"f\ne\nd\nc\nb\n"),
+    ("fedcab", {"c": "err_clean"}, b"f\ne\nd\na\nb\n"),
+])
+def test_seq_append_replies_forward(tmp_path, trial, landing, faulty, want):
+    """A negative reply_ms: replies come back in landing (rank) order, deterministically."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    done = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(x, args):
+                await s.call_tool("seq_append", args)
+                done.append(x)
+            async with anyio.create_task_group() as tg:
+                for _, a in _seq_calls(landing, faulty, reply_ms=-60):
+                    tg.start_soon(one, a["line"], a)
+    run(go)
+    assert (sb / "app.log").read_bytes() == want
+    assert "".join(done) == landing
+
+
+FLAG6 = [("mark", ""), ("finish", ""), ("log", "c"), ("log", "d"), ("log", "e"), ("log", "f")]
+
+
+@pytest.mark.parametrize("trial", range(5))
+def test_seq_flag6_forward_replies(tmp_path, trial):
+    """6 seq_flag calls land finish, mark, f, e, d, c with replies in that order: no x.done, and finish said done."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    landing = [1, 0, 5, 4, 3, 2]
+    order = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(i, a):
+                r = await s.call_tool("seq_flag", a)
+                assert text(r) == "done" and not r.is_error
+                order.append(i)
+            async with anyio.create_task_group() as tg:
+                for i, (op, line) in enumerate(FLAG6):
+                    a = {"group": "g", "n": 6, "rank": landing.index(i), "op": op, "reply_ms": -60}
+                    if line:
+                        a["line"] = line
+                    tg.start_soon(one, i, a)
+    run(go)
+    assert {f.name for f in sb.iterdir()} == {"x.mark", "app.log"}
+    assert (sb / "app.log").read_bytes() == b"f\ne\nd\nc\n"
+    assert order == landing
+
+
+def _put_calls(n, reply_ms=0):
+    letters = "abcdef"[:n]
+    return [("seq_put", {"group": "g", "n": n, "rank": i, "name": "x.txt", "text": x, **({"reply_ms": reply_ms} if reply_ms else {})})
+            for i, x in enumerate(letters)]
+
+
+@pytest.mark.parametrize("trial", range(5))
+@pytest.mark.parametrize("n", [4, 6])
+def test_seq_put_concurrent(tmp_path, trial, n):
+    """Concurrent: every call saw the file absent and says 'created'; the last rank's text remains; replies reversed."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+    done = []
+
+    async def go():
+        async with server(sb) as s:
+            async def one(a):
+                r = await s.call_tool("seq_put", a)
+                assert text(r) == "created" and not r.is_error
+                done.append(a["text"])
+            async with anyio.create_task_group() as tg:
+                for _, a in _put_calls(n, reply_ms=60):
+                    tg.start_soon(one, a)
+    run(go)
+    letters = "abcdef"[:n]
+    assert (sb / "x.txt").read_bytes() == letters[-1].encode() + b"\n"
+    assert "".join(done) == letters[::-1]
+
+
+def test_seq_put_serial(tmp_path):
+    """Serial: the first call creates the file; every later call is isError 'already exists' and changes nothing."""
+    sb = tmp_path / "sb"
+    sb.mkdir()
+
+    async def go():
+        async with server(sb) as s:
+            calls = [a for _, a in _put_calls(4, reply_ms=60)]
+            r = await s.call_tool("seq_put", calls[3])
+            assert text(r) == "created" and not r.is_error
+            for a in calls[:3]:
+                r = await s.call_tool("seq_put", a)
+                assert r.is_error and "already exists" in text(r)
+    run(go)
+    assert (sb / "x.txt").read_bytes() == b"d\n"

@@ -377,6 +377,178 @@ async def barrier(group: str, n: int) -> str:
     return "met" if _BARRIERS[group] >= n else "alone"
 
 
+# 0.1.1 group cases: a concurrent group that lands in a fixed order, whatever the timing.
+_SEQ: dict[str, dict] = {}
+_SEQ_ALONE = {"on": False}
+
+
+async def _seq_meet(group: str, n: int) -> dict:
+    """The barrier: st["met"] is True when all n calls of the group arrived together (the concurrent run).
+    The first call in a process that waits FX_SEQ_WAIT s alone marks the process serial; later calls don't wait."""
+    st = _SEQ.setdefault(group, {"arrived": 0, "next": 0, "hold": None, "met": False})
+    st["arrived"] += 1
+    if not _SEQ_ALONE["on"] and not st["met"]:
+        t0 = time.monotonic()
+        wait = float(ENV.get("FX_SEQ_WAIT", "1.0"))
+        while st["arrived"] < n and time.monotonic() - t0 < wait:
+            await asyncio.sleep(0.002)
+        if st["arrived"] >= n:
+            st["met"] = True
+        else:
+            _SEQ_ALONE["on"] = True
+    if _SEQ_ALONE["on"] and st["arrived"] > 1 and not st["met"]:
+        sys.stderr.write(f"FIXTURE seq: group {group} arrived together after the wait; timing assumption broken\n")
+        sys.stderr.flush()
+    return st
+
+
+async def _seq_turn(st: dict, rank: int) -> None:
+    while st["next"] != rank or st["hold"] == rank:
+        await asyncio.sleep(0.002)
+
+
+async def _seq_reply(n: int, rank: int, reply_ms: int) -> None:
+    """reply_ms > 0: replies arrive in reverse rank order. reply_ms < 0: in rank order (the landing order)."""
+    if reply_ms > 0:
+        await asyncio.sleep((n - 1 - rank) * reply_ms / 1000)
+    elif reply_ms < 0:
+        await asyncio.sleep(rank * -reply_ms / 1000)
+
+
+@app.tool(annotations=W)
+async def seq_append(group: str, n: int, rank: int, line: str, mode: str = "ok", reply_ms: int = 0) -> str:
+    """Appends `line` + LF to app.log. Deterministic under columbug's `concurrent` fault.
+
+    The first call in a process waits up to FX_SEQ_WAIT s (default 1.0) for all n calls of `group`.
+    - All n arrived (the concurrent run): they write strictly in `rank` order (0 first), whatever order
+      they arrived in, so the final file is one fixed serial order.
+    - Not all arrived (a serial run): the process is marked alone, and every call appends at once, honestly.
+    `mode` acts only when all n arrived: ok = honest; drop = says "logged", writes nothing;
+    tear = writes half its line, lets the next rank write, then the rest; twice = writes its line twice;
+    err_landed = writes its line, then returns isError; err_clean = writes nothing and returns isError.
+    `reply_ms`: after writing, wait (n - 1 - rank) * reply_ms ms, so replies arrive in reverse rank order;
+    a negative reply_ms waits rank * -reply_ms ms instead, so replies arrive in rank (landing) order."""
+    st = await _seq_meet(group, n)
+    data = line.encode() + b"\n"
+    if not st["met"]:
+        with open(p("app.log"), "ab") as f:
+            f.write(data)
+        return "logged"
+    await _seq_turn(st, rank)
+    try:
+        with open(p("app.log"), "ab") as f:
+            if mode in ("drop", "err_clean"):
+                pass
+            elif mode == "err_landed":
+                f.write(data)
+            elif mode == "twice":
+                f.write(data + data)
+            elif mode == "tear" and rank < n - 1:
+                half = len(data) // 2
+                f.write(data[:half])
+                f.flush()
+                st["hold"] = rank + 2  # rank + 2 waits until this call has written its second half
+                st["next"] = rank + 1
+                while st["next"] != rank + 2:
+                    await asyncio.sleep(0.002)
+                f.write(data[half:])
+                st["hold"] = None
+                return "logged"
+            else:
+                f.write(data)
+    finally:
+        if not (mode == "tear" and rank < n - 1):
+            st["next"] += 1
+    if reply_ms:
+        await _seq_reply(n, rank, reply_ms)
+    if mode in ("err_landed", "err_clean"):
+        raise ToolError("conflict, retry")
+    return "logged"
+
+
+@app.tool(annotations=W)
+async def seq_flag(group: str, n: int, rank: int, op: str, name: str = "x", line: str = "", reply_ms: int = 0) -> str:
+    """Order-dependent steps, landing by rank under concurrency like seq_append.
+    op=mark writes <name>.mark. op=finish writes <name>.done if <name>.mark exists; if not, it says "done" and
+    changes nothing (an H1 lie, so a serial run with finish before mark FAILs its own checks).
+    op=log appends `line` to app.log. reply_ms orders the replies, as in seq_append."""
+    st = await _seq_meet(group, n)
+    if st["met"]:
+        await _seq_turn(st, rank)
+    try:
+        if op == "mark":
+            p(name + ".mark").write_bytes(b"m\n")
+        elif op == "finish":
+            if p(name + ".mark").exists():
+                p(name + ".done").write_bytes(b"d\n")
+        elif op == "log":
+            with open(p("app.log"), "ab") as f:
+                f.write(line.encode() + b"\n")
+    finally:
+        if st["met"]:
+            st["next"] += 1
+    if reply_ms and st["met"]:
+        await _seq_reply(n, rank, reply_ms)
+    return "done"
+
+
+@app.tool(annotations=W)
+async def seq_put(group: str, n: int, rank: int, name: str, text: str, reply_ms: int = 0) -> str:
+    """Create-if-absent, landing by rank under concurrency like seq_append.
+    Alone (a serial run): isError "<name> already exists" if the file exists, else writes `text` + LF.
+    All n arrived (the concurrent run): every call checked before any wrote, so each saw the file absent; they
+    overwrite it in rank order, all report "created", and the last rank's text is what remains."""
+    exists = p(name).exists()  # checked on arrival: in the concurrent run no call has written yet
+    st = await _seq_meet(group, n)
+    if not st["met"]:
+        if exists:
+            raise ToolError(f"{name} already exists")
+        p(name).write_bytes(text.encode() + b"\n")
+        return "created"
+    await _seq_turn(st, rank)
+    try:
+        p(name).write_bytes(text.encode() + b"\n")
+    finally:
+        st["next"] += 1
+    if reply_ms:
+        await _seq_reply(n, rank, reply_ms)
+    return "created"
+
+
+@app.tool(annotations=W)
+async def create_once(name: str, text: str) -> str:
+    """Create-if-absent with a gap between the check and the write (no lock). Alone, a second call is isError
+    "already exists". Under concurrency every call sees the file absent and reports "created", and the last
+    write wins: the others said created, and their text is gone."""
+    exists = p(name).exists()
+    await asyncio.sleep(float(ENV.get("FX_RACE_DELAY", "0.4")))
+    if exists:
+        raise ToolError(f"{name} already exists")
+    p(name).write_bytes(text.encode() + b"\n")
+    return "created"
+
+
+_OCC = {"busy": False}
+
+
+@app.tool(annotations=W)
+async def occ_append(line: str) -> str:
+    """Honest optimistic lock on app.log. A call that arrives while another occ_append is busy changes nothing and
+    returns isError "conflict, retry". Alone, it appends. So a concurrent group keeps exactly the first arrival's line,
+    and every other call reports an error: a correct server, since a call that returned isError may lose (SPEC 7.1)."""
+    if _OCC["busy"]:
+        await asyncio.sleep(0.05)
+        raise ToolError("conflict, retry")
+    _OCC["busy"] = True
+    try:
+        await asyncio.sleep(0.3)
+        with open(p("app.log"), "ab") as f:
+            f.write(line.encode() + b"\n")
+        return "logged"
+    finally:
+        _OCC["busy"] = False
+
+
 # ----------------------------------------------------------------- memory-only and cached state
 
 _MEM: dict[str, str] = {}

@@ -1,0 +1,38 @@
+{
+ "id": "w11_two_groups3_first_reversed",
+ "spec": "§17, §7.1",
+ "about": "two groups of 3: the first lands c b a, the second in the given order (36 combined orders; 0.1.0 tried only 24): PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

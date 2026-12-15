@@ -1,0 +1,27 @@
+name: w37_unstable_masked
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+  mask:
+  - files/logs/app.log
+script:
+- group:
+  - call: log_with_time
+    args:
+      line: x
+  - call: append_log
+    args:
+      line: a
+  - call: append_log
+    args:
+      line: b
+faults:
+- concurrent
+timeout_s: 60

@@ -1,0 +1,57 @@
+{
+ "id": "w32_two_groups3_drop",
+ "spec": "§17, §7.1",
+ "about": "two groups of 3 (36 orders, within the cap); the second group drops e's line while it reports success: FAIL 'lost write' naming call #5 after the full search, never 'not ruled out'",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "its change is gone",
+   "regex": false,
+   "every_run": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write: call #5\\b",
+   "regex": true,
+   "every_run": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "not ruled out",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

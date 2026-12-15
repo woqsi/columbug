@@ -1,0 +1,42 @@
+name: w38_errored_subset_match
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 0
+      line: a
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 1
+      line: b
+      mode: err_landed
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 2
+      line: c
+      mode: err_clean
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 3
+      line: d
+faults:
+- concurrent
+timeout_s: 60

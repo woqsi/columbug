@@ -1,0 +1,53 @@
+name: w23_group6_drop_cap
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 3
+      line: a
+      mode: drop
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 0
+      line: b
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 4
+      line: c
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 1
+      line: d
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 5
+      line: e
+  - call: seq_append
+    args:
+      group: g
+      n: 6
+      rank: 2
+      line: f
+faults:
+- concurrent
+timeout_s: 60

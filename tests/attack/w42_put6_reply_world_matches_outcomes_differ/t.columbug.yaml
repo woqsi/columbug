@@ -1,0 +1,64 @@
+name: w42_put6_reply_world_matches_outcomes_differ
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_put
+    args:
+      group: g
+      n: 6
+      rank: 0
+      name: x.txt
+      text: a
+      reply_ms: 60
+  - call: seq_put
+    args:
+      group: g
+      n: 6
+      rank: 1
+      name: x.txt
+      text: b
+      reply_ms: 60
+  - call: seq_put
+    args:
+      group: g
+      n: 6
+      rank: 2
+      name: x.txt
+      text: c
+      reply_ms: 60
+  - call: seq_put
+    args:
+      group: g
+      n: 6
+      rank: 3
+      name: x.txt
+      text: d
+      reply_ms: 60
+  - call: seq_put
+    args:
+      group: g
+      n: 6
+      rank: 4
+      name: x.txt
+      text: e
+      reply_ms: 60
+  - call: seq_put
+    args:
+      group: g
+      n: 6
+      rank: 5
+      name: x.txt
+      text: f
+      reply_ms: 60
+faults:
+- concurrent
+timeout_s: 60

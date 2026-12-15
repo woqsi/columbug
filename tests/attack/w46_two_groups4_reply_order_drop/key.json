@@ -1,0 +1,54 @@
+{
+ "id": "w46_two_groups4_reply_order_drop",
+ "spec": "§17, §7.1",
+ "about": "the same, with b's line dropped while b reports success: ERROR 'not ruled out' (121 of 576), never PASS",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out",
+   "regex": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "any",
+   "text": "Fix: send fewer calls at once. columbug tries every order when the groups have 120 or fewer orders in all",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write not ruled out: 121 of 576 serial orders tried",
+   "regex": false,
+   "variant": "concurrent"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "timeout": 1800,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

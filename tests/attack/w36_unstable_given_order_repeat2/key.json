@@ -1,0 +1,51 @@
+{
+ "id": "w36_unstable_given_order_repeat2",
+ "spec": "§17, §7.1",
+ "about": "the same with repeat 2: the two baseline runs already differ, so ERROR with no extra run (§17.5)",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "ERROR"
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial result changes between identical runs",
+   "regex": false,
+   "variant": "concurrent"
+  },
+  {
+   "in": "any",
+   "text": "logs/app.log",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "Fix: list them under ignore or mask",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "not ruled out",
+   "regex": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

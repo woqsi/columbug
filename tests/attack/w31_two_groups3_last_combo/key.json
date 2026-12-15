@@ -1,0 +1,38 @@
+{
+ "id": "w31_two_groups3_last_combo",
+ "spec": "§17, §7.1",
+ "about": "two groups of 3 both land in reverse (c b a, f e d), replies in the given order: the last of the 36 combined orders, which 0.1.0 cut at 24. Only a full search finds it: PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

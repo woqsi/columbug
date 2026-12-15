@@ -1,0 +1,33 @@
+{
+ "id": "w26_group4_race",
+ "spec": "§17, §7.1",
+ "about": "4 read-modify-write add_item calls race on one file (all read it empty): FAIL 'lost write' in 3/3",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "concurrent": "FAIL"
+ },
+ "runs": {
+  "concurrent": [
+   0,
+   3
+  ]
+ },
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": true,
+   "variant": "concurrent"
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "id": "w15_append_group4_second_process",
+ "spec": "§17, §7.1",
+ "about": "four honest appends in a group under second_process, 3 repeats: PASS",
+ "flag": null,
+ "variants": {
+  "baseline": "PASS",
+  "second_process": "PASS"
+ },
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "lost write",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "lost write",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "serial baseline failed",
+   "regex": false
+  }
+ ],
+ "runs": {
+  "second_process": [
+   3,
+   3
+  ]
+ },
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

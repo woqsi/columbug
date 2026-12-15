@@ -1,0 +1,73 @@
+name: w45_two_groups4_reply_order
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 3
+      line: a
+      reply_ms: -60
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 2
+      line: b
+      reply_ms: -60
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 1
+      line: c
+      reply_ms: -60
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 0
+      line: d
+      reply_ms: -60
+- group:
+  - call: seq_append
+    args:
+      group: h
+      n: 4
+      rank: 3
+      line: e
+      reply_ms: -60
+  - call: seq_append
+    args:
+      group: h
+      n: 4
+      rank: 2
+      line: f
+      reply_ms: -60
+  - call: seq_append
+    args:
+      group: h
+      n: 4
+      rank: 1
+      line: g
+      reply_ms: -60
+  - call: seq_append
+    args:
+      group: h
+      n: 4
+      rank: 0
+      line: h
+      reply_ms: -60
+faults:
+- concurrent
+timeout_s: 60

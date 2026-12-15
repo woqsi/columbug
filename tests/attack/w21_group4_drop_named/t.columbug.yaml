@@ -1,0 +1,41 @@
+name: w21_group4_drop_named
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- group:
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 0
+      line: a
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 2
+      line: b
+      mode: drop
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 1
+      line: c
+  - call: seq_append
+    args:
+      group: g
+      n: 4
+      rank: 3
+      line: d
+faults:
+- concurrent
+timeout_s: 60
