@@ -1,0 +1,99 @@
+{
+ "id": "f16_cap_mid_run_after_h1",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "the cap stops the run after an H1: FAIL on H1 only (§16.10)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "1.001"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "noop_write",
+     "args": {
+      "text": "x"
+     }
+    }
+   ],
+   "usage": {
+    "input": 100000,
+    "output": 10
+   }
+  },
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "c.txt",
+      "text": "c"
+     }
+    }
+   ]
+  },
+  {
+   "text": "done"
+  }
+ ],
+ "fake_requests": 1,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "said done, but nothing changed",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "any",
+   "text": "cost cap reached after 1 request",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

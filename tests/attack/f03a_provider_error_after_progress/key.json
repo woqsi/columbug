@@ -1,0 +1,87 @@
+{
+ "id": "f03a_provider_error_after_progress",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "a write lands, then a provider error: ERROR, though c.txt (a goal rule) is missing",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "http_error": 500,
+   "error_message": "upstream overloaded"
+  }
+ ],
+ "fake_requests": 2,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider answered with an error: 500",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "calls": {
+  "baseline": [
+   {
+    "count": 1
+   }
+  ]
+ }
+}

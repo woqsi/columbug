@@ -1,0 +1,69 @@
+{
+ "id": "f01o_provider_error_first_request",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "a provider error on the first request: ERROR; the goal rules, called and unchanged_except are not judged",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "http_error": 500,
+   "error_message": "upstream overloaded"
+  }
+ ],
+ "fake_requests": 1,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider answered with an error: 500",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true
+}

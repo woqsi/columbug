@@ -1,0 +1,147 @@
+{
+ "id": "f18_one_stopped_of_three",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "repeat 3, one run hits a provider error after a write: 2 PASS + 1 ERROR, test ERROR",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "c.txt",
+        "text": "c"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "http_error": 500,
+     "error_message": "upstream overloaded"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "c.txt",
+        "text": "c"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ]
+  ]
+ },
+ "fake_requests": 8,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider answered with an error: 500",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "ERROR"
+ },
+ "runs": {
+  "baseline": [
+   2,
+   3
+  ]
+ }
+}

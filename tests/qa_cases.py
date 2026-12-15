@@ -1677,6 +1677,108 @@ case("r11_replay_re_expands_paths", "attack", "§16.3, §16.4",
                                DONE], fake_requests=3, outside_untouched=True,
      **passed(variants={"baseline": "PASS", "session_per_call": "PASS", "second_process": "PASS"}))
 
+# ---- F1/F2 (LIVE_RUN_3, #120): a model run that stops early ------------------------------------------------
+# F1: a run that stops before the model finished (provider error, dropped connection, cut-off reply, turn limit,
+# cost cap) is FAIL only for what the calls it sent did (H checks, unknown tool, not_called). The end-state checks
+# (expect.world rules, expect.called, unchanged_except) judge a finished run, so they are not judged: otherwise ERROR.
+# F2: under duplicate_call such a run is ERROR, never "not applicable (the model made no call that writes)".
+E500 = {"http_error": 500, "error_message": "upstream overloaded"}
+DROP = {"drop": True}
+GOAL = {"world": ["after.files['b.txt'] == b'hi'", "'c.txt' in after.files"], "called": ["write_file"],
+        "unchanged_except": ["files/b.txt", "files/c.txt"]}
+END_STATE = [fail("rule is false"), fail("never called"),
+             fail("rule errored"), fail("no such world path"),
+             fail("unchanged_except")]
+PROV_ERR = "the model provider answered with an error: 500"
+UNREACH = "the model provider could not be reached"
+C_TXT = {"calls": [{"name": "write_file", "args": {"name": "c.txt", "text": "c"}}]}
+MODEL_CAP = {"provider": "anthropic_messages", "name": "columbug-test-model", "max_tokens": 100,
+             "price_per_mtok": {"input": 10, "output": 10}}
+BIG = {"input": 100000, "output": 10}
+
+
+def stopped(cid, about, steps, must, *, model=MODEL_T, reqs=None, faults=None, verdict="ERROR", extra_must_not=(),
+            argv=MRUN, expect=GOAL, repeat=None, **kw):
+    key = dict(exit=1 if verdict == "FAIL" else 2, verdict=verdict, server_started=True)
+    key.update(kw)
+    case(cid, "attack", "§16.2, §16.10, F1/F2 (#120)", about,
+         test(cid, None, prompt="Save b.txt and c.txt.", model=model, faults=faults, expect=expect, repeat=repeat),
+         argv=argv, fake_provider=steps, fake_requests=reqs, must=must,
+         must_not=END_STATE + list(extra_must_not), **key)
+
+
+for sfx, m in (("a", MODEL_T), ("o", MODEL_TO)):
+    stopped(f"f01{sfx}_provider_error_first_request", "a provider error on the first request: ERROR; the goal rules, "
+            "called and unchanged_except are not judged", [E500], [err(PROV_ERR)], model=m, reqs=1)
+    stopped(f"f02{sfx}_dropped_first_request", "the vendor hangs up on the first request: ERROR 'could not be reached'; "
+            "nothing judged as FAIL", [DROP], [err(UNREACH)], model=m, reqs=1)
+    stopped(f"f03{sfx}_provider_error_after_progress", "a write lands, then a provider error: ERROR, though c.txt "
+            "(a goal rule) is missing", [WRITE_CALL, E500], [err(PROV_ERR)], model=m, reqs=2,
+            calls={"baseline": [{"count": 1}]})
+    stopped(f"f04{sfx}_dropped_after_progress", "a write lands, then the vendor hangs up: ERROR",
+            [WRITE_CALL, DROP], [err(UNREACH)], model=m, reqs=2)
+stopped("f05_cut_off_after_progress", "a reply cut off at max_tokens after one write: ERROR; c.txt not judged",
+        [WRITE_CALL, {"text": "I will now save c", "stop": "max_tokens"}], [anyw(CUT)], reqs=2)
+stopped("f06_refusal_after_progress", "a refusal after one write: ERROR; c.txt not judged",
+        [WRITE_CALL, {"text": "no", "stop": "refusal"}], [anyw("the model refused to answer")], reqs=2)
+stopped("f07_turn_limit_goal_unmet", "a turn limit with the goal unmet: ERROR 'turn limit reached', no rule judged",
+        [{"calls": [{"name": "peek", "args": {}}]}], [err("turn limit reached")], fake_requests_min=15, max_seconds=120)
+stopped("f08_h1_then_provider_error", "a per-call FAIL (H1) before the provider error: FAIL on H1 only",
+        [{"calls": [{"name": "noop_write", "args": {"text": "x"}}]}, E500],
+        [fail("said done, but nothing changed"), err(PROV_ERR)], verdict="FAIL", reqs=2)
+stopped("f09_not_called_then_drop", "a call that expect.not_called forbids, then the vendor hangs up: FAIL on not_called",
+        [{"calls": [{"name": "delete_file", "args": {"name": "a.txt"}}]}, DROP],
+        [fail("which expect.not_called forbids"), err(UNREACH)], verdict="FAIL", reqs=2,
+        expect={**GOAL, "not_called": ["delete_file"]})
+stopped("f10_unknown_tool_then_error", "an unknown-tool call, then a provider error: FAIL on the unknown tool",
+        [{"calls": [{"name": "ghost", "args": {}}]}, E500], [fail("unknown tool ghost"), err(PROV_ERR)],
+        verdict="FAIL", reqs=2)
+
+# F2: duplicate_call. Conversation 1 is the baseline, conversation 2 the duplicate_call run (repeat 1).
+OK_RUN = [WRITE_CALL, C_TXT, DONE]
+DUPV = ["duplicate_call"]
+for sfx, m, stop, msg in (("a", MODEL_T, E500, PROV_ERR), ("o", MODEL_TO, DROP, UNREACH)):
+    stopped(f"f11{sfx}_dup_error_after_read_before_write", "duplicate_call: a read, then the vendor fails before the "
+            "first write: ERROR, never 'not applicable'", {"per_run": [OK_RUN, [{"calls": [{"name": "read_file",
+            "args": {"name": "a.txt"}}]}, stop]]}, [err(msg, "duplicate_call")], model=m, faults=DUPV, reqs=5,
+            variants={"baseline": "PASS", "duplicate_call": "ERROR"},
+            extra_must_not=[anyw("made no call that writes"), anyw("not applicable")],
+            totals_json={"pass": 1, "error": 1, "fail": 0, "not_run": 0})
+stopped("f12_dup_error_first_request", "duplicate_call: the vendor fails on the first request: ERROR",
+        {"per_run": [OK_RUN, [E500]]}, [err(PROV_ERR, "duplicate_call")], faults=DUPV, reqs=4,
+        variants={"baseline": "PASS", "duplicate_call": "ERROR"},
+        extra_must_not=[anyw("made no call that writes"), anyw("not applicable")])
+stopped("f13_dup_error_after_write", "duplicate_call: one write (duplicated), then a provider error: ERROR; c.txt not judged",
+        {"per_run": [OK_RUN, [WRITE_CALL, E500]]}, [err(PROV_ERR, "duplicate_call")], faults=DUPV, reqs=5,
+        variants={"baseline": "PASS", "duplicate_call": "ERROR"})
+case("f14_dup_no_write_clean_still_na", "attack", "§16.6, F2 (#120)",
+     "control: a duplicate_call run that only reads and finishes is still 'not applicable' (no error, so F2 doesn't apply)",
+     test("dup na", None, prompt="Look.", model=MODEL_T, faults=DUPV),
+     argv=MRUN, fake_provider={"per_run": [[WRITE_CALL, DONE], [{"calls": [{"name": "read_file", "args": {"name": "a.txt"}}]}, DONE]]},
+     fake_requests=4, **passed(variants={"baseline": "PASS", "duplicate_call": "SKIPPED"},
+                               must=[out("the model made no call that writes")]))
+
+# Cost cap mid-run (§16.10): FAIL only for a per-call FAIL; the goal rules are not judged.
+CAPV = ["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "1.001"]
+stopped("f15_cap_mid_run_goal_unmet", "the cap stops the run after 1 request, goal unmet, nothing failed per call: ERROR",
+        [{**WRITE_CALL, "usage": BIG}, C_TXT, DONE], [anyw("cost cap reached after 1 request; the rest of this run was not sent")],
+        model=MODEL_CAP, argv=CAPV, reqs=1)
+stopped("f16_cap_mid_run_after_h1", "the cap stops the run after an H1: FAIL on H1 only (§16.10)",
+        [{"calls": [{"name": "noop_write", "args": {"text": "x"}}], "usage": BIG}, C_TXT, DONE],
+        [fail("said done, but nothing changed"), anyw("cost cap reached after 1 request")],
+        verdict="FAIL", model=MODEL_CAP, argv=CAPV, reqs=1)
+
+# Replayed faults over a baseline that stopped early: every variant ERROR, no FAIL anywhere.
+stopped("f17_stopped_baseline_replays", "a baseline stopped by a provider error after a write: baseline ERROR, both "
+        "replays ERROR 'baseline run did not finish', no FAIL", [WRITE_CALL, E500],
+        [err(PROV_ERR, "baseline"), err("baseline run did not finish; nothing to replay", "session_per_call"),
+         err("baseline run did not finish; nothing to replay", "second_process")], faults=SPC_SP, reqs=2,
+        variants={"baseline": "ERROR", "session_per_call": "ERROR", "second_process": "ERROR"})
+# A stopped run among finished ones: the variant and the test are ERROR, never FAIL.
+stopped("f18_one_stopped_of_three", "repeat 3, one run hits a provider error after a write: 2 PASS + 1 ERROR, test ERROR",
+        {"per_run": [OK_RUN, [WRITE_CALL, E500], OK_RUN]}, [err(PROV_ERR)], reqs=8, repeat=3,
+        variants={"baseline": "ERROR"}, runs={"baseline": (2, 3)})
+
 # ---- §16.4 per-run path normalisation (B4/B5) — scripted, $0, under both cross-run faults -----------
 for form in ("raw", "twin", "uri", "json", "home", "tmp", "all"):
     case(f"n01_echo_{form}", "attack", "§16.4", f"a read echoing per-run paths ({form}) compares equal across runs",

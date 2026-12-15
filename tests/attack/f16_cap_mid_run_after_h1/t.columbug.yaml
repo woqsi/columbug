@@ -1,0 +1,28 @@
+name: f16_cap_mid_run_after_h1
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save b.txt and c.txt.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 100
+  price_per_mtok:
+    input: 10
+    output: 10
+expect:
+  world:
+  - after.files['b.txt'] == b'hi'
+  - "'c.txt' in after.files"
+  called:
+  - write_file
+  unchanged_except:
+  - files/b.txt
+  - files/c.txt

@@ -1,0 +1,116 @@
+{
+ "id": "f13_dup_error_after_write",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "duplicate_call: one write (duplicated), then a provider error: ERROR; c.txt not judged",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "c.txt",
+        "text": "c"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "http_error": 500,
+     "error_message": "upstream overloaded"
+    }
+   ]
+  ]
+ },
+ "fake_requests": 5,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider answered with an error: 500",
+   "regex": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "ERROR"
+ }
+}

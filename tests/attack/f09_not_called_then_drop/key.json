@@ -1,0 +1,85 @@
+{
+ "id": "f09_not_called_then_drop",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "a call that expect.not_called forbids, then the vendor hangs up: FAIL on not_called",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "delete_file",
+     "args": {
+      "name": "a.txt"
+     }
+    }
+   ]
+  },
+  {
+   "drop": true
+  }
+ ],
+ "fake_requests": 2,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "which expect.not_called forbids",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider could not be reached",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true
+}

@@ -1,0 +1,75 @@
+{
+ "id": "f07_turn_limit_goal_unmet",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "a turn limit with the goal unmet: ERROR 'turn limit reached', no rule judged",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "peek",
+     "args": {}
+    }
+   ]
+  }
+ ],
+ "fake_requests": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "turn limit reached",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "fake_requests_min": 15,
+ "max_seconds": 120
+}
