@@ -163,6 +163,7 @@ class RunResult:
     model_final_text: str | None = None
     final_answer: str | None = None  # the model's last finished reply text
     replay_of_repeat: int | None = None
+    not_judged: list[str] = field(default_factory=list)  # §18: end-state checks skipped because the run ended in an error
 
     def fail(self, text: str, detail: list[str] | None = None) -> None:
         self.messages.append(Message("fail", text, detail or []))

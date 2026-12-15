@@ -340,7 +340,7 @@ variant: {"name": "baseline"|<fault>, "description", "verdict", "skipped_reason"
           "not_run_reasons": ["cost cap"|"not applicable"], "pass_hat_k", "replay": true (model-run replays only), "runs": [...]}
 run:     {"repeat", "verdict": "pass"|"fail"|"error"|"not_run", "not_run_reason", "messages": [{"level": "fail"|"error"|"note", "text"}],
           "calls": [...], "world_diffs": [...], "egress": [...], "usage": {"input_tokens", "output_tokens", "cached_input_tokens",
-          "requests"}, "cost_usd", "replay_of_repeat" (replays only), "model_final_text" (model runs)}
+          "requests"}, "cost_usd", "not_judged": [str], "replay_of_repeat" (replays only), "model_final_text" (model runs)}
 call:    {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text" (first 2 KB), "duration_ms", "process": "A"|"B"}
 world diff: {"at": "call #n" (or "call #4, call #5" for a group sent at once)|"startup"|"shutdown", "paths": [str]}
 egress:  {"host", "port", "attempts", "blocked", "where"}

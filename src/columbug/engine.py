@@ -190,13 +190,15 @@ def applies_statically(spec: Spec, fault: str, driver: str, tools: dict | None) 
 
 
 def _applies_after(res: RunResult, fault: str) -> str | None:
-    """Model driver: whether the fault had anything to act on in this run."""
-    if res.error and not res.calls:
+    """Model driver: whether the fault had anything to act on in this run (§16.6, §18).
+
+    Only a run that finished can be "not applicable". A run that ended in an error, or that the server stopped,
+    is judged as a run. session_per_call and second_process always replay under the model driver (§16.3).
+    """
+    if res.error or res.stopped_early:
         return None
     if fault == "duplicate_call" and not any(c.duplicate for c in res.calls):
         return "the model made no call that writes"
-    if fault in ("session_per_call", "second_process") and len([c for c in res.calls if c.sent]) < 2:
-        return "needs at least 2 calls"
     return None
 
 

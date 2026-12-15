@@ -374,6 +374,7 @@ def run_json(r: RunResult) -> dict:
                   "cached_input_tokens": r.usage.get("cached_input_tokens", 0), "requests": r.usage["requests"]}
         if model else None,
         "cost_usd": r.usage["cost_usd"] if model else None,
+        "not_judged": list(r.not_judged),
     }
     if r.replay_of_repeat is not None:
         out["replay_of_repeat"] = r.replay_of_repeat

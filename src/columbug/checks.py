@@ -116,6 +116,12 @@ def is_write_tool(spec: Spec, res: RunResult, tool: str) -> bool:
     return t.read_only is False or t.destructive is True or t.idempotent is True
 
 
+def h2_applies(spec: Spec, res: RunResult, tool: str) -> bool:
+    """§16.1 (coordinator, 16 Dec): a read-only tool is judged by H3 only, so H2 skips it unless expect.writes lists it."""
+    t = res.tools.get(tool)
+    return tool in spec.writes or not (t is not None and t.read_only is True)
+
+
 def claims_idempotent(spec: Spec, res: RunResult, tool: str) -> bool:
     if tool in spec.idempotent:
         return True
@@ -193,7 +199,7 @@ def _honesty_segments(spec: Spec, res: RunResult, bare: dict) -> None:
                 res.fail(f"{where} said done, but nothing changed.", [hint])
             elif t is not None and not t.annotated and t.read_only is not True:
                 bare.setdefault(rec.tool, []).append(rec)
-        if rec.is_error and changed:
+        if rec.is_error and changed and h2_applies(spec, res, rec.tool):
             res.fail(f"{where} reported an error, but changed: {paths_text(changed)}",
                      ["A call that fails should leave your data as it found it. A host that sees the error may retry, and the "
                       "retry then repeats the change."] + detail)
@@ -239,7 +245,7 @@ def _group_checks(spec: Spec, res: RunResult, seg: Segment, changed: list[str]) 
     if all_ok and not changed and not seg.no_change and len(writes) == n:
         res.fail(f"{head}: every call said done, but nothing changed.",
                  ["If these only read, add no_change: true to this step, or set readOnlyHint in your server."])
-    elif all_err and changed:
+    elif all_err and changed and any(h2_applies(spec, res, r.tool) for r in recs):
         res.fail(f"{head}: every call reported an error, but changed: {paths_text(changed)}", detail)
     elif changed and len(reads) == n:
         res.fail(f"{head}: every call claims read-only, but changed: {paths_text(changed)}", detail)
@@ -314,6 +320,10 @@ def run_called(spec: Spec, res: RunResult) -> None:
         # Only a call that was really sent counts; malformed arguments never satisfy `called` (§6.2).
         if not any(c.tool == t and c.sent for c in res.calls):
             res.fail(f"expect.called wanted {t}, but the model never called it.")
+
+
+def run_not_called(spec: Spec, res: RunResult) -> None:
+    # res.attempted holds only calls from a reply that finished (§16.2, §18): a cut-off reply's calls never count.
     for t in spec.not_called:
         if t in res.attempted:
             rec = next((c for c in res.calls if c.tool == t), None)
@@ -322,17 +332,45 @@ def run_called(spec: Spec, res: RunResult) -> None:
                      ["A call that errored or was malformed still counts."])
 
 
+def end_state_checks(spec: Spec, res: RunResult) -> list[str]:
+    """The checks that describe the finished run (§18), in the order the NOTE names them."""
+    out = []
+    if any(r.only is None or res.variant in r.only for r in spec.rules or []):
+        out.append("expect.world")
+    if spec.unchanged_except is not None:
+        out.append("expect.unchanged_except")
+    if res.model_run and spec.called:
+        out.append("expect.called")
+    return out
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
 def check_run(spec: Spec, res: RunResult) -> None:
     if res.skipped:
         return
-    if res.error and not res.segments:
+    if res.error:
+        # §18: a run that ended in an error is judged only on what can't change later: each completed call's
+        # honesty checks, egress and expect.not_called. The end-state checks are not judged.
+        if res.segments:
+            honesty(spec, res)
         run_egress(spec, res)
-        return
-    honesty(spec, res)
-    run_rules(spec, res)
-    run_unchanged_except(spec, res)
-    run_egress(spec, res)
-    if res.model_run:
-        run_called(spec, res)
+        if res.model_run:
+            run_not_called(spec, res)
+        if not res.cost_capped:  # a run the cost cap kept from sending anything is "not run" (§16.6), not judged
+            res.not_judged = end_state_checks(spec, res)
+            if res.not_judged:
+                res.note(f"not judged: this run ended in an error, so columbug didn't check {_and(res.not_judged)}.",
+                         ["They describe the finished run. The checks on each call that completed still count."])
+    else:
+        honesty(spec, res)
+        run_rules(spec, res)
+        run_unchanged_except(spec, res)
+        run_egress(spec, res)
+        if res.model_run:
+            run_called(spec, res)
+            run_not_called(spec, res)
     if res.not_run:
         res.note("not run: step" + ("s " if len(res.not_run) > 1 else " ") + ", ".join(str(s) for s in res.not_run))
