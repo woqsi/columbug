@@ -93,6 +93,17 @@
    "level": "error",
    "text": "the model provider answered with an error: 500",
    "regex": false
+  },
+  {
+   "in": "stdout",
+   "text": "not judged:",
+   "count": 1
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false
   }
  ],
  "must_not": [
@@ -143,5 +154,14 @@
    2,
    3
   ]
- }
+ },
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
 }

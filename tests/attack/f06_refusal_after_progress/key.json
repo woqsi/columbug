@@ -34,6 +34,12 @@
    "in": "any",
    "text": "the model refused to answer",
    "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false
   }
  ],
  "must_not": [
@@ -75,5 +81,14 @@
  ],
  "exit": 2,
  "verdict": "ERROR",
- "server_started": true
+ "server_started": true,
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
 }

@@ -50,6 +50,13 @@
    "text": "baseline run did not finish; nothing to replay",
    "regex": false,
    "variant": "second_process"
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false,
+   "variant": "baseline"
   }
  ],
  "must_not": [
@@ -96,5 +103,14 @@
   "baseline": "ERROR",
   "session_per_call": "ERROR",
   "second_process": "ERROR"
- }
+ },
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
 }

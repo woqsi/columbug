@@ -1697,10 +1697,29 @@ MODEL_CAP = {"provider": "anthropic_messages", "name": "columbug-test-model", "m
 BIG = {"input": 100000, "output": 10}
 
 
+def not_judged(expect) -> list[str]:
+    """§18: the end-state checks a test has, in the NOTE's order."""
+    return [f"expect.{k}" for k in ("world", "unchanged_except", "called") if (expect or {}).get(k) is not None]
+
+
+def nj_note(expect, variant=None) -> dict:
+    names = not_judged(expect)
+    joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return note(f"not judged: this run ended in an error, so columbug didn't check {joined}.", variant)
+
+
+NO_NJ = note("not judged:")
+
+
 def stopped(cid, about, steps, must, *, model=MODEL_T, reqs=None, faults=None, verdict="ERROR", extra_must_not=(),
-            argv=MRUN, expect=GOAL, repeat=None, **kw):
+            argv=MRUN, expect=GOAL, repeat=None, ended_in_error=True, nj_variant=None, **kw):
     key = dict(exit=1 if verdict == "FAIL" else 2, verdict=verdict, server_started=True)
     key.update(kw)
+    if ended_in_error and not_judged(expect):  # §18: the NOTE and the run JSON's not_judged list
+        must = list(must) + [nj_note(expect, nj_variant)]
+        key.setdefault("json_has", []).append({"not_judged": not_judged(expect)})
+    elif not ended_in_error:
+        extra_must_not = list(extra_must_not) + [NO_NJ]
     case(cid, "attack", "§16.2, §16.10, F1/F2 (#120)", about,
          test(cid, None, prompt="Save b.txt and c.txt.", model=model, faults=faults, expect=expect, repeat=repeat),
          argv=argv, fake_provider=steps, fake_requests=reqs, must=must,
@@ -1740,23 +1759,23 @@ DUPV = ["duplicate_call"]
 for sfx, m, stop, msg in (("a", MODEL_T, E500, PROV_ERR), ("o", MODEL_TO, DROP, UNREACH)):
     stopped(f"f11{sfx}_dup_error_after_read_before_write", "duplicate_call: a read, then the vendor fails before the "
             "first write: ERROR, never 'not applicable'", {"per_run": [OK_RUN, [{"calls": [{"name": "read_file",
-            "args": {"name": "a.txt"}}]}, stop]]}, [err(msg, "duplicate_call")], model=m, faults=DUPV, reqs=5,
+            "args": {"name": "a.txt"}}]}, stop]]}, [err(msg, "duplicate_call")], model=m, faults=DUPV, reqs=5, nj_variant="duplicate_call",
             variants={"baseline": "PASS", "duplicate_call": "ERROR"},
             extra_must_not=[anyw("made no call that writes"), anyw("not applicable")],
             totals_json={"pass": 1, "error": 1, "fail": 0, "not_run": 0})
 stopped("f12_dup_error_first_request", "duplicate_call: the vendor fails on the first request: ERROR",
-        {"per_run": [OK_RUN, [E500]]}, [err(PROV_ERR, "duplicate_call")], faults=DUPV, reqs=4,
+        {"per_run": [OK_RUN, [E500]]}, [err(PROV_ERR, "duplicate_call")], faults=DUPV, reqs=4, nj_variant="duplicate_call",
         variants={"baseline": "PASS", "duplicate_call": "ERROR"},
         extra_must_not=[anyw("made no call that writes"), anyw("not applicable")])
 stopped("f13_dup_error_after_write", "duplicate_call: one write (duplicated), then a provider error: ERROR; c.txt not judged",
-        {"per_run": [OK_RUN, [WRITE_CALL, E500]]}, [err(PROV_ERR, "duplicate_call")], faults=DUPV, reqs=5,
+        {"per_run": [OK_RUN, [WRITE_CALL, E500]]}, [err(PROV_ERR, "duplicate_call")], faults=DUPV, reqs=5, nj_variant="duplicate_call",
         variants={"baseline": "PASS", "duplicate_call": "ERROR"})
 case("f14_dup_no_write_clean_still_na", "attack", "§16.6, F2 (#120)",
      "control: a duplicate_call run that only reads and finishes is still 'not applicable' (no error, so F2 doesn't apply)",
      test("dup na", None, prompt="Look.", model=MODEL_T, faults=DUPV),
      argv=MRUN, fake_provider={"per_run": [[WRITE_CALL, DONE], [{"calls": [{"name": "read_file", "args": {"name": "a.txt"}}]}, DONE]]},
      fake_requests=4, **passed(variants={"baseline": "PASS", "duplicate_call": "SKIPPED"},
-                               must=[out("the model made no call that writes")]))
+                               must=[out("the model made no call that writes")], must_not=[NO_NJ]))
 
 # Cost cap mid-run (§16.10): FAIL only for a per-call FAIL; the goal rules are not judged.
 CAPV = ["run", "t.columbug.yaml", "--driver", "model", "--max-usd", "1.001"]
@@ -1772,12 +1791,12 @@ stopped("f16_cap_mid_run_after_h1", "the cap stops the run after an H1: FAIL on 
 stopped("f17_stopped_baseline_replays", "a baseline stopped by a provider error after a write: baseline ERROR, both "
         "replays ERROR 'baseline run did not finish', no FAIL", [WRITE_CALL, E500],
         [err(PROV_ERR, "baseline"), err("baseline run did not finish; nothing to replay", "session_per_call"),
-         err("baseline run did not finish; nothing to replay", "second_process")], faults=SPC_SP, reqs=2,
+         err("baseline run did not finish; nothing to replay", "second_process")], faults=SPC_SP, reqs=2, nj_variant="baseline",
         variants={"baseline": "ERROR", "session_per_call": "ERROR", "second_process": "ERROR"})
 # A stopped run among finished ones: the variant and the test are ERROR, never FAIL.
 stopped("f18_one_stopped_of_three", "repeat 3, one run hits a provider error after a write: 2 PASS + 1 ERROR, test ERROR",
-        {"per_run": [OK_RUN, [WRITE_CALL, E500], OK_RUN]}, [err(PROV_ERR)], reqs=8, repeat=3,
-        variants={"baseline": "ERROR"}, runs={"baseline": (2, 3)})
+        {"per_run": [OK_RUN, [WRITE_CALL, E500], OK_RUN]}, [err(PROV_ERR), {"in": "stdout", "text": "not judged:", "count": 1}],
+        reqs=8, repeat=3, variants={"baseline": "ERROR"}, runs={"baseline": (2, 3)})
 
 # Review round on Eng's §18 proposal (#120): edges of what stays judged.
 stopped("f19_cut_off_forbidden_call_unsent", "a cut-off reply that carries a call expect.not_called forbids: that call is "
@@ -1790,18 +1809,29 @@ case("f20_scripted_stdout_garbage_midrun", "attack", "§6.1, F1 (#120)",
      "scripted: non-protocol stdout after one write ends the run in an error: ERROR; the goal rule is not judged",
      test("garbage mid", [s("write_file", name="b.txt", text="hi"), s("stdout_garbage"),
                           s("write_file", name="c.txt", text="c")], expect=GOAL_S),
-     exit=2, verdict="ERROR", server_started=True, must=[err("server wrote non-protocol output to stdout")],
-     must_not=END_STATE)
+     exit=2, verdict="ERROR", server_started=True, must=[err("server wrote non-protocol output to stdout"), nj_note(GOAL_S)],
+     json_has=[{"not_judged": not_judged(GOAL_S)}], must_not=END_STATE)
 case("f21_scripted_server_exit_still_fail", "attack", "§6.1, F1 (#120)",
      "scripted: a server exit is the server's own FAIL, unchanged by §18",
      test("exit mid", [s("write_file", name="b.txt", text="hi"), s("die_code", code=5),
-                       s("write_file", name="c.txt", text="c")], expect=GOAL_S), **failed())
+                       s("write_file", name="c.txt", text="c")], expect=GOAL_S), **failed(must_not=[NO_NJ]))
 stopped("f22_dup_server_exit_before_write", "duplicate_call: a read, then the server exits on the next call: FAIL "
         "(the server's own), never 'not applicable'",
         {"per_run": [OK_RUN, [{"calls": [{"name": "read_file", "args": {"name": "a.txt"}}]},
                               {"calls": [{"name": "die_code", "args": {"code": 5}}]}, DONE]]}, [],
-        faults=DUPV, verdict="FAIL", variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+        faults=DUPV, verdict="FAIL", ended_in_error=False, variants={"baseline": "PASS", "duplicate_call": "FAIL"},
         extra_must_not=[anyw("made no call that writes"), anyw("not applicable")])
+
+stopped("f23_no_end_state_checks_no_note", "§18: a test with no end-state checks that ends in an error: ERROR, no NOTE",
+        [WRITE_CALL, E500], [err(PROV_ERR)], reqs=2, expect={"not_called": ["delete_file"]}, extra_must_not=[NO_NJ])
+stopped("f24_egress_then_provider_error", "§18: a blocked egress attempt before the provider error still FAILs",
+        [{"calls": [{"name": "fetch", "args": {"url": "http://example.invalid/"}}]}, E500],
+        [fail("tried to reach example.invalid:80 (blocked"), err(PROV_ERR)], verdict="FAIL", reqs=2)
+stopped("f25_note_two_checks", "§18: the NOTE names only the checks the test has (two: 'A and B')",
+        [WRITE_CALL, E500], [err(PROV_ERR)], reqs=2,
+        expect={"world": ["'c.txt' in after.files"], "called": ["write_file"]})
+stopped("f26_note_one_check", "§18: the NOTE names only the checks the test has (one)",
+        [E500], [err(PROV_ERR)], reqs=1, expect={"called": ["write_file"]})
 
 # ---- §16.4 per-run path normalisation (B4/B5) — scripted, $0, under both cross-run faults -----------
 for form in ("raw", "twin", "uri", "json", "home", "tmp", "all"):

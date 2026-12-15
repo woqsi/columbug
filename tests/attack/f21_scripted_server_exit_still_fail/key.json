@@ -3,6 +3,14 @@
  "spec": "§6.1, F1 (#120)",
  "about": "scripted: a server exit is the server's own FAIL, unchanged by §18",
  "flag": null,
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged:",
+   "regex": false
+  }
+ ],
  "exit": 1,
  "verdict": "FAIL",
  "server_started": true,

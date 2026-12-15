@@ -114,6 +114,12 @@
    "in": "any",
    "text": "not applicable",
    "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged:",
+   "regex": false
   }
  ],
  "exit": 1,

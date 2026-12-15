@@ -12,6 +12,20 @@
    "level": "error",
    "text": "server wrote non-protocol output to stdout",
    "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world and expect.unchanged_except.",
+   "regex": false
+  }
+ ],
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except"
+   ]
   }
  ],
  "must_not": [

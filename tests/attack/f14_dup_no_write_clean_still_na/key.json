@@ -58,6 +58,14 @@
    "regex": false
   }
  ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged:",
+   "regex": false
+  }
+ ],
  "exit": 0,
  "verdict": "PASS",
  "server_started": true

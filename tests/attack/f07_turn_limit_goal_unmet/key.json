@@ -28,6 +28,12 @@
    "level": "error",
    "text": "turn limit reached",
    "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false
   }
  ],
  "must_not": [
@@ -71,5 +77,14 @@
  "verdict": "ERROR",
  "server_started": true,
  "fake_requests_min": 15,
- "max_seconds": 120
+ "max_seconds": 120,
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
 }

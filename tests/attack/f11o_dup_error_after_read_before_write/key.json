@@ -65,6 +65,13 @@
    "text": "the model provider could not be reached",
    "regex": false,
    "variant": "duplicate_call"
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false,
+   "variant": "duplicate_call"
   }
  ],
  "must_not": [
@@ -126,5 +133,14 @@
   "error": 1,
   "fail": 0,
   "not_run": 0
- }
+ },
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
 }

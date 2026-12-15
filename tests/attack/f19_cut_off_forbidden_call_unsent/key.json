@@ -41,6 +41,12 @@
    "in": "any",
    "text": "the model's reply was cut off at max_tokens (1000); raise model.max_tokens",
    "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false
   }
  ],
  "must_not": [
@@ -98,5 +104,14 @@
     "absent": true
    }
   ]
- }
+ },
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
 }
