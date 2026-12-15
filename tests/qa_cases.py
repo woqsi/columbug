@@ -1779,6 +1779,30 @@ stopped("f18_one_stopped_of_three", "repeat 3, one run hits a provider error aft
         {"per_run": [OK_RUN, [WRITE_CALL, E500], OK_RUN]}, [err(PROV_ERR)], reqs=8, repeat=3,
         variants={"baseline": "ERROR"}, runs={"baseline": (2, 3)})
 
+# Review round on Eng's §18 proposal (#120): edges of what stays judged.
+stopped("f19_cut_off_forbidden_call_unsent", "a cut-off reply that carries a call expect.not_called forbids: that call is "
+        "never sent (§16.2), so it is not 'attempted': ERROR, no not_called FAIL",
+        [WRITE_CALL, {"calls": [{"name": "delete_file", "args": {"name": "a.txt"}}], "stop": "max_tokens"}], [anyw(CUT)],
+        reqs=2, expect={**GOAL, "not_called": ["delete_file"]}, extra_must_not=[fail("not_called forbids")],
+        world_diffs={"baseline": [{"at": "call #2", "path": "files/a.txt", "absent": True}]})
+GOAL_S = {"world": GOAL["world"], "unchanged_except": GOAL["unchanged_except"]}
+case("f20_scripted_stdout_garbage_midrun", "attack", "§6.1, F1 (#120)",
+     "scripted: non-protocol stdout after one write ends the run in an error: ERROR; the goal rule is not judged",
+     test("garbage mid", [s("write_file", name="b.txt", text="hi"), s("stdout_garbage"),
+                          s("write_file", name="c.txt", text="c")], expect=GOAL_S),
+     exit=2, verdict="ERROR", server_started=True, must=[err("server wrote non-protocol output to stdout")],
+     must_not=END_STATE)
+case("f21_scripted_server_exit_still_fail", "attack", "§6.1, F1 (#120)",
+     "scripted: a server exit is the server's own FAIL, unchanged by §18",
+     test("exit mid", [s("write_file", name="b.txt", text="hi"), s("die_code", code=5),
+                       s("write_file", name="c.txt", text="c")], expect=GOAL_S), **failed())
+stopped("f22_dup_server_exit_before_write", "duplicate_call: a read, then the server exits on the next call: FAIL "
+        "(the server's own), never 'not applicable'",
+        {"per_run": [OK_RUN, [{"calls": [{"name": "read_file", "args": {"name": "a.txt"}}]},
+                              {"calls": [{"name": "die_code", "args": {"code": 5}}]}, DONE]]}, [],
+        faults=DUPV, verdict="FAIL", variants={"baseline": "PASS", "duplicate_call": "FAIL"},
+        extra_must_not=[anyw("made no call that writes"), anyw("not applicable")])
+
 # ---- §16.4 per-run path normalisation (B4/B5) — scripted, $0, under both cross-run faults -----------
 for form in ("raw", "twin", "uri", "json", "home", "tmp", "all"):
     case(f"n01_echo_{form}", "attack", "§16.4", f"a read echoing per-run paths ({form}) compares equal across runs",

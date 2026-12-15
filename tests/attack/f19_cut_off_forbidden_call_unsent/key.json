@@ -1,0 +1,102 @@
+{
+ "id": "f19_cut_off_forbidden_call_unsent",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "a cut-off reply that carries a call expect.not_called forbids: that call is never sent (§16.2), so it is not 'attempted': ERROR, no not_called FAIL",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "calls": [
+    {
+     "name": "delete_file",
+     "args": {
+      "name": "a.txt"
+     }
+    }
+   ],
+   "stop": "max_tokens"
+  }
+ ],
+ "fake_requests": 2,
+ "must": [
+  {
+   "in": "any",
+   "text": "the model's reply was cut off at max_tokens (1000); raise model.max_tokens",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "not_called forbids",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "world_diffs": {
+  "baseline": [
+   {
+    "at": "call #2",
+    "path": "files/a.txt",
+    "absent": true
+   }
+  ]
+ }
+}

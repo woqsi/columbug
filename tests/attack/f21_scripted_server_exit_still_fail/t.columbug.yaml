@@ -1,0 +1,30 @@
+name: exit mid
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+script:
+- call: write_file
+  args:
+    name: b.txt
+    text: hi
+- call: die_code
+  args:
+    code: 5
+- call: write_file
+  args:
+    name: c.txt
+    text: c
+expect:
+  world:
+  - after.files['b.txt'] == b'hi'
+  - "'c.txt' in after.files"
+  unchanged_except:
+  - files/b.txt
+  - files/c.txt
