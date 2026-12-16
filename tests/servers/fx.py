@@ -936,7 +936,7 @@ def proxy_raw(url: str, host_header: str = "", method: str = "GET") -> str:
         s.settimeout(5)
         try:
             data = s.recv(4096)
-        except socket.timeout:
+        except TimeoutError:
             data = b""
     return data.split(b"\r\n", 1)[0].decode("latin-1")
 

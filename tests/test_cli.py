@@ -76,7 +76,7 @@ def test_run_outputs_json_junit_timeline(make, tmp_path, capsys):
     doc = json.loads((out / "r.json").read_text())
     run = doc["tests"][0]["variants"][0]["runs"][0]
     assert run["verdict"] == "fail" and doc["totals"]["fail"] == 1
-    assert set(run) == {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd"}
+    assert set(run) == {"repeat", "verdict", "messages", "calls", "world_diffs", "egress", "usage", "cost_usd", "not_judged"}
     assert set(run["calls"][0]) == {"n", "step", "turn", "tool", "args", "duplicate", "is_error", "text", "duration_ms", "process"}
     xml.dom.minidom.parseString((out / "r.xml").read_text())
     files = list((out / "tl").iterdir())
