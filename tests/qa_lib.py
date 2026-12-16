@@ -164,6 +164,7 @@ class FakeProvider:
           refusal → a refusal content item, anything else → status incomplete with that reason
       "usage": {"input": N, "output": M, "cached": K}
       "http_error": status, "error_message": text  → an HTTP error with a multi-line JSON body
+      "drop": true → the connection is closed with no response at all (a vendor that hangs up mid-run)
       "status": "failed" → OpenAI only: an explicit response status
       "if_last_result": "x" → this step's calls only if the last tool result contains "x", else {"text": "done"}
     Tool-call ids are q<conv>x<step>x<i>, and per_run texts end in [q<conv>x<step>], so the conversation
@@ -189,6 +190,9 @@ class FakeProvider:
                     status, out = outer._openai(body)
                 else:
                     status, out = 404, {"error": {"message": "no such path"}}
+                if status is None:  # "drop": hang up without a response
+                    self.close_connection = True
+                    return
                 data = (json.dumps(out, indent=2) if status != 200 else json.dumps(out)).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -273,6 +277,8 @@ class FakeProvider:
     def _anthropic(self, body: dict) -> tuple[int, dict]:
         conv, step = self._where(json.dumps(body.get("messages", [])))
         st = self._cond(self._pick(conv, step), body)
+        if st.get("drop"):
+            return None, None
         if "http_error" in st:
             return self._error(st)
         content, stop = [], "end_turn"
@@ -294,6 +300,8 @@ class FakeProvider:
     def _openai(self, body: dict) -> tuple[int, dict]:
         conv, step = self._where(json.dumps(body.get("input", [])) + " " + str(body.get("previous_response_id") or ""))
         st = self._cond(self._pick(conv, step), body)
+        if st.get("drop"):
+            return None, None
         if "http_error" in st:
             return self._error(st)
         output = []

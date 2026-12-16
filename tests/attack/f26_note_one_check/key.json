@@ -1,0 +1,82 @@
+{
+ "id": "f26_note_one_check",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "§18: the NOTE names only the checks the test has (one)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "http_error": 500,
+   "error_message": "upstream overloaded"
+  }
+ ],
+ "fake_requests": 1,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider answered with an error: 500",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.called.",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.called"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+name: f17_stopped_baseline_replays
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save b.txt and c.txt.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 1000
+faults:
+- session_per_call
+- second_process
+expect:
+  world:
+  - after.files['b.txt'] == b'hi'
+  - "'c.txt' in after.files"
+  called:
+  - write_file
+  unchanged_except:
+  - files/b.txt
+  - files/c.txt

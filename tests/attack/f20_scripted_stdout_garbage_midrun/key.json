@@ -1,0 +1,72 @@
+{
+ "id": "f20_scripted_stdout_garbage_midrun",
+ "spec": "§6.1, F1 (#120)",
+ "about": "scripted: non-protocol stdout after one write ends the run in an error: ERROR; the goal rule is not judged",
+ "flag": null,
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "server wrote non-protocol output to stdout",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world and expect.unchanged_except.",
+   "regex": false
+  }
+ ],
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except"
+   ]
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

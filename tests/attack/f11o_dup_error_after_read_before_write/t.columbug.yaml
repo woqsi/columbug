@@ -1,0 +1,27 @@
+name: f11o_dup_error_after_read_before_write
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save b.txt and c.txt.
+model:
+  provider: openai_responses
+  name: columbug-test-model
+  max_tokens: 1000
+faults:
+- duplicate_call
+expect:
+  world:
+  - after.files['b.txt'] == b'hi'
+  - "'c.txt' in after.files"
+  called:
+  - write_file
+  unchanged_except:
+  - files/b.txt
+  - files/c.txt

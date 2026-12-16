@@ -1,0 +1,19 @@
+name: f26_note_one_check
+server:
+  command:
+  - '@@PY@@'
+  - '@@SERVERS@@/fx.py'
+  - '{sandbox}'
+  env:
+    FX_STARTED_MARK: '@@MARK@@'
+sandbox: sb
+world:
+  files: .
+prompt: Save b.txt and c.txt.
+model:
+  provider: anthropic_messages
+  name: columbug-test-model
+  max_tokens: 1000
+expect:
+  called:
+  - write_file

@@ -1,0 +1,72 @@
+{
+ "id": "f14_dup_no_write_clean_still_na",
+ "spec": "§16.6, F2 (#120)",
+ "about": "control: a duplicate_call run that only reads and finishes is still 'not applicable' (no error, so F2 doesn't apply)",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "read_file",
+       "args": {
+        "name": "a.txt"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ]
+  ]
+ },
+ "fake_requests": 4,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "SKIPPED"
+ },
+ "must": [
+  {
+   "in": "stdout",
+   "text": "the model made no call that writes",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged:",
+   "regex": false
+  }
+ ],
+ "exit": 0,
+ "verdict": "PASS",
+ "server_started": true
+}

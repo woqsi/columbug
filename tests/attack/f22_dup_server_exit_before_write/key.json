@@ -1,0 +1,106 @@
+{
+ "id": "f22_dup_server_exit_before_write",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "duplicate_call: a read, then the server exits on the next call: FAIL (the server's own), never 'not applicable'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "c.txt",
+        "text": "c"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "read_file",
+       "args": {
+        "name": "a.txt"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "die_code",
+       "args": {
+        "code": 5
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ]
+  ]
+ },
+ "fake_requests": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "server exited (code 5)",
+   "regex": false,
+   "every_run": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "any",
+   "text": "made no call that writes",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "not applicable",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged:",
+   "regex": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "FAIL"
+ }
+}

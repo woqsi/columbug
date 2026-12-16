@@ -1,0 +1,94 @@
+{
+ "id": "f04a_dropped_after_progress",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "a write lands, then the vendor hangs up: ERROR",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": [
+  {
+   "calls": [
+    {
+     "name": "write_file",
+     "args": {
+      "name": "b.txt",
+      "text": "hi"
+     }
+    }
+   ]
+  },
+  {
+   "drop": true
+  }
+ ],
+ "fake_requests": 2,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider could not be reached",
+   "regex": false
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
+}

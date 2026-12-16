@@ -1,0 +1,43 @@
+{
+ "id": "b09_ro_iserror_h3_only",
+ "spec": "§16.1",
+ "about": "a readOnlyHint tool writes, then returns isError: FAIL by H3 only, no 'reported an error, but changed:' line",
+ "flag": null,
+ "must": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "claims read-only, but changed:",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "files/r.txt",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "stdout",
+   "text": "claims read-only, but changed:",
+   "count": 1
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "reported an error",
+   "regex": false,
+   "every_run": false
+  }
+ ],
+ "exit": 1,
+ "verdict": "FAIL",
+ "server_started": true,
+ "argv": [
+  "run",
+  "t.columbug.yaml"
+ ]
+}

@@ -774,6 +774,15 @@ def test_fake_provider_realistic_modes():
         assert st == 429 and "\n" in body and json.loads(body)["error"]["message"] == "slow down"
     finally:
         fp.close()
+    fp = qa_lib.FakeProvider([{"drop": True}])
+    try:
+        import http.client
+        for path, body in (("/v1/messages", {"messages": []}), ("/v1/responses", {"input": []})):
+            with pytest.raises(http.client.RemoteDisconnected, match="without response"):
+                _post(fp.base + path, body)
+        assert len(fp.requests) == 2
+    finally:
+        fp.close()
     fp = qa_lib.FakeProvider([{"calls": [{"name": "coin", "args": {}}]}, {"if_last_result": "heads", "calls": [{"name": "w", "args": {}}]}])
     try:
         for res, want in (("heads", "tool_use"), ("tails", "end_turn")):

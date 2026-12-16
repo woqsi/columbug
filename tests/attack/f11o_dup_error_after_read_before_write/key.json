@@ -1,0 +1,146 @@
+{
+ "id": "f11o_dup_error_after_read_before_write",
+ "spec": "§16.2, §16.10, F1/F2 (#120)",
+ "about": "duplicate_call: a read, then the vendor fails before the first write: ERROR, never 'not applicable'",
+ "flag": null,
+ "argv": [
+  "run",
+  "t.columbug.yaml",
+  "--driver",
+  "model",
+  "--max-usd",
+  "5"
+ ],
+ "fake_provider": {
+  "per_run": [
+   [
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "b.txt",
+        "text": "hi"
+       }
+      }
+     ]
+    },
+    {
+     "calls": [
+      {
+       "name": "write_file",
+       "args": {
+        "name": "c.txt",
+        "text": "c"
+       }
+      }
+     ]
+    },
+    {
+     "text": "done"
+    }
+   ],
+   [
+    {
+     "calls": [
+      {
+       "name": "read_file",
+       "args": {
+        "name": "a.txt"
+       }
+      }
+     ]
+    },
+    {
+     "drop": true
+    }
+   ]
+  ]
+ },
+ "fake_requests": 5,
+ "must": [
+  {
+   "in": "messages",
+   "level": "error",
+   "text": "the model provider could not be reached",
+   "regex": false,
+   "variant": "duplicate_call"
+  },
+  {
+   "in": "messages",
+   "level": "note",
+   "text": "not judged: this run ended in an error, so columbug didn't check expect.world, expect.unchanged_except and expect.called.",
+   "regex": false,
+   "variant": "duplicate_call"
+  }
+ ],
+ "must_not": [
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule is false",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "never called",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "rule errored",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "no such world path",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "messages",
+   "level": "fail",
+   "text": "unchanged_except",
+   "regex": false,
+   "every_run": false
+  },
+  {
+   "in": "any",
+   "text": "made no call that writes",
+   "regex": false
+  },
+  {
+   "in": "any",
+   "text": "not applicable",
+   "regex": false
+  }
+ ],
+ "exit": 2,
+ "verdict": "ERROR",
+ "server_started": true,
+ "variants": {
+  "baseline": "PASS",
+  "duplicate_call": "ERROR"
+ },
+ "totals_json": {
+  "pass": 1,
+  "error": 1,
+  "fail": 0,
+  "not_run": 0
+ },
+ "json_has": [
+  {
+   "not_judged": [
+    "expect.world",
+    "expect.unchanged_except",
+    "expect.called"
+   ]
+  }
+ ]
+}
